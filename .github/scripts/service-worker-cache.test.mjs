@@ -88,6 +88,8 @@ test('revalidiert App-Dateien und trennt den Cache externer Ressourcen', () => {
 
   assert.equal(precacheCalls, 0);
   assert.equal(cacheDetails.suffix, 'v6');
+  assert.ok(appRoute.strategy.options.cacheName.endsWith(`-${cacheDetails.suffix}`));
+  assert.ok(externalRoute.strategy.options.cacheName.endsWith(`-${cacheDetails.suffix}`));
   assert.equal(phpRoute.strategy.kind, 'network-only');
   assert.equal(phpRoute.match(request('', 'https://production.example/proxy.php')), true);
   assert.equal(appRoute.strategy.kind, 'network-first');
