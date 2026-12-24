@@ -1,4 +1,4 @@
-// theme.js – Optimierte Version mit Warte-Logik für Leaflet Map
+// theme.js – Theme-Verwaltung für Oberfläche und Leaflet-Karte
 
 "use strict";
 
@@ -8,15 +8,44 @@ const toggleBtn = document.getElementById('theme-toggle');
 const THEME_CONFIG = {
   dark: {
     class: 'dark',
-    buttonText: '☀️ Light Mode'
+    buttonText: '☀️ Light Mode',
+    mapLayer: 'dark'
   },
   light: {
     class: 'light',
-    buttonText: '🌙 Dark Mode'
+    buttonText: '🌙 Dark Mode',
+    mapLayer: 'light'
   }
 };
 
 let currentTheme = 'light';
+
+// ================================================
+// Karte aktualisieren, falls sie bereits bereit ist
+// ================================================
+function updateMapTheme(desiredLayer) {
+  const map = window.leafletMap;
+  const lightLayer = window.lightTileLayer;
+  const darkLayer = window.darkTileLayer;
+
+  if (!map || !lightLayer || !darkLayer) return;
+
+  performLayerSwitch(map, lightLayer, darkLayer, desiredLayer);
+}
+
+function performLayerSwitch(map, lightLayer, darkLayer, desiredLayer) {
+  try {
+    if (desiredLayer === 'dark') {
+      if (map.hasLayer(lightLayer)) map.removeLayer(lightLayer);
+      if (!map.hasLayer(darkLayer)) map.addLayer(darkLayer);
+    } else {
+      if (map.hasLayer(darkLayer)) map.removeLayer(darkLayer);
+      if (!map.hasLayer(lightLayer)) map.addLayer(lightLayer);
+    }
+  } catch (e) {
+    console.error("Fehler beim Layer-Wechsel:", e);
+  }
+}
 
 // ================================================
 // Theme anwenden
@@ -34,11 +63,8 @@ function applyTheme(theme) {
     toggleBtn.textContent = config.buttonText;
   }
 
-  try {
-    localStorage.setItem('theme', theme);
-  } catch (error) {
-    console.warn('Theme konnte nicht gespeichert werden:', error);
-  }
+  updateMapTheme(config.mapLayer);
+  localStorage.setItem('theme', theme);
 
   console.log(`✅ Theme gewechselt zu: ${theme}`);
 }
@@ -59,12 +85,7 @@ function setupThemeToggle() {
 // Initialisierung
 // ================================================
 export function initTheme() {
-  let savedTheme;
-  try {
-    savedTheme = localStorage.getItem('theme');
-  } catch (error) {
-    console.warn('Theme konnte nicht aus dem Speicher gelesen werden:', error);
-  }
+  let savedTheme = localStorage.getItem('theme');
   if (!savedTheme) {
     savedTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }

@@ -1,7 +1,6 @@
 // map.js – Leaflet-Karteninitialisierung mit sicherer DOM-Prüfung
-"use strict";
 
-const L = window.L;
+"use strict";
 
 document.addEventListener('DOMContentLoaded', function initMap() {
     const container = document.getElementById('map-container');
@@ -15,24 +14,24 @@ document.addEventListener('DOMContentLoaded', function initMap() {
         attributionControl: true
     }).setView([49.83, 9.50], 12);
 
-    const mapTileLayer = L.tileLayer('./tile.php?z={z}&x={x}&y={y}', {
+    // Tile Layers
+    const lightLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 19
     });
 
-    mapTileLayer.addTo(map);
+    const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        maxZoom: 19,
+        subdomains: 'abcd'
+    });
+
+    (document.documentElement.classList.contains('dark') ? darkLayer : lightLayer).addTo(map);
 
     // Globale Referenzen für andere Skripte
     window.leafletMap = map;
-    window.mapTileLayer = mapTileLayer;
-
-    const refreshMapSize = () => map.invalidateSize({ pan: false });
-    requestAnimationFrame(refreshMapSize);
-    window.addEventListener('resize', refreshMapSize);
-    if (typeof ResizeObserver === 'function') {
-        const mapResizeObserver = new ResizeObserver(refreshMapSize);
-        mapResizeObserver.observe(container);
-    }
+    window.lightTileLayer = lightLayer;
+    window.darkTileLayer = darkLayer;
 
     // Icons
     const iconConfig = {
@@ -49,9 +48,9 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     };
 
     const defaultAlertIcon = L.icon({
-        iconUrl: 'vendor/leaflet/images/marker-icon.png',
-        iconRetinaUrl: 'vendor/leaflet/images/marker-icon-2x.png',
-        shadowUrl: 'vendor/leaflet/images/marker-shadow.png',
+        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+        iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
         iconSize: [25, 41],
         iconAnchor: [12, 41],
         popupAnchor: [1, -34],
