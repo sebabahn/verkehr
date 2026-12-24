@@ -19,14 +19,41 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     // OpenStreetMap-Tiles werden in Light- und Dark-Mode verwendet
     const mapTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        maxZoom: 19
+        maxZoom: 19,
+        maxRetries: 2
     });
 
     mapTileLayer.addTo(map);
 
+    let tileErrorCount = 0;
+    let fallbackTileLayer = null;
+
+    mapTileLayer.on('tileerror', () => {
+        tileErrorCount++;
+        if (tileErrorCount < 3 || fallbackTileLayer) return;
+
+        fallbackTileLayer = L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 19,
+            maxRetries: 1
+        });
+        fallbackTileLayer.addTo(map);
+        map.removeLayer(mapTileLayer);
+        window.mapTileLayer = fallbackTileLayer;
+        console.warn('⚠️ OSM-Standardkacheln nicht erreichbar – verwende Fallback-Kachelserver');
+    });
+
     // Globale Referenzen für andere Skripte
     window.leafletMap = map;
     window.mapTileLayer = mapTileLayer;
+
+    const refreshMapSize = () => map.invalidateSize({ pan: false });
+    requestAnimationFrame(refreshMapSize);
+    window.addEventListener('resize', refreshMapSize);
+    if (typeof ResizeObserver === 'function') {
+        const mapResizeObserver = new ResizeObserver(refreshMapSize);
+        mapResizeObserver.observe(container);
+    }
 
     // Icons
     const iconConfig = {
