@@ -14,24 +14,17 @@ document.addEventListener('DOMContentLoaded', function initMap() {
         attributionControl: true
     }).setView([49.83, 9.50], 12);
 
-    // Tile Layers
-    const lightLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // OpenStreetMap-Tiles werden in Light- und Dark-Mode verwendet
+    const mapTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 19
     });
 
-    const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-        maxZoom: 19,
-        subdomains: 'abcd'
-    });
-
-    lightLayer.addTo(map);
+    mapTileLayer.addTo(map);
 
     // Globale Referenzen für andere Skripte
     window.leafletMap = map;
-    window.lightTileLayer = lightLayer;
-    window.darkTileLayer = darkLayer;
+    window.mapTileLayer = mapTileLayer;
 
     // Icons
     const iconConfig = {
