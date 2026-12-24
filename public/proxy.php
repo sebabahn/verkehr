@@ -10,7 +10,7 @@ header("Pragma: no-cache");
 header("Expires: 0");
 
 // === Deine feste Feed-URL ===
-$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64?format=1';
+$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64';
 
 // Erweiterte Parameter (hier kannst du filtern)
 $query_params = [

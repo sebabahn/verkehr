@@ -9,6 +9,21 @@ npm install
 npm run dev
 ```
 
+Für die lokale Entwicklung mit dem PHP-Datenproxy müssen Vite und PHP getrennt gestartet
+werden:
+
+```bash
+# Terminal 1
+npm run dev:php
+
+# Terminal 2
+npm run dev
+```
+
+Vite leitet `/proxy.php` unter der Standardkonfiguration an den PHP-Server auf Port `4173`
+weiter. Wird der PHP-Server nicht gestartet, meldet das Dashboard einen Datenladefehler;
+der Kartencontainer und Leaflet bleiben davon getrennt.
+
 Für einen optimierten Production-Build:
 
 ```bash

@@ -9,6 +9,7 @@
   "scripts": {
     "start": "vite",
     "dev": "vite",
+    "dev:php": "php -S 127.0.0.1:4173 -t public",
     "preview": "vite preview",
     "lint": "eslint js/**/*.js",
     "format": "prettier --write \"js/**/*.js\" \"*.html\" \"css/**/*.css\"",
