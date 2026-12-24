@@ -1,7 +1,7 @@
 ---
 on:
   issues:
-    types: [opened]
+    types: [opened, edited]
   roles: all
 permissions:
   contents: read
