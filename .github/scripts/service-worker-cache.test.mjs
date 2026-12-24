@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 
 const serviceWorkerSource = await readFile(new URL('../../sw.js', import.meta.url), 'utf8');
 
-function loadServiceWorker() {
+function loadServiceWorker(scope = 'https://production.example/') {
   const routes = [];
   const deletedCaches = [];
   const cacheNames = [
@@ -14,8 +14,11 @@ function loadServiceWorker() {
     'unrelated-cache'
   ];
   let activateHandler;
+  let installHandler;
+  let catchHandler;
   let precacheCalls = 0;
   let cacheDetails;
+  const cachedUrls = new Set();
 
   class Strategy {
     constructor(kind, options) {
@@ -46,7 +49,7 @@ function loadServiceWorker() {
     },
     routing: {
       registerRoute: (match, strategy) => routes.push({ match, strategy }),
-      setCatchHandler: () => {}
+      setCatchHandler: handler => { catchHandler = handler; }
     },
     precaching: {
       precacheAndRoute: () => { precacheCalls++; }
@@ -58,25 +61,34 @@ function loadServiceWorker() {
     workbox,
     self: {
       location: { origin: 'https://production.example' },
-      registration: { scope: 'https://production.example/' },
+      registration: { scope },
       addEventListener: (name, handler) => {
+        if (name === 'install') installHandler = handler;
         if (name === 'activate') activateHandler = handler;
       }
     },
     caches: {
       keys: async () => cacheNames,
+      open: async () => ({
+        addAll: async urls => urls.forEach(url => cachedUrls.add(url))
+      }),
       delete: async name => {
         deletedCaches.push(name);
         return true;
       },
-      match: async () => undefined
+      match: async request => cachedUrls.has(typeof request === 'string' ? request : request.url)
+        ? { url: typeof request === 'string' ? request : request.url }
+        : undefined
     },
     URL,
     Response: { error: () => new Error('offline') },
     console: { log: () => {}, error: () => {} }
   });
 
-  return { routes, deletedCaches, cacheNames, activateHandler, precacheCalls, cacheDetails };
+  return {
+    routes, deletedCaches, cacheNames, activateHandler, installHandler, catchHandler,
+    precacheCalls, cacheDetails, cachedUrls
+  };
 }
 
 test('revalidiert App-Dateien und trennt den Cache externer Ressourcen', () => {
@@ -111,4 +123,27 @@ test('entfernt alte App-Caches, aber behält aktuelle und fremde Caches', async 
   await activation;
 
   assert.deepEqual(deletedCaches, ['static-assets', 'feuerwehr-verkehr-precache-v5']);
+});
+
+test('legt den App-Shell-Cache für den Offline-Start an und nutzt index.html als Fallback', async () => {
+  const scope = 'https://production.example/verkehr/';
+  const { installHandler, catchHandler, cachedUrls, cacheDetails } = loadServiceWorker(scope);
+  let installation;
+
+  installHandler({ waitUntil: promise => { installation = promise; } });
+  await installation;
+
+  assert.match(cacheDetails.suffix, /^v[1-9]\d*$/);
+  assert.ok(cachedUrls.has('https://production.example/verkehr/index.html'));
+  assert.ok(cachedUrls.has('https://production.example/verkehr/js/app.js?v=9'));
+  assert.ok(cachedUrls.has('https://production.example/verkehr/vendor/turf/geometry.js'));
+  assert.ok(cachedUrls.has('https://production.example/verkehr/css/design.css'));
+  assert.ok(cachedUrls.has('https://production.example/verkehr/assets/stau.png'));
+  assert.ok(cachedUrls.has('https://production.example/verkehr/vendor/leaflet/images/marker-icon.png'));
+  assert.ok(!cachedUrls.has('https://production.example/assets/stau.png'));
+
+  const fallback = await catchHandler({
+    event: { request: { destination: 'document', url: 'https://production.example/verkehr/another-page' } }
+  });
+  assert.equal(fallback.url, 'https://production.example/verkehr/index.html');
 });

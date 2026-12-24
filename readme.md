@@ -64,9 +64,14 @@ die Oberfläche des Dashboards; der Kartendienst bleibt für beide Themes gleich
 ## Browser-Cache
 
 Der Service Worker lädt HTML und App-Dateien bei Online-Aufrufen zuerst vom
-Server und verwendet den Cache nur als Offline-Fallback. `proxy.php` wird nie
-gecacht. Nach einem Update kann ein bereits geöffneter Tab noch den alten
-Service Worker verwenden; lade die Seite dann einmal neu.
+Server und verwendet den Cache nur als Offline-Fallback. Bei der Installation
+legt er außerdem den lokalen App-Shell einschließlich HTML, Skripten und Styles
+im Cache ab, damit der Einstieg nach einem bereits erfolgten Online-Aufruf
+offline geöffnet werden kann. Die Shell-Dateien werden relativ zum
+Service-Worker-Scope gecacht, einschließlich bei Bereitstellung in einem
+Unterverzeichnis. `proxy.php` wird nie gecacht. Nach einem Update
+kann ein bereits geöffneter Tab noch den alten Service Worker verwenden; lade
+die Seite dann einmal neu.
 
 Bei Änderungen an Cache-Aufbau oder Versionierung ist der gemeinsame Wert
 `CACHE_VERSION` in `sw.js` zu erhöhen. Workbox- und eigene Cache-Namen bleiben

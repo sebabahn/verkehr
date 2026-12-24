@@ -4,9 +4,50 @@
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox-sw.js');
 
 const APP_CACHE_PREFIX = 'feuerwehr-verkehr';
-const CACHE_VERSION = 'v9';
+const CACHE_VERSION = 'v10';
 const STATIC_CACHE_NAME = `${APP_CACHE_PREFIX}-static-${CACHE_VERSION}`;
 const EXTERNAL_CACHE_NAME = `${APP_CACHE_PREFIX}-external-${CACHE_VERSION}`;
+const APP_SHELL_FILES = [
+  'index.html',
+  'manifest.json',
+  'favicon.svg',
+  'favicon.ico',
+  'assets/favicon-96x96.png',
+  'assets/apple-touch-icon.png',
+  'assets/web-app-manifest-192x192.png',
+  'assets/web-app-manifest-512x512.png',
+  'assets/A8.png',
+  'assets/A81.png',
+  'assets/AS.png',
+  'assets/B10.png',
+  'assets/S.png',
+  'assets/U18.png',
+  'assets/accident.png',
+  'assets/hazard.png',
+  'assets/sperrung.png',
+  'assets/stau.png',
+  'vendor/leaflet/leaflet.css',
+  'vendor/markercluster/MarkerCluster.css',
+  'vendor/markercluster/MarkerCluster.Default.css',
+  'vendor/leaflet/images/layers.png',
+  'vendor/leaflet/images/layers-2x.png',
+  'vendor/leaflet/images/marker-icon.png',
+  'vendor/leaflet/images/marker-icon-2x.png',
+  'vendor/leaflet/images/marker-shadow.png',
+  'css/design.css',
+  'vendor/leaflet/leaflet.js',
+  'vendor/markercluster/leaflet.markercluster.js',
+  'js/app.js?v=9',
+  'js/main.js',
+  'js/map.js',
+  'js/data.js',
+  'js/theme.js',
+  'js/ui.js',
+  'js/geometry.js',
+  'js/locale.js',
+  'js/utils.js',
+  'vendor/turf/geometry.js'
+];
 
 if (workbox) {
   console.log('✅ Workbox geladen – proxy.php wird nicht gecacht, App-Dateien werden revalidiert');
@@ -76,6 +117,14 @@ if (workbox) {
 } else {
   console.error('❌ Workbox konnte nicht geladen werden!');
 }
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(STATIC_CACHE_NAME).then(cache =>
+      cache.addAll(APP_SHELL_FILES.map(file => new URL(file, self.registration.scope).href))
+    )
+  );
+});
 
 // Remove obsolete app caches, including the old fixed-revision precache.
 self.addEventListener('activate', event => {
