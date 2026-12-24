@@ -4,7 +4,8 @@ export default defineConfig({
   base: './',
   server: {
     proxy: {
-      '/proxy.php': 'http://127.0.0.1:4173'
+      '/proxy.php': 'http://127.0.0.1:4173',
+      '/tile.php': 'http://127.0.0.1:4173'
     }
   },
   build: {
