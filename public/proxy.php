@@ -20,7 +20,7 @@ $query_params = [
     'thumbsup' => 'true'                           // Thumbs-Up Anzahl mitliefern
 ];
 
-$full_url = $source_url . '&' . http_build_query($query_params);
+$full_url = $source_url . '?' . http_build_query($query_params);
 
 // Optional: ETag für besseres Caching
 $if_none_match = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';

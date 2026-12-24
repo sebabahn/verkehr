@@ -51,10 +51,10 @@ werden auf den Standardwert von 30 Sekunden zurückgesetzt.
 ## Kartenquelle
 
 Die Karte verwendet ausschließlich OpenStreetMap-Tiles über
-`https://tile.openstreetmap.org`. Das Theme (Light oder Dark) betrifft nur die
-Oberfläche des Dashboards; der Kartendienst bleibt für beide Themes gleich.
-OpenStreetMap-Tiles sind abhängig von der Erreichbarkeit und den Nutzungsrichtlinien
-des OpenStreetMap-Tile-Dienstes.
+`https://tile.openstreetmap.org` und einen serverseitigen Fallback über
+`https://tile.openstreetmap.de`. Der Browser ruft diese Dienste nicht direkt auf,
+sondern lädt Kachelbilder über `tile.php`. Das Theme (Light oder Dark) betrifft nur
+die Oberfläche des Dashboards; der Kartendienst bleibt für beide Themes gleich.
 
 ## Browser-Cache
 
