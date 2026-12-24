@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Syntax und Workflow-Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: JavaScript-Syntax prüfen
+        run: |
+          for file in js/*.js sw.js .github/scripts/*.mjs; do
+            node --check "$file"
+          done
+      - name: PHP-Syntax prüfen
+        run: php -l proxy.php
+      - name: Workflow-Logik testen
+        run: node --test .github/scripts/*.test.mjs
