@@ -9,3 +9,8 @@ Der Service Worker lädt HTML und App-Dateien bei Online-Aufrufen zuerst vom
 Server und verwendet den Cache nur als Offline-Fallback. `proxy.php` wird nie
 gecacht. Nach einem Update kann ein bereits geöffneter Tab noch den alten
 Service Worker verwenden; lade die Seite dann einmal neu.
+
+Bei Änderungen an Cache-Aufbau oder Versionierung ist der gemeinsame Wert
+`CACHE_VERSION` in `sw.js` zu erhöhen. Workbox- und eigene Cache-Namen bleiben
+dadurch synchron, und der Activation-Cleanup entfernt nur veraltete
+`feuerwehr-verkehr-`-Caches.

@@ -4,15 +4,16 @@
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox-sw.js');
 
 const APP_CACHE_PREFIX = 'feuerwehr-verkehr';
-const STATIC_CACHE_NAME = `${APP_CACHE_PREFIX}-static-v6`;
-const EXTERNAL_CACHE_NAME = `${APP_CACHE_PREFIX}-external-v6`;
+const CACHE_VERSION = 'v6';
+const STATIC_CACHE_NAME = `${APP_CACHE_PREFIX}-static-${CACHE_VERSION}`;
+const EXTERNAL_CACHE_NAME = `${APP_CACHE_PREFIX}-external-${CACHE_VERSION}`;
 
 if (workbox) {
   console.log('✅ Workbox geladen – proxy.php wird nicht gecacht, App-Dateien werden revalidiert');
 
   workbox.core.setCacheNameDetails({
     prefix: APP_CACHE_PREFIX,
-    suffix: 'v6',
+    suffix: CACHE_VERSION,
     precache: 'precache',
     runtime: 'runtime'
   });
@@ -93,4 +94,4 @@ self.addEventListener('activate', event => {
   );
 });
 
-console.log('🚀 Workbox SW v6 aktiv – App-Dateien werden online revalidiert');
+console.log(`🚀 Workbox SW ${CACHE_VERSION} aktiv – App-Dateien werden online revalidiert`);
