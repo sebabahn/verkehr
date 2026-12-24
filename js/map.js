@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', function initMap() {
         subdomains: 'abcd'
     });
 
-    lightLayer.addTo(map);
+    (document.documentElement.classList.contains('dark') ? darkLayer : lightLayer).addTo(map);
 
     // Globale Referenzen für andere Skripte
     window.leafletMap = map;
