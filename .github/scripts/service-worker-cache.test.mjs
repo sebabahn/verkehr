@@ -11,8 +11,6 @@ function loadServiceWorker() {
   const cacheNames = [
     'static-assets',
     'feuerwehr-verkehr-precache-v5',
-    'feuerwehr-verkehr-static-v6',
-    'feuerwehr-verkehr-external-v6',
     'unrelated-cache'
   ];
   let activateHandler;
@@ -87,9 +85,9 @@ test('revalidiert App-Dateien und trennt den Cache externer Ressourcen', () => {
   const request = (destination, href) => ({ request: { destination }, url: new URL(href) });
 
   assert.equal(precacheCalls, 0);
-  assert.equal(cacheDetails.suffix, 'v6');
-  assert.ok(appRoute.strategy.options.cacheName.endsWith(`-${cacheDetails.suffix}`));
-  assert.ok(externalRoute.strategy.options.cacheName.endsWith(`-${cacheDetails.suffix}`));
+  assert.match(cacheDetails.suffix, /^v[1-9]\d*$/);
+  assert.equal(appRoute.strategy.options.cacheName, `feuerwehr-verkehr-static-${cacheDetails.suffix}`);
+  assert.equal(externalRoute.strategy.options.cacheName, `feuerwehr-verkehr-external-${cacheDetails.suffix}`);
   assert.equal(phpRoute.strategy.kind, 'network-only');
   assert.equal(phpRoute.match(request('', 'https://production.example/proxy.php')), true);
   assert.equal(appRoute.strategy.kind, 'network-first');
@@ -102,14 +100,15 @@ test('revalidiert App-Dateien und trennt den Cache externer Ressourcen', () => {
 });
 
 test('entfernt alte App-Caches, aber behält aktuelle und fremde Caches', async () => {
-  const { activateHandler, deletedCaches, cacheNames } = loadServiceWorker();
+  const { activateHandler, deletedCaches, cacheNames, cacheDetails } = loadServiceWorker();
+  cacheNames.push(
+    `feuerwehr-verkehr-static-${cacheDetails.suffix}`,
+    `feuerwehr-verkehr-external-${cacheDetails.suffix}`
+  );
   let activation;
 
   activateHandler({ waitUntil: promise => { activation = promise; } });
   await activation;
 
   assert.deepEqual(deletedCaches, ['static-assets', 'feuerwehr-verkehr-precache-v5']);
-  assert.ok(cacheNames.includes('feuerwehr-verkehr-static-v6'));
-  assert.ok(cacheNames.includes('feuerwehr-verkehr-external-v6'));
-  assert.ok(cacheNames.includes('unrelated-cache'));
 });

@@ -36,6 +36,20 @@ Assets. Der Workbox-Service-Worker `public/sw.js` sowie `proxy.php` werden unver
 in die Ausgabe übernommen; `proxy.php` wird vom Service Worker mit `NetworkOnly`
 behandelt, damit Verkehrsdaten nie aus dem Browser-Cache geliefert werden.
 
+Für die Bereitstellung den Inhalt von `dist/` auf einen PHP-fähigen Webserver
+kopieren, nicht den Git-Checkout ausliefern. Die unverarbeitete `index.html`
+lädt JavaScript-Module, deren Paketimporte der Browser ohne Vite nicht auflösen
+kann. Der Webserver muss `tile.php` ausführen und die OpenStreetMap-Kachelserver
+per HTTPS erreichen können.
+
+Bei automatischem Git-Deployment über Plesk den Branch `dev` in einen
+Checkout-Ordner außerhalb des öffentlichen Webverzeichnisses deployen. In
+**Websites & Domains > Git > Repository Settings** zusätzliche Deployment-Aktionen
+aktivieren und im Checkout `npm ci && npm run build` ausführen. Dafür muss
+eine von Vite unterstützte Node.js-Version für den Deployment-Benutzer
+verfügbar sein. In den Hosting-Einstellungen der Testdomain den DocumentRoot
+auf `dist/` innerhalb dieses Checkouts setzen und PHP aktiviert lassen.
+
 Hinweise zur Einrichtung und zum Betrieb der Copilot-Issue-Workflows stehen in
 [`docs/copilot-workflows.md`](docs/copilot-workflows.md).
 
@@ -66,4 +80,4 @@ Service Worker verwenden; lade die Seite dann einmal neu.
 Bei Änderungen an Cache-Aufbau oder Versionierung ist der gemeinsame Wert
 `CACHE_VERSION` in `public/sw.js` zu erhöhen. Workbox- und eigene Cache-Namen bleiben
 dadurch synchron, und der Activation-Cleanup entfernt nur veraltete
-`feuerwehr-verkehr-`-Caches.
+`feuerwehr-verkehr-`-Caches. Die Cache-Tests verwenden diese Version automatisch.
