@@ -2,3 +2,10 @@
 
 Hinweise zur Einrichtung und zum Betrieb der Copilot-Issue-Workflows stehen in
 [`docs/copilot-workflows.md`](docs/copilot-workflows.md).
+
+## Browser-Cache
+
+Der Service Worker lädt HTML und App-Dateien bei Online-Aufrufen zuerst vom
+Server und verwendet den Cache nur als Offline-Fallback. `proxy.php` wird nie
+gecacht. Nach einem Update kann ein bereits geöffneter Tab noch den alten
+Service Worker verwenden; lade die Seite dann einmal neu.
