@@ -1,8 +1,7 @@
 // map.js – Leaflet-Karteninitialisierung mit sicherer DOM-Prüfung
 "use strict";
 
-import L from 'leaflet';
-import 'leaflet.markercluster';
+const L = window.L;
 
 document.addEventListener('DOMContentLoaded', function initMap() {
     const container = document.getElementById('map-container');
@@ -16,8 +15,6 @@ document.addEventListener('DOMContentLoaded', function initMap() {
         attributionControl: true
     }).setView([49.83, 9.50], 12);
 
-    // Tiles werden serverseitig über PHP geladen, damit Browser/DNS/CORS
-    // nicht direkt vom Erreichbarkeit des externen Tile-Dienstes abhängen.
     const mapTileLayer = L.tileLayer('./tile.php?z={z}&x={x}&y={y}', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 19
@@ -52,9 +49,9 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     };
 
     const defaultAlertIcon = L.icon({
-        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-        iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+        iconUrl: 'vendor/leaflet/images/marker-icon.png',
+        iconRetinaUrl: 'vendor/leaflet/images/marker-icon-2x.png',
+        shadowUrl: 'vendor/leaflet/images/marker-shadow.png',
         iconSize: [25, 41],
         iconAnchor: [12, 41],
         popupAnchor: [1, -34],

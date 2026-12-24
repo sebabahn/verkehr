@@ -1,54 +1,30 @@
 # Verkehrsüberwachung mit Waze
 
-## Lokale Entwicklung und Build
+## Lokale Entwicklung und Bereitstellung
 
-Voraussetzungen: Node.js 20 oder neuer.
-
-```bash
-npm install
-npm run dev
-```
-
-Für die lokale Entwicklung mit dem PHP-Datenproxy müssen Vite und PHP getrennt gestartet
-werden:
+Für die Anwendung wird PHP mit HTTPS-Unterstützung benötigt, aber kein Node.js,
+npm oder Build-Schritt. JavaScript und CSS liegen browserfähig im Repository;
+Leaflet, MarkerCluster und Turf werden lokal aus `vendor/` geladen.
 
 ```bash
-# Terminal 1
-npm run dev:php
-
-# Terminal 2
-npm run dev
+php -S 127.0.0.1:8000
 ```
 
-Vite leitet `/proxy.php` unter der Standardkonfiguration an den PHP-Server auf Port `4173`
-weiter. Wird der PHP-Server nicht gestartet, meldet das Dashboard einen Datenladefehler;
-der Kartencontainer und Leaflet bleiben davon getrennt.
+Die Anwendung ist dann unter `http://127.0.0.1:8000/` erreichbar. Der Server
+muss für Verkehrsdaten und Kartenkacheln die jeweiligen externen Dienste über
+HTTPS erreichen können.
 
-Für einen optimierten Production-Build:
-
-```bash
-npm run build
-npm run preview
-```
-
-Die Build-Ausgabe liegt in `dist/`. Vite bündelt JavaScript und CSS und minimiert die
-Assets. Der Workbox-Service-Worker `public/sw.js` sowie `proxy.php` werden unverändert
-in die Ausgabe übernommen; `proxy.php` wird vom Service Worker mit `NetworkOnly`
-behandelt, damit Verkehrsdaten nie aus dem Browser-Cache geliefert werden.
-
-Für die Bereitstellung den Inhalt von `dist/` auf einen PHP-fähigen Webserver
-kopieren, nicht den Git-Checkout ausliefern. Die unverarbeitete `index.html`
-lädt JavaScript-Module, deren Paketimporte der Browser ohne Vite nicht auflösen
-kann. Der Webserver muss `tile.php` ausführen und die OpenStreetMap-Kachelserver
-per HTTPS erreichen können.
-
-Bei automatischem Git-Deployment über Plesk den Branch `dev` in einen
-Checkout-Ordner außerhalb des öffentlichen Webverzeichnisses deployen. In
-**Websites & Domains > Git > Repository Settings** zusätzliche Deployment-Aktionen
-aktivieren und im Checkout `npm ci && npm run build` ausführen. Dafür muss
-eine von Vite unterstützte Node.js-Version für den Deployment-Benutzer
-verfügbar sein. In den Hosting-Einstellungen der Testdomain den DocumentRoot
-auf `dist/` innerhalb dieses Checkouts setzen und PHP aktiviert lassen.
+Bei Plesk-Git-Deployment das Repository in das PHP-fähige DocumentRoot der
+Testdomain deployen; `index.html`, `js/`, `vendor/`, `assets/`, `sw.js`,
+`manifest.json`, `proxy.php` und `tile.php` müssen dort erreichbar sein.
+Den früher eingerichteten Deployment-Befehl `npm ci && npm run build` entfernen
+und den DocumentRoot nicht auf `dist/` setzen. Vor der Umstellung den Zustand
+des abgebrochenen Plesk-Vorgangs und die vorhandenen Dateien prüfen.
+Die vendorten Bibliotheksversionen entsprechen der `package-lock.json`; ihre
+Lizenzdateien befinden sich in den jeweiligen `vendor/`-Verzeichnissen. Das
+Turf-Modul enthält nur die verwendeten Funktionen und deren Abhängigkeiten;
+es ist als fertiges Browsermodul eingecheckt.
+Node.js wird nur für die optionalen CI- und Workflow-Tests verwendet.
 
 Hinweise zur Einrichtung und zum Betrieb der Copilot-Issue-Workflows stehen in
 [`docs/copilot-workflows.md`](docs/copilot-workflows.md).
@@ -78,6 +54,6 @@ gecacht. Nach einem Update kann ein bereits geöffneter Tab noch den alten
 Service Worker verwenden; lade die Seite dann einmal neu.
 
 Bei Änderungen an Cache-Aufbau oder Versionierung ist der gemeinsame Wert
-`CACHE_VERSION` in `public/sw.js` zu erhöhen. Workbox- und eigene Cache-Namen bleiben
+`CACHE_VERSION` in `sw.js` zu erhöhen. Workbox- und eigene Cache-Namen bleiben
 dadurch synchron, und der Activation-Cleanup entfernt nur veraltete
 `feuerwehr-verkehr-`-Caches. Die Cache-Tests verwenden diese Version automatisch.
