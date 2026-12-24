@@ -1,0 +1,20 @@
+name: Restrict PRs to main
+
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened]
+    branches:
+      - main
+
+jobs:
+  check-source-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Nur PRs von dev erlauben
+        run: |
+          if [ "${{ github.head_ref }}" != "dev" ]; then
+            echo "❌ Nur Pull Requests von 'dev' nach 'main' sind erlaubt."
+            exit 1
+          else
+            echo "✅ Source-Branch ist dev – OK."
+          fi
