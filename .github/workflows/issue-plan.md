@@ -46,7 +46,9 @@ Erstelle genau einen Kommentar auf dem auslösenden Issue. Beginne ihn mit
   Fragen abhaken, neue Anforderungen aufnehmen, Annahmen korrigieren).
 - Schreibe im Plan-Kommentar kurz, welche neuen Informationen aus dem Kommentar
   berücksichtigt wurden.
-- Aktualisiere den bestehenden Plan-Kommentar (nicht einen neuen anlegen).
+- Rufe immer `add_comment` auf. Das System ersetzt automatisch den vorherigen
+  Plan-Kommentar (replace-older-comments ist aktiv). Du musst keinen Kommentar
+  manuell bearbeiten oder löschen.
 
 1. **Bewertung:** Typ, Ziel und gegebenenfalls eine begründete Priorität.
 2. **Offene Fragen:** Fehlende Informationen und Annahmen; nenne keine
