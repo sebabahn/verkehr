@@ -13,6 +13,40 @@ function closeRing(coords) {
   return coords;
 }
 
+function isFiniteNumber(v) {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
+// coord = [lng, lat]
+function isValidCoordinate(coord) {
+  return Array.isArray(coord) && coord.length >= 2 &&
+    isFiniteNumber(coord[0]) && isFiniteNumber(coord[1]) &&
+    coord[0] >= -180 && coord[0] <= 180 &&
+    coord[1] >= -90 && coord[1] <= 90;
+}
+
+function validateCoordinates(coords) {
+  return Array.isArray(coords) && coords.every(isValidCoordinate);
+}
+
+function samePoint(a, b) {
+  return Math.abs(a[0] - b[0]) <= 1e-8 && Math.abs(a[1] - b[1]) <= 1e-8;
+}
+
+// Ring mit >= 3 eindeutigen, gültigen Punkten (geschlossen oder schließbar)
+function isValidRing(coords) {
+  if (!validateCoordinates(coords) || coords.length < 3) return false;
+  const unique = [];
+  for (const c of coords) {
+    if (!unique.some(u => samePoint(u, c))) unique.push(c);
+  }
+  return unique.length >= 3;
+}
+
+function isValidLinePoint(p) {
+  return p !== null && typeof p === "object" && isValidCoordinate([p.x, p.y]);
+}
+
 export function parseWKT(wktString) {
   if (!wktString || typeof wktString !== "string" || wktString.includes("...")) {
     return [];
@@ -26,9 +60,13 @@ export function parseWKT(wktString) {
     for (let pair of pairs) {
       const trimmed = pair.trim();
       if (!trimmed) continue;
-      const [lng, lat] = trimmed.split(/\s+/).map(Number);
-      if (!isNaN(lng) && !isNaN(lat)) {
+      const parts = trimmed.split(/\s+/);
+      const lng = Number(parts[0]);
+      const lat = Number(parts[1]);
+      if (parts.length === 2 && isValidCoordinate([lng, lat])) {
         coords.push([lng, lat]);   // Turf: [lng, lat]
+      } else {
+        console.warn("WKT: ungültiges Koordinatenpaar ignoriert:", trimmed);
       }
     }
     return coords;
@@ -39,7 +77,14 @@ export function parseWKT(wktString) {
 }
 
 export function isPointInPolygonTurf(point, polygonCoords) {
-  if (!polygonCoords || polygonCoords.length < 3) return false;
+  if (!Array.isArray(point) || point.length < 2 || !isValidCoordinate([point[1], point[0]])) {
+    console.warn("PointInPolygon: ungültiger Punkt");
+    return false;
+  }
+  if (!isValidRing(polygonCoords)) {
+    console.warn("PointInPolygon: ungültiges Polygon");
+    return false;
+  }
   try {
     const closed = closeRing(polygonCoords);
     const pt = turf.point([point[1], point[0]]); // [lat, lng] → [lng, lat]
@@ -52,14 +97,27 @@ export function isPointInPolygonTurf(point, polygonCoords) {
 }
 
 export function isLineInPolygonTurf(line, polygonCoords) {
-  if (!polygonCoords || polygonCoords.length < 3 || !line || line.length < 2) return false;
+  if (!Array.isArray(line) || line.length < 2) {
+    console.warn("LineInPolygon: ungültige Linie");
+    return false;
+  }
+  if (!isValidRing(polygonCoords)) {
+    console.warn("LineInPolygon: ungültiges Polygon");
+    return false;
+  }
   try {
     const closed = closeRing(polygonCoords);
-    const lineCoords = line
-      .filter(p => typeof p?.x === 'number' && typeof p?.y === 'number')
-      .map(p => [p.x, p.y]);
+    const validPoints = line.filter(isValidLinePoint);
+    if (validPoints.length !== line.length) {
+      console.warn("LineInPolygon: ungültige Linienpunkte ignoriert");
+    }
+    const lineCoords = validPoints.map(p => [p.x, p.y]);
 
-    if (lineCoords.length < 2) return false;
+    // mindestens 2 unterschiedliche Punkte nötig
+    if (lineCoords.length < 2 || !lineCoords.some(c => !samePoint(c, lineCoords[0]))) {
+      console.warn("LineInPolygon: Linie hat zu wenige eindeutige Punkte");
+      return false;
+    }
 
     const lineString = turf.lineString(lineCoords);
     const poly = turf.polygon([closed]);
