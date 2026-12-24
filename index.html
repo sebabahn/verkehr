@@ -28,6 +28,16 @@
         <button id="manual-refresh" class="refresh-btn"> ↻ Aktualisieren </button>
         <button id="theme-toggle" class="theme-btn"> 🌙 Dark Mode </button>
         <button id="toggle-view" class="toggle-view-btn">📱 Karte vergrößern</button>
+        <label class="refresh-interval-control" for="refresh-interval">
+          <span>Automatische Aktualisierung</span>
+          <select id="refresh-interval" aria-label="Automatische Aktualisierung">
+            <option value="15">Alle 15 Sekunden</option>
+            <option value="30">Alle 30 Sekunden</option>
+            <option value="60">Alle 60 Sekunden</option>
+            <option value="120">Alle 120 Sekunden</option>
+            <option value="300">Alle 300 Sekunden</option>
+          </select>
+        </label>
       </div>
     </div>
     <div id="last-updated" aria-live="polite">Lade Daten...</div>
@@ -38,6 +48,15 @@
   <div id="map-container"></div>
 
   <script type="module" src="/js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js')
+          .then(reg => console.log('✅ Service Worker registriert', reg.scope))
+          .catch(err => console.log('❌ Service Worker Registrierung fehlgeschlagen', err));
+      });
+    }
+  </script>
 </body>
 
 </html>
