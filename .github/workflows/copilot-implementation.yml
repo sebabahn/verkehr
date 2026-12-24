@@ -1,0 +1,60 @@
+name: Copilot-Umsetzung freigeben
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Nummer des Issues
+        required: true
+        type: string
+      plan_comment_id:
+        description: ID des geprüften Plan-Kommentars
+        required: true
+        type: string
+
+run-name: "Copilot: Issue #${{ inputs.issue_number }}, Plan ${{ inputs.plan_comment_id }}"
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: copilot-implementation-${{ inputs.issue_number }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      plan_hash: ${{ steps.plan.outputs.plan_hash }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Issue und Plan für die Freigabe prüfen
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          PLAN_COMMENT_ID: ${{ inputs.plan_comment_id }}
+        run: node .github/scripts/prepare-plan.mjs
+
+  assign:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: copilot-implementation
+    steps:
+      - name: Vertrauenswürdige Workflow-Version auschecken
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Freigabe prüfen und Copilot zuweisen
+        env:
+          COPILOT_ASSIGNMENT_TOKEN: ${{ secrets.COPILOT_ASSIGNMENT_TOKEN }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          PLAN_COMMENT_ID: ${{ inputs.plan_comment_id }}
+          EXPECTED_PLAN_HASH: ${{ needs.prepare.outputs.plan_hash }}
+        run: node .github/scripts/assign-copilot.mjs

@@ -9,19 +9,10 @@ import {
   rawCategories
 } from './data.js';
 
-import {
-  renderUI,
-  assignToCategory,
-  getJamMapColor,
-  buildAlertContent,
-  buildJamContent,
-  buildIrregularityContent,
-  shouldTriggerNotification
-} from './ui.js';
-
+import { renderUI, assignToCategory, getJamMapColor, buildAlertContent, buildJamContent, buildIrregularityContent, shouldTriggerNotification } from './ui.js';
 import { parseWKT } from './geometry.js';
-
 import { alertTypesTrans } from './data.js';
+import { debounce } from './utils.js'; 
 
 let appState = {
   map: null,
@@ -37,7 +28,9 @@ let appState = {
   notifiedIds: new Set(),
   isAlarmPlaying: false,
   notificationPermission: 'default',
-  isMapExpanded: false
+  isMapExpanded: false,
+  lastZoom: null,
+  zoomRefreshTimeout: null
 };
 
 // Web Audio Context für 3x Piep
@@ -149,7 +142,7 @@ function showImportantPopup(item, itemType, categoryName) {
   popup.innerHTML = `
     <div class="popup-content">
       <div class="popup-header">
-        <img src="${icon}" style="height:28px; margin-right:10px;">
+        <img src="${icon}" alt="" style="height:28px; margin-right:10px;">
         <strong>${title}</strong>
         <button class="popup-close">×</button>
       </div>
@@ -252,11 +245,14 @@ function triggerTestAlarm() {
 function toggleView() {
   appState.isMapExpanded = !appState.isMapExpanded;
   const body = document.body;
+  const mapContainer = document.getElementById('map-container');
 
   if (appState.isMapExpanded) {
+    mapContainer.classList.add('expanded');
     body.classList.add('map-expanded');
     showBackButton();
   } else {
+    mapContainer.classList.remove('expanded');
     body.classList.remove('map-expanded');
     hideBackButton();
   }
@@ -506,6 +502,20 @@ function initApp() {
     appState.userHasInteracted = true;
     requestNotificationPermission();
   }, { once: true });
+
+  // Zoom-basierte Aktualisierung mit 2s Debounce (Grace-Periode)
+  const onZoomEnd = () => {
+    const currentZoom = appState.map.getZoom();
+    if (appState.lastZoom !== null && currentZoom !== appState.lastZoom) {
+      console.log(`🗺️ Zoom geändert (${appState.lastZoom} → ${currentZoom}) – lade Daten neu`);
+      appState.lastZoom = currentZoom;
+      refreshData();
+    } else {
+      appState.lastZoom = currentZoom;
+    }
+  };
+
+  appState.map.on('zoomend', debounce(onZoomEnd, 2000));
 
   // Buttons registrieren
   document.getElementById('toggle-view')?.addEventListener('click', toggleView);
