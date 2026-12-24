@@ -129,6 +129,27 @@ for (const index of [0, 1, 3]) {
   assert.equal(isLineInPolygonTurf(validLine, sparsePolygon), false, 'Sparse polygon rejects line');
 }
 
+const lateThirdPoint = [[13.5, 48.2], [13.6, 48.2], [13.5, 48.2], [13.6, 48.3]];
+const twoUniquePoints = lateThirdPoint.slice(0, 3);
+const invalidLastPoint = [...validPolygon, [NaN, 48.2]];
+for (const predicate of [
+  polygon => isPointInPolygonTurf(validPoint, polygon),
+  polygon => isLineInPolygonTurf(validLine, polygon)
+]) {
+  assert.equal(predicate(lateThirdPoint), true, 'Third distinct point may occur late');
+  assert.equal(predicate(twoUniquePoints), false, 'Two distinct points are insufficient');
+  assert.equal(predicate(invalidLastPoint), false, 'Invalid points after three distinct points are rejected');
+}
+
+let coordinateReads = 0;
+const longPolygon = Array.from({ length: 128 }, (_, i) => {
+  const coord = [i, 48.2];
+  Object.defineProperty(coord, 0, { get() { coordinateReads++; return i; } });
+  return coord;
+});
+assert.equal(isPointInPolygonTurf(validPoint, longPolygon), true);
+assert.ok(coordinateReads < 20 * longPolygon.length, 'Distinct-point validation scales linearly');
+
 // Invalid line - wrong format
 assert.ok(isLineInPolygonTurf(null, validPolygon) === false, 'null line returns false');
 assert.ok(isLineInPolygonTurf([], validPolygon) === false, 'empty line returns false');

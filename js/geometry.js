@@ -38,9 +38,12 @@ function isValidRing(coords) {
   if (!validateCoordinates(coords) || coords.length < 3) return false;
   const unique = [];
   for (const c of coords) {
-    if (!unique.some(u => samePoint(u, c))) unique.push(c);
+    if (!unique.some(u => samePoint(u, c))) {
+      unique.push(c);
+      if (unique.length === 3) return true;
+    }
   }
-  return unique.length >= 3;
+  return false;
 }
 
 function isValidLinePoint(p) {
