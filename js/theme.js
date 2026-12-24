@@ -1,4 +1,4 @@
-// theme.js – Optimierte Version mit Warte-Logik für Leaflet Map
+// theme.js – Theme-Verwaltung für Oberfläche und Leaflet-Karte
 
 "use strict";
 
@@ -17,6 +17,33 @@ const THEME_CONFIG = {
 };
 
 let currentTheme = 'light';
+
+// ================================================
+// Karte aktualisieren, falls sie bereits bereit ist
+// ================================================
+function updateMapTheme(desiredLayer) {
+  const map = window.leafletMap;
+  const lightLayer = window.lightTileLayer;
+  const darkLayer = window.darkTileLayer;
+
+  if (!map || !lightLayer || !darkLayer) return;
+
+  performLayerSwitch(map, lightLayer, darkLayer, desiredLayer);
+}
+
+function performLayerSwitch(map, lightLayer, darkLayer, desiredLayer) {
+  try {
+    if (desiredLayer === 'dark') {
+      if (map.hasLayer(lightLayer)) map.removeLayer(lightLayer);
+      if (!map.hasLayer(darkLayer)) map.addLayer(darkLayer);
+    } else {
+      if (map.hasLayer(darkLayer)) map.removeLayer(darkLayer);
+      if (!map.hasLayer(lightLayer)) map.addLayer(lightLayer);
+    }
+  } catch (e) {
+    console.error("Fehler beim Layer-Wechsel:", e);
+  }
+}
 
 // ================================================
 // Theme anwenden

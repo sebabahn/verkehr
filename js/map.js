@@ -20,7 +20,17 @@ document.addEventListener('DOMContentLoaded', function initMap() {
         maxZoom: 19
     });
 
-    mapTileLayer.addTo(map);
+    const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        maxZoom: 19,
+        subdomains: 'abcd'
+    });
+
+    window.lightTileLayer = mapTileLayer;
+    window.darkTileLayer = darkLayer;
+
+    const lightLayer = mapTileLayer;
+    (document.documentElement.classList.contains('dark') ? darkLayer : lightLayer).addTo(map);
 
     // Globale Referenzen für andere Skripte
     window.leafletMap = map;

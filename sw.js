@@ -18,6 +18,27 @@ if (workbox) {
     runtime: 'runtime'
   });
 
+// ================================================
+  // 1. Precache statischer Assets
+  // ================================================
+  workbox.precaching.precacheAndRoute([
+    { url: './', revision: '20260404' },
+    { url: 'index.html', revision: '20260404' },
+    { url: 'manifest.json', revision: '20260404' },
+    { url: 'css/design.css', revision: '20260404' },
+    { url: 'js/map.js', revision: '20260404-2' },
+    { url: 'js/main.js', revision: '20260404' },
+    { url: 'js/ui.js', revision: '20260404' },
+    { url: 'js/theme.js', revision: '20260404-2' },
+    { url: 'js/data.js', revision: '20260404' },
+    { url: 'js/geometry.js', revision: '20260404' },
+    { url: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', revision: '1' },
+    { url: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', revision: '1' },
+    { url: 'https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css', revision: '1' },
+    { url: 'https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css', revision: '1' },
+    { url: 'https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js', revision: '1' }
+  ]);
+
   const createExpirationPlugin = () => new workbox.expiration.ExpirationPlugin({
     maxEntries: 250,
     maxAgeSeconds: 30 * 24 * 60 * 60,

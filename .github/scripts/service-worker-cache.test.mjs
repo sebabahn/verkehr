@@ -84,7 +84,7 @@ test('revalidiert App-Dateien und trennt den Cache externer Ressourcen', () => {
   const [phpRoute, appRoute, externalRoute] = routes;
   const request = (destination, href) => ({ request: { destination }, url: new URL(href) });
 
-  assert.equal(precacheCalls, 0);
+  assert.equal(precacheCalls, 1);
   assert.match(cacheDetails.suffix, /^v[1-9]\d*$/);
   assert.equal(appRoute.strategy.options.cacheName, `feuerwehr-verkehr-static-${cacheDetails.suffix}`);
   assert.equal(externalRoute.strategy.options.cacheName, `feuerwehr-verkehr-external-${cacheDetails.suffix}`);
