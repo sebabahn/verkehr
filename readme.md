@@ -10,3 +10,10 @@ Die Karte verwendet ausschließlich OpenStreetMap-Tiles über
 Oberfläche des Dashboards; der Kartendienst bleibt für beide Themes gleich.
 OpenStreetMap-Tiles sind abhängig von der Erreichbarkeit und den Nutzungsrichtlinien
 des OpenStreetMap-Tile-Dienstes.
+
+## Browser-Cache
+
+Der Service Worker lädt HTML und App-Dateien bei Online-Aufrufen zuerst vom
+Server und verwendet den Cache nur als Offline-Fallback. `proxy.php` wird nie
+gecacht. Nach einem Update kann ein bereits geöffneter Tab noch den alten
+Service Worker verwenden; lade die Seite dann einmal neu.
