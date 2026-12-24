@@ -5,6 +5,7 @@ on:
   issue_comment:
     types: [created]
   roles: all
+if: github.event_name != 'issue_comment' || !github.event.issue.pull_request
 permissions:
   contents: read
   issues: read
@@ -49,8 +50,10 @@ und verwende anschließend diese Abschnitte:
 4. **Risiken und Prüfungen:** Sicherheits- und Betriebsrisiken sowie passende
    Tests und manuelle Prüfungen.
 5. **Nächster Schritt:** Wenn keine wesentlichen offenen Fragen mehr bestehen,
-   schlage vor, das Label `ready-for-agent` zu setzen. Dadurch wird der Copilot
-   Coding Agent automatisch zugewiesen und öffnet einen Draft-PR.
+   schlage vor, das Label `ready-for-agent` zu setzen. Eine berechtigte Person
+   prüft Issue und Plan und startet anschließend den Workflow
+   `Copilot-Umsetzung freigeben` auf `main` mit Issue-Nummer und
+   Plan-Kommentar-ID. Die Zuweisung erfolgt erst nach Environment-Freigabe.
 6. **Berücksichtigte Kommentare:** Falls der Workflow durch einen Kommentar
    ausgelöst wurde, liste kurz auf, welche neuen Informationen aus den
    Kommentaren (besonders dem neuesten) in diesen Plan eingeflossen sind.

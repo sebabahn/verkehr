@@ -5,7 +5,8 @@
 1. Bei jedem neuen Issue erstellt der Agent eine Bewertung und einen
    Umsetzungsplan als Kommentar. Auch externe Personen können einen Lauf
    auslösen. Der Kommentar ist ein Vorschlag und keine Freigabe.
-2. Eine berechtigte Person prüft Issue und Plan. Unter **Actions →
+2. Das Label `ready-for-agent` kennzeichnet ein Issue zur Vorbereitung, löst
+   aber keine Zuweisung aus. Eine berechtigte Person prüft Issue und Plan. Unter **Actions →
    Copilot-Umsetzung freigeben → Run workflow** auf `main` werden die
    Issue-Nummer und die numerische Kommentar-ID angegeben. Die Kommentar-ID
    steht am Ende des Kommentarlinks nach `#issuecomment-`.

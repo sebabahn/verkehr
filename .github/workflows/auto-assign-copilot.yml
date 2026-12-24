@@ -1,29 +1,18 @@
-name: Auto-Assign Copilot Coding Agent
+name: Copilot-Umsetzung vorbereiten
 
 on:
   issues:
     types: [labeled]
 
+permissions: {}
+
 jobs:
-  assign:
+  prepare:
     if: github.event.label.name == 'ready-for-agent'
     runs-on: ubuntu-latest
-    permissions:
-      issues: write
     steps:
-      - name: Assign issue to Copilot
-        uses: actions/github-script@v7
-        with:
-          script: |
-            github.rest.issues.addAssignees({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              assignees: ['copilot']
-            });
-            github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body: '🤖 Copilot Coding Agent wurde automatisch zugewiesen. Der Agent plant und setzt das Issue um und öffnet einen Draft-PR. Bitte reviewen, wenn der PR bereit ist.'
-            });
+      - name: Freigabe vorbereiten
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          printf 'Issue #%s: Issue und Plan prüfen und den Workflow „Copilot-Umsetzung freigeben“ auf main mit Issue-Nummer und Plan-Kommentar-ID starten. Die Zuweisung erfolgt erst nach der Environment-Freigabe.\n' "$ISSUE_NUMBER" >> "$GITHUB_STEP_SUMMARY"
