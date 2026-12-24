@@ -13,6 +13,29 @@ import { renderUI, assignToCategory, getJamMapColor, buildAlertContent, buildJam
 import { parseWKT } from './geometry.js';
 import { alertTypesTrans } from './data.js';
 import { debounce } from './utils.js'; 
+import { formatDateTime } from './locale.js';
+
+const L = window.L;
+
+const REFRESH_INTERVAL_DEFAULT = 30;
+const REFRESH_INTERVAL_OPTIONS = [15, 30, 60, 120, 300];
+const REFRESH_INTERVAL_STORAGE_KEY = 'refreshInterval';
+
+function getRefreshInterval() {
+  try {
+    const storedValue = localStorage.getItem(REFRESH_INTERVAL_STORAGE_KEY);
+    const parsedValue = Number.parseInt(storedValue, 10);
+    if (REFRESH_INTERVAL_OPTIONS.includes(parsedValue) &&
+        String(parsedValue) === storedValue) {
+      return parsedValue;
+    }
+  } catch (error) {
+    console.warn("Refresh-Intervall konnte nicht aus dem Speicher gelesen werden:", error);
+  }
+  return REFRESH_INTERVAL_DEFAULT;
+}
+
+const refreshInterval = getRefreshInterval();
 
 let appState = {
   map: null,
@@ -22,7 +45,7 @@ let appState = {
   categories: [],
   bigPolygonCoords: [],
   countdownInterval: null,
-  countdown: 30,
+  countdown: refreshInterval,
   isLoading: false,
   userHasInteracted: false,
   notifiedIds: new Set(),
@@ -340,7 +363,7 @@ export async function refreshData() {
 
     if (statusEl) statusEl.style.display = 'none';
     document.getElementById('last-updated').textContent = 
-      `Aktueller Stand: ${new Date().toLocaleString('de-DE')} Uhr`;
+      `Aktueller Stand: ${formatDateTime(Date.now())} Uhr`;
 
     // Kategorien zurücksetzen
     appState.categories.forEach(cat => {
@@ -423,7 +446,7 @@ export async function refreshData() {
 function startCountdown() {
   if (appState.countdownInterval) clearInterval(appState.countdownInterval);
 
-  appState.countdown = 30;
+  appState.countdown = refreshInterval;
   const countdownEl = document.getElementById('countdown-timer');
 
   appState.countdownInterval = setInterval(() => {
@@ -466,6 +489,24 @@ function setupTestAlarmButton() {
     testBtn.addEventListener('click', triggerTestAlarm);
     console.log("✅ Testalarm-Button erfolgreich registriert");
   }
+}
+
+function setupRefreshIntervalControl() {
+  const select = document.getElementById('refresh-interval');
+  if (!select) return;
+
+  select.value = String(refreshInterval);
+  select.addEventListener('change', () => {
+    const selectedInterval = Number.parseInt(select.value, 10);
+    if (!REFRESH_INTERVAL_OPTIONS.includes(selectedInterval)) return;
+
+    try {
+      localStorage.setItem(REFRESH_INTERVAL_STORAGE_KEY, String(selectedInterval));
+      window.location.reload();
+    } catch (error) {
+      console.error("Refresh-Intervall konnte nicht gespeichert werden:", error);
+    }
+  });
 }
 
 // Initialisierung
@@ -525,6 +566,7 @@ function initApp() {
   startCountdown();
   setupManualRefresh();
   setupTestAlarmButton();
+  setupRefreshIntervalControl();
 }
 
 // Start
