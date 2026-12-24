@@ -42,6 +42,9 @@ Erstelle genau einen Kommentar auf dem auslösenden Issue. Beginne ihn mit
    oder Komponenten. Erfinde keine bestehenden Dateien oder Funktionen.
 4. **Risiken und Prüfungen:** Sicherheits- und Betriebsrisiken sowie passende
    Tests und manuelle Prüfungen.
+5. **Nächster Schritt:** Wenn keine wesentlichen offenen Fragen mehr bestehen,
+   schlage vor, das Label `ready-for-agent` zu setzen. Dadurch wird der Copilot
+   Coding Agent automatisch zugewiesen und öffnet einen Draft-PR.
 
 Antworte auf Deutsch und kennzeichne Unsicherheit. Der Kommentar ist ein
 Vorschlag, keine Freigabe. Ändere weder Code noch Labels, Zuständigkeiten,
