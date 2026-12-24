@@ -40,7 +40,7 @@ gemeinsamen Formatter.
   ermittelt.
 - **Override:** Eine abweichende Locale lässt sich dauerhaft per
   `localStorage`-Schlüssel `userLocale` setzen, z. B. per
-  `setLocale('en-US')` aus der Konsole.
+  `localStorage.setItem('userLocale', 'en-US')` aus der Konsole.
 - **Fallback:** Ist weder ein gespeicherter Wert noch
   `navigator.language` verfügbar, wird `de-DE` verwendet.
   Ungültige gespeicherte Werte werden ignoriert.
