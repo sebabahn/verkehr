@@ -43,6 +43,7 @@ gemeinsamen Formatter.
   `setLocale('en-US')` aus der Konsole.
 - **Fallback:** Ist weder ein gespeicherter Wert noch
   `navigator.language` verfügbar, wird `de-DE` verwendet.
+  Ungültige gespeicherte Werte werden ignoriert.
 
 ## Automatische Aktualisierung
 

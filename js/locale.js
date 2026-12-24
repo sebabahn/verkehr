@@ -9,9 +9,9 @@ const DEFAULT_LOCALE = 'de-DE';
 export function getLocale() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) return stored;
+    if (stored) return Intl.getCanonicalLocales(stored)[0];
   } catch (e) {
-    // localStorage kann in Privatmodus o. Ä. nicht verfügbar sein
+    // localStorage kann nicht verfügbar oder die gespeicherte Locale ungültig sein
   }
   return navigator?.language || DEFAULT_LOCALE;
 }
