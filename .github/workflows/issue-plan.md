@@ -22,7 +22,6 @@ safe-outputs:
   add-comment:
     max: 1
     target: triggering
-    replace-older-comments: true
 ---
 
 # Issue bewerten und Umsetzung planen
