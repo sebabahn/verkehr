@@ -62,7 +62,7 @@
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js')   <!-- Pfad korrigiert: sw.js im Root -->
+        navigator.serviceWorker.register('sw.js') // Pfad korrigiert: sw.js im Root
           .then(reg => console.log('✅ Service Worker registriert', reg.scope))
           .catch(err => console.log('❌ Service Worker Registrierung fehlgeschlagen', err));
       });
