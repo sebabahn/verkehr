@@ -5,7 +5,7 @@ $z = filter_input(INPUT_GET, 'z', FILTER_VALIDATE_INT);
 $x = filter_input(INPUT_GET, 'x', FILTER_VALIDATE_INT);
 $y = filter_input(INPUT_GET, 'y', FILTER_VALIDATE_INT);
 
-if ($z === false || $x === false || $y === false ||
+if (!is_int($z) || !is_int($x) || !is_int($y) ||
     $z < 0 || $z > 19 || $x < 0 || $y < 0) {
     http_response_code(400);
     header('Content-Type: application/json; charset=utf-8');

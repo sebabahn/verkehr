@@ -61,7 +61,11 @@ function applyTheme(theme) {
     toggleBtn.textContent = config.buttonText;
   }
 
-  localStorage.setItem('theme', theme);
+  try {
+    localStorage.setItem('theme', theme);
+  } catch (error) {
+    console.warn('Theme konnte nicht gespeichert werden:', error);
+  }
 
   console.log(`✅ Theme gewechselt zu: ${theme}`);
 }
@@ -82,7 +86,12 @@ function setupThemeToggle() {
 // Initialisierung
 // ================================================
 export function initTheme() {
-  let savedTheme = localStorage.getItem('theme');
+  let savedTheme;
+  try {
+    savedTheme = localStorage.getItem('theme');
+  } catch (error) {
+    console.warn('Theme konnte nicht aus dem Speicher gelesen werden:', error);
+  }
   if (!savedTheme) {
     savedTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }

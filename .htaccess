@@ -24,7 +24,7 @@
   Header set Expires "access plus 1 hour"
 </FilesMatch>
 
-# index.html / HTML: NICHT cachen (wird vom SW precached)
+# index.html / HTML: Browser-Cache umgehen; der Service Worker legt den App-Shell-Cache an.
 <FilesMatch "\.html?$">
   Header set Cache-Control "no-cache, no-store, must-revalidate"
   Header set Pragma "no-cache"
