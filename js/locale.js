@@ -13,7 +13,7 @@ export function getLocale() {
   } catch (e) {
     // localStorage kann nicht verfügbar oder die gespeicherte Locale ungültig sein
   }
-  return navigator?.language || DEFAULT_LOCALE;
+  return globalThis.navigator?.language || DEFAULT_LOCALE;
 }
 
 export function setLocale(locale) {

@@ -35,6 +35,11 @@ test('verwendet gültige Overrides und fällt bei ungültigen Werten auf die Bro
   assert.equal(getLocale(), 'fr-FR');
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} });
   assert.equal(getLocale(), 'de-DE');
+  delete globalThis.navigator;
+  assert.equal(getLocale(), 'de-DE');
+  assert.equal(formatDateTime(0), new Date(0).toLocaleString('de-DE', {
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+  }));
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     get: () => { throw new Error('unavailable'); }
