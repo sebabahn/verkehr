@@ -1,4 +1,4 @@
-// theme.js – Optimierte Version mit Warte-Logik für Leaflet Map
+// theme.js – Theme-Verwaltung für Oberfläche und Leaflet-Karte
 
 "use strict";
 
@@ -21,32 +21,14 @@ const THEME_CONFIG = {
 let currentTheme = 'light';
 
 // ================================================
-// Karte aktualisieren (mit Retry, falls noch nicht bereit)
+// Karte aktualisieren, falls sie bereits bereit ist
 // ================================================
 function updateMapTheme(desiredLayer) {
   const map = window.leafletMap;
   const lightLayer = window.lightTileLayer;
   const darkLayer = window.darkTileLayer;
 
-  if (!map || !lightLayer || !darkLayer) {
-    // Karte noch nicht bereit → in 100ms erneut versuchen (max. 10 Versuche)
-    let attempts = 0;
-    const retry = setInterval(() => {
-      attempts++;
-      const m = window.leafletMap;
-      const l = window.lightTileLayer;
-      const d = window.darkTileLayer;
-
-      if (m && l && d) {
-        clearInterval(retry);
-        performLayerSwitch(m, l, d, desiredLayer);
-      } else if (attempts > 10) {
-        clearInterval(retry);
-        console.warn("⚠️ Konnte Karten-Layer nicht wechseln – Map zu spät initialisiert.");
-      }
-    }, 100);
-    return;
-  }
+  if (!map || !lightLayer || !darkLayer) return;
 
   performLayerSwitch(map, lightLayer, darkLayer, desiredLayer);
 }

@@ -2,7 +2,28 @@
 // proxy.php - Erweiterter Waze JSON-Proxy für Feuerwehr-Dashboard
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
+
+// CORS Whitelist - nur spezifische vertraute Domains erlauben
+$allowedOrigins = [
+    'https://sebabahn.at',
+    'https://www.sebabahn.at',
+    'https://sebabahn.github.io',
+    'http://localhost:8080',
+    'http://localhost:3000',
+];
+
+if (isset($_SERVER['HTTP_ORIGIN']) && in_array($_SERVER['HTTP_ORIGIN'], $allowedOrigins)) {
+    header('Access-Control-Allow-Origin: ' . $_SERVER['HTTP_ORIGIN']);
+}
+
+header('Access-Control-Allow-Methods: GET, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+header('Access-Control-Max-Age: 3600');
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    exit;
+}
+
 //header('Cache-Control: public, max-age=5');   // 90 Sekunden Cache
 
 header("Cache-Control: no-cache, no-store, must-revalidate");
