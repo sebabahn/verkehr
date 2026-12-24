@@ -26,7 +26,7 @@ function isValidCoordinate(coord) {
 }
 
 function validateCoordinates(coords) {
-  return Array.isArray(coords) && coords.every(isValidCoordinate);
+  return Array.isArray(coords) && Array.from(coords).every(isValidCoordinate);
 }
 
 function samePoint(a, b) {
@@ -107,11 +107,11 @@ export function isLineInPolygonTurf(line, polygonCoords) {
   }
   try {
     const closed = closeRing(polygonCoords);
-    const validPoints = line.filter(isValidLinePoint);
-    if (validPoints.length !== line.length) {
-      console.warn("LineInPolygon: ungültige Linienpunkte ignoriert");
+    if (!Array.from(line).every(isValidLinePoint)) {
+      console.warn("LineInPolygon: ungültige Linienpunkte");
+      return false;
     }
-    const lineCoords = validPoints.map(p => [p.x, p.y]);
+    const lineCoords = line.map(p => [p.x, p.y]);
 
     // mindestens 2 unterschiedliche Punkte nötig
     if (lineCoords.length < 2 || !lineCoords.some(c => !samePoint(c, lineCoords[0]))) {
