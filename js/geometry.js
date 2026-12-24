@@ -2,6 +2,8 @@
 
 "use strict";
 
+import { point, polygon, lineString, booleanPointInPolygon, booleanIntersects, booleanContains } from '../vendor/turf/geometry.js';
+
 // Schließt Polygon zuverlässig für Turf.js
 function closeRing(coords) {
   if (!Array.isArray(coords) || coords.length < 3) return coords;
@@ -38,34 +40,34 @@ export function parseWKT(wktString) {
   }
 }
 
-export function isPointInPolygonTurf(point, polygonCoords) {
+export function isPointInPolygonTurf(coords, polygonCoords) {
   if (!polygonCoords || polygonCoords.length < 3) return false;
   try {
     const closed = closeRing(polygonCoords);
-    const pt = turf.point([point[1], point[0]]); // [lat, lng] → [lng, lat]
-    const poly = turf.polygon([closed]);
-    return turf.booleanPointInPolygon(pt, poly);
+    const pt = point([coords[1], coords[0]]); // [lat, lng] → [lng, lat]
+    const poly = polygon([closed]);
+    return booleanPointInPolygon(pt, poly);
   } catch (e) {
     console.warn("PointInPolygon Fehler:", e.message);
     return false;
   }
 }
 
-export function isLineInPolygonTurf(line, polygonCoords) {
-  if (!polygonCoords || polygonCoords.length < 3 || !line || line.length < 2) return false;
+export function isLineInPolygonTurf(points, polygonCoords) {
+  if (!polygonCoords || polygonCoords.length < 3 || !points || points.length < 2) return false;
   try {
     const closed = closeRing(polygonCoords);
-    const lineCoords = line
+    const lineCoords = points
       .filter(p => typeof p?.x === 'number' && typeof p?.y === 'number')
       .map(p => [p.x, p.y]);
 
     if (lineCoords.length < 2) return false;
 
-    const lineString = turf.lineString(lineCoords);
-    const poly = turf.polygon([closed]);
+    const line = lineString(lineCoords);
+    const poly = polygon([closed]);
 
-    return turf.booleanIntersects(lineString, poly) || 
-           turf.booleanContains(poly, lineString);
+    return booleanIntersects(line, poly) ||
+           booleanContains(poly, line);
   } catch (e) {
     console.warn("LineInPolygon Fehler:", e.message);
     return false;
