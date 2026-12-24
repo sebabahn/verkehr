@@ -7,21 +7,20 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "start": "echo '🚀 Dashboard wird gestartet... Bitte einen lokalen Webserver (z.B. Live Server in VS Code) verwenden.'",
-    "dev": "echo '📂 Öffne index.html mit Live Server oder einem anderen statischen Webserver'",
     "lint": "eslint js/**/*.js",
-    "format": "prettier --write \"js/**/*.js\" \"*.html\" \"css/**/*.css\"",
-    "build": "echo '✅ Kein Build-Schritt nötig (reine Client-Seite mit ES Modules)'"
+    "format": "prettier --write \"js/**/*.js\" \"*.html\" \"css/**/*.css\""
   },
   "dependencies": {
-    "@turf/turf": "^7.2.0"
+    "@turf/turf": "^7.5.1",
+    "leaflet": "^1.9.4",
+    "leaflet.markercluster": "^1.5.3"
   },
   "devDependencies": {
     "eslint": "^9.0.0",
     "prettier": "^3.3.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   },
   "keywords": [
     "waze",

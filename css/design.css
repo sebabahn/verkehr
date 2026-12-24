@@ -94,6 +94,32 @@ body {
   border-color: #4a90e2;
 }
 
+.refresh-interval-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--touch-size);
+  padding: 10px 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-list);
+  color: var(--text-primary);
+  font-size: 1em;
+  font-weight: 500;
+}
+
+.refresh-interval-control select {
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-body);
+  color: var(--text-primary);
+  padding: 4px 8px;
+}
+
 /* ====================== STATUS & COUNTDOWN ====================== */
 #last-updated,
 #countdown-timer,
