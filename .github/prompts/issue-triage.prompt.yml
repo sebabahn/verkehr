@@ -17,7 +17,7 @@ messages:
       Keep the response concise and helpful for the maintainer.
   - role: user
     content: '{{input}}'
-model: openai/gpt-4o-mini
+model: gpt-4o-mini
 modelParameters:
   max_tokens: 300
 testData: []
