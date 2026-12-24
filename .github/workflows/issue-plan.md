@@ -2,6 +2,8 @@
 on:
   issues:
     types: [opened, edited]
+  issue_comment:
+    types: [created]
   roles: all
 permissions:
   contents: read
