@@ -18,12 +18,21 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Node.js einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Abhängigkeiten installieren
+        run: npm ci
+      - name: Production-Build prüfen
+        run: npm run build
       - name: JavaScript-Syntax prüfen
         run: |
-          for file in js/*.js sw.js .github/scripts/*.mjs; do
+          for file in js/*.js .github/scripts/*.mjs; do
             node --check "$file"
           done
       - name: PHP-Syntax prüfen
-        run: php -l proxy.php
+        run: php -l public/proxy.php
       - name: Workflow-Logik testen
         run: node --test .github/scripts/*.test.mjs

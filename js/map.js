@@ -1,6 +1,8 @@
 // map.js – Leaflet-Karteninitialisierung mit sicherer DOM-Prüfung
-
 "use strict";
+
+import L from 'leaflet';
+import 'leaflet.markercluster';
 
 document.addEventListener('DOMContentLoaded', function initMap() {
     const container = document.getElementById('map-container');
