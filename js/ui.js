@@ -14,12 +14,14 @@ import {
   isLineInPolygonTurf
 } from './geometry.js';
 
+import { formatDateTime } from './locale.js';
+
 // ================================================
 // Formatierungen
 // ================================================
 function formatDate(millis) {
   if (!millis) return 'Keine Angabe';
-  return new Date(millis).toLocaleString('de-DE') + ' Uhr';
+  return formatDateTime(millis) + ' Uhr';
 }
 
 function getJamColorClass(level) {
