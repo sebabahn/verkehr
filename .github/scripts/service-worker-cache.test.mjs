@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-const serviceWorkerSource = await readFile(new URL('../../sw.js', import.meta.url), 'utf8');
+const serviceWorkerSource = await readFile(new URL('../../public/sw.js', import.meta.url), 'utf8');
 
 function loadServiceWorker() {
   const routes = [];

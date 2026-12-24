@@ -2,6 +2,8 @@
 
 "use strict";
 
+import { point, polygon, lineString, booleanPointInPolygon, booleanIntersects, booleanContains } from '@turf/turf';
+
 // Schließt Polygon zuverlässig für Turf.js
 function closeRing(coords) {
   if (!Array.isArray(coords) || coords.length < 3) return coords;
@@ -42,9 +44,9 @@ export function isPointInPolygonTurf(point, polygonCoords) {
   if (!polygonCoords || polygonCoords.length < 3) return false;
   try {
     const closed = closeRing(polygonCoords);
-    const pt = turf.point([point[1], point[0]]); // [lat, lng] → [lng, lat]
-    const poly = turf.polygon([closed]);
-    return turf.booleanPointInPolygon(pt, poly);
+    const pt = point([point[1], point[0]]); // [lat, lng] → [lng, lat]
+    const poly = polygon([closed]);
+    return booleanPointInPolygon(pt, poly);
   } catch (e) {
     console.warn("PointInPolygon Fehler:", e.message);
     return false;
@@ -61,11 +63,11 @@ export function isLineInPolygonTurf(line, polygonCoords) {
 
     if (lineCoords.length < 2) return false;
 
-    const lineString = turf.lineString(lineCoords);
-    const poly = turf.polygon([closed]);
+    const line = lineString(lineCoords);
+    const poly = polygon([closed]);
 
-    return turf.booleanIntersects(lineString, poly) || 
-           turf.booleanContains(poly, lineString);
+    return booleanIntersects(line, poly) ||
+           booleanContains(poly, line);
   } catch (e) {
     console.warn("LineInPolygon Fehler:", e.message);
     return false;

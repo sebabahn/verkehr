@@ -3,6 +3,9 @@
 
 "use strict";
 
+import L from 'leaflet';
+import 'leaflet.markercluster';
+
 import {
   WAZE_URL,
   bigPolygonWKT,

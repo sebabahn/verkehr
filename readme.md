@@ -1,5 +1,26 @@
 # Verkehrsüberwachung mit Waze
 
+## Lokale Entwicklung und Build
+
+Voraussetzungen: Node.js 20 oder neuer.
+
+```bash
+npm install
+npm run dev
+```
+
+Für einen optimierten Production-Build:
+
+```bash
+npm run build
+npm run preview
+```
+
+Die Build-Ausgabe liegt in `dist/`. Vite bündelt JavaScript und CSS und minimiert die
+Assets. Der Workbox-Service-Worker `public/sw.js` sowie `proxy.php` werden unverändert
+in die Ausgabe übernommen; `proxy.php` wird vom Service Worker mit `NetworkOnly`
+behandelt, damit Verkehrsdaten nie aus dem Browser-Cache geliefert werden.
+
 Hinweise zur Einrichtung und zum Betrieb der Copilot-Issue-Workflows stehen in
 [`docs/copilot-workflows.md`](docs/copilot-workflows.md).
 
@@ -28,6 +49,6 @@ gecacht. Nach einem Update kann ein bereits geöffneter Tab noch den alten
 Service Worker verwenden; lade die Seite dann einmal neu.
 
 Bei Änderungen an Cache-Aufbau oder Versionierung ist der gemeinsame Wert
-`CACHE_VERSION` in `sw.js` zu erhöhen. Workbox- und eigene Cache-Namen bleiben
+`CACHE_VERSION` in `public/sw.js` zu erhöhen. Workbox- und eigene Cache-Namen bleiben
 dadurch synchron, und der Activation-Cleanup entfernt nur veraltete
 `feuerwehr-verkehr-`-Caches.
