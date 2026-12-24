@@ -13,6 +13,7 @@ import { renderUI, assignToCategory, getJamMapColor, buildAlertContent, buildJam
 import { parseWKT } from './geometry.js';
 import { alertTypesTrans } from './data.js';
 import { debounce } from './utils.js'; 
+import { formatDateTime } from './locale.js';
 
 let appState = {
   map: null,
@@ -340,7 +341,7 @@ export async function refreshData() {
 
     if (statusEl) statusEl.style.display = 'none';
     document.getElementById('last-updated').textContent = 
-      `Aktueller Stand: ${new Date().toLocaleString('de-DE')} Uhr`;
+      `Aktueller Stand: ${formatDateTime(Date.now())} Uhr`;
 
     // Kategorien zurücksetzen
     appState.categories.forEach(cat => {
