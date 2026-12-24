@@ -3,9 +3,6 @@
 
 "use strict";
 
-import L from 'leaflet';
-import 'leaflet.markercluster';
-
 import {
   WAZE_URL,
   bigPolygonWKT,
@@ -16,6 +13,8 @@ import { renderUI, assignToCategory, getJamMapColor, buildAlertContent, buildJam
 import { parseWKT } from './geometry.js';
 import { alertTypesTrans } from './data.js';
 import { debounce } from './utils.js'; 
+
+const L = window.L;
 
 const REFRESH_INTERVAL_DEFAULT = 30;
 const REFRESH_INTERVAL_OPTIONS = [15, 30, 60, 120, 300];

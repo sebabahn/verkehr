@@ -123,15 +123,15 @@ gh extension install github/gh-aw
 gh aw version
 gh aw compile issue-plan
 node --test .github/scripts/*.test.mjs
-for file in js/*.js public/sw.js .github/scripts/*.mjs; do node --check "$file"; done
-php -l public/proxy.php
+for file in js/*.js sw.js .github/scripts/*.mjs; do node --check "$file"; done
+php -l proxy.php && php -l tile.php
 ```
 
 Die aktuelle Lock-Datei wurde mit `gh aw` v1.4.8 erzeugt. Ein CLI-Update kann
 die generierten Actions, Container und Berechtigungen ändern; den Diff
 überprüfen und die Lock-Datei erneut kompilieren. CI prüft derzeit
-JavaScript-/PHP-Syntax, die Freigabelogik sowie mit `npm ci` und
-`npm run build` den echten Vite-Production-Build. Die vorhandene
+JavaScript-/PHP-Syntax und die Freigabelogik. Die Anwendung selbst benötigt
+keinen Node.js-Build. Die vorhandene
 `npm run lint`-Konfiguration ist nicht automatisch als funktionierender
 Qualitätscheck vorausgesetzt.
 

@@ -1,16 +1,9 @@
-# Cache-Konfiguration für JavaScript-Dateien
+# Cache-Konfiguration
 
-# data.js: 5 Minuten cache (300 Sekunden)
-<FilesMatch "^data\.js$">
-  Header set Cache-Control "public, max-age=300, must-revalidate"
-  Header set Pragma "public"
-  Header set Expires "access plus 5 minutes"
-</FilesMatch>
-
-# Alle anderen JS‑Dateien: bis zu 24 Stunden cache, aber mit erzwungener Validierung
+# Unversionierte JS-Dateien bei jedem Aufruf revalidieren.
 <FilesMatch "\.js$">
-  Header set Cache-Control "public, max-age=86400, must-revalidate"
-  Header set Expires "access plus 24 hours"
+  Header set Cache-Control "no-cache, must-revalidate"
+  Header set Expires "0"
 </FilesMatch>
 
 # Alle  PNG‑Dateien: bis zu 24 Stunden cache, aber mit erzwungener Validierung
@@ -19,10 +12,10 @@
   Header set Expires "access plus 24 hours"
 </FilesMatch>
 
-# CSS-Dateien: bis zu 24 Stunden cache
+# Unversionierte CSS-Dateien bei jedem Aufruf revalidieren.
 <FilesMatch "\.css$">
-  Header set Cache-Control "public, max-age=86400, must-revalidate"
-  Header set Expires "access plus 24 hours"
+  Header set Cache-Control "no-cache, must-revalidate"
+  Header set Expires "0"
 </FilesMatch>
 
 # manifest.json: 1 Stunde cache (ändert sich selten)

@@ -22,17 +22,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-      - name: Abhängigkeiten installieren
-        run: npm ci
-      - name: Production-Build prüfen
-        run: npm run build
       - name: JavaScript-Syntax prüfen
         run: |
-          for file in js/*.js public/sw.js .github/scripts/*.mjs; do
+          for file in js/*.js sw.js .github/scripts/*.mjs; do
             node --check "$file"
           done
       - name: PHP-Syntax prüfen
-        run: php -l public/proxy.php
+        run: php -l proxy.php && php -l tile.php
       - name: Workflow-Logik testen
         run: node --test .github/scripts/*.test.mjs

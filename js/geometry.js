@@ -2,7 +2,7 @@
 
 "use strict";
 
-import { point, polygon, lineString, booleanPointInPolygon, booleanIntersects, booleanContains } from '@turf/turf';
+import { point, polygon, lineString, booleanPointInPolygon, booleanIntersects, booleanContains } from '../vendor/turf/geometry.js';
 
 // Schließt Polygon zuverlässig für Turf.js
 function closeRing(coords) {
@@ -40,11 +40,11 @@ export function parseWKT(wktString) {
   }
 }
 
-export function isPointInPolygonTurf(point, polygonCoords) {
+export function isPointInPolygonTurf(coords, polygonCoords) {
   if (!polygonCoords || polygonCoords.length < 3) return false;
   try {
     const closed = closeRing(polygonCoords);
-    const pt = point([point[1], point[0]]); // [lat, lng] → [lng, lat]
+    const pt = point([coords[1], coords[0]]); // [lat, lng] → [lng, lat]
     const poly = polygon([closed]);
     return booleanPointInPolygon(pt, poly);
   } catch (e) {
@@ -53,11 +53,11 @@ export function isPointInPolygonTurf(point, polygonCoords) {
   }
 }
 
-export function isLineInPolygonTurf(line, polygonCoords) {
-  if (!polygonCoords || polygonCoords.length < 3 || !line || line.length < 2) return false;
+export function isLineInPolygonTurf(points, polygonCoords) {
+  if (!polygonCoords || polygonCoords.length < 3 || !points || points.length < 2) return false;
   try {
     const closed = closeRing(polygonCoords);
-    const lineCoords = line
+    const lineCoords = points
       .filter(p => typeof p?.x === 'number' && typeof p?.y === 'number')
       .map(p => [p.x, p.y]);
 
