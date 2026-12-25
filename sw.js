@@ -31,7 +31,7 @@ if (workbox) {
     { url: 'js/settings.js', revision: '20261225-5' },
     { url: 'js/settings-ui.js', revision: '20261225-4' },
     { url: 'js/theme.js', revision: '20261225-2' },
-    { url: 'js/data.js', revision: '20261225-2' },
+    { url: 'js/data.js', revision: '20261225-3' },
     { url: 'js/geometry.js', revision: '20261225-6' },
     { url: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', revision: '1' },
     { url: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', revision: '1' },

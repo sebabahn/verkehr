@@ -36,6 +36,11 @@ export const DEFAULT_WARNING_SETTINGS = Object.freeze({
       weather: true,
       jams: Object.freeze([3, 4, 5])
     }),
+    'Rastanlage Spessart Nord - Rohrbrunn (F)': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
+      weather: true,
+      jams: Object.freeze([3, 4, 5])
+    }),
     'Rastanlage Spessart Süd - Kohlsberg Süd (W)': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
       weather: true,
@@ -82,6 +87,16 @@ export const DEFAULT_WARNING_SETTINGS = Object.freeze({
       jams: Object.freeze([3, 4, 5])
     }),
     'A3 AS Rohrbrunn -> AS Weibersbrunn (F)': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
+      weather: true,
+      jams: Object.freeze([3, 4, 5])
+    }),
+    'A3 Spessart Süd -> Kohlsberg Süd (Wü)': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
+      weather: true,
+      jams: Object.freeze([3, 4, 5])
+    }),
+    'A3 AS Rohrbrunn -> Spessart Süd': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
       weather: true,
       jams: Object.freeze([3, 4, 5])
