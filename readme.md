@@ -77,6 +77,7 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen:
 - Linien und Polygone im Browser anlegen, über ziehbare Knoten bearbeiten und löschen
 - **Straßen-Snap**: Punkte rasten auf OSM-Straßen ein; Linien folgen zwischen Klickpunkten dem Straßenverlauf
 - Jedes Element besitzt einen editierbaren Namen und eine eigene, gut unterscheidbare Farbe
+- **Alphabetische Sortierung & Duplikat-Warnung:** Die Elementliste ist alphabetisch sortiert (deutsche Sortierung, numerisch); Elemente mit doppelter Bezeichnung werden mit gelbem Rahmen/Hintergrund und dem Badge **„⚠️ Doppelt“** hervorgehoben
 - Automatische Speicherung in `localStorage`; Import und Export als JSON, GeoJSON oder WKT
 - **rawCategories-Export:** erzeugt direkt den Codeblock `export const rawCategories = [...]` (inkl. `Andere`) zum Ersetzen in `js/data.js`; bestehende Warnparameter bleiben erhalten
 - „Bestand laden“ übernimmt die bestehenden Abschnittslinien und -polygone aus `js/data.js` erneut (eigene Elemente bleiben erhalten)
@@ -371,7 +372,9 @@ umfärben und löschen:
   Doppelklick auf eine Kante fügt einen Knoten ein, Rechtsklick auf einen Knoten löscht ihn.
   `Entf` löscht das ausgewählte Element. Mit `Strg+Z` / `Cmd+Z` wird eine Änderung rückgängig gemacht.
 - **Name und Farbe:** In der Seitenleiste links lassen sich Name und Farbe jedes Elements
-  direkt ändern; neue Elemente erhalten automatisch eine noch wenig verwendete Farbe.
+  direkt ändern; neue Elemente erhalten automatisch eine noch wenig verwendete Farbe. Die Liste ist
+  alphabetisch sortiert; mehrfach vergebene Namen (unabhängig von Groß-/Kleinschreibung und
+  Leerzeichen) werden visuell mit gelbem Rahmen und dem Badge **„⚠️ Doppelt“** markiert.
 - **Sichern/Export:** Die Elemente werden automatisch im Browser gespeichert. Über die
   Kopfzeile lassen sich JSON, GeoJSON und WKT exportieren und JSON/GeoJSON importieren.
   **„📋 rawCategories“** kopiert direkt den Codeblock `export const rawCategories = [...]`

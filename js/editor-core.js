@@ -348,6 +348,45 @@ export function cloneFeatures(features) {
   return (features || []).map(cloneFeature);
 }
 
+export function normalizeFeatureNameKey(name) {
+  return String(name ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('de-DE');
+}
+
+export function sortFeaturesAlphabetically(features, locale = 'de-DE') {
+  const list = Array.isArray(features) ? features : [];
+  return list
+    .map((feature, index) => ({ feature, index }))
+    .sort((a, b) => {
+      const nameA = String(a.feature?.name ?? '').trim();
+      const nameB = String(b.feature?.name ?? '').trim();
+      const comparison = nameA.localeCompare(nameB, locale, {
+        sensitivity: 'base',
+        numeric: true
+      });
+      return comparison !== 0 ? comparison : a.index - b.index;
+    })
+    .map(entry => entry.feature);
+}
+
+export function getDuplicateFeatureIds(features) {
+  const list = Array.isArray(features) ? features : [];
+  const counts = new Map();
+  for (const feature of list) {
+    const key = normalizeFeatureNameKey(feature?.name);
+    if (!key) continue;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+
+  const duplicateIds = new Set();
+  for (const feature of list) {
+    const key = normalizeFeatureNameKey(feature?.name);
+    if (key && (counts.get(key) || 0) > 1 && feature?.id !== undefined) {
+      duplicateIds.add(feature.id);
+    }
+  }
+  return duplicateIds;
+}
+
 export function minVerticesFor(type) {
   return MIN_VERTICES[type] ?? 2;
 }

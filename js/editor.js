@@ -28,7 +28,9 @@ import {
   fromGeoJSON,
   exportWKT,
   serializeRawCategories,
-  buildBaseFeaturesFromCategories
+  buildBaseFeaturesFromCategories,
+  sortFeaturesAlphabetically,
+  getDuplicateFeatureIds
 } from './editor-core.js';
 
 const L = window.L;
@@ -581,6 +583,23 @@ function renderDraftLayer() {
   }
 }
 
+function updateDuplicateIndicators(container = document.getElementById('feature-list')) {
+  if (!container) return;
+  const duplicateIds = getDuplicateFeatureIds(state.features);
+  container.querySelectorAll('.feature-item').forEach(item => {
+    const isDuplicate = duplicateIds.has(item.dataset.id);
+    item.classList.toggle('has-duplicate-name', isDuplicate);
+    const badge = item.querySelector('.feature-duplicate-badge');
+    if (badge) badge.hidden = !isDuplicate;
+    const nameInput = item.querySelector('.feature-name');
+    if (nameInput) {
+      nameInput.title = isDuplicate
+        ? 'Doppelte Bezeichnung – bitte eindeutig benennen'
+        : 'Name bearbeiten';
+    }
+  });
+}
+
 function renderFeatureList() {
   const container = document.getElementById('feature-list');
   const count = document.getElementById('feature-count');
@@ -596,7 +615,8 @@ function renderFeatureList() {
     return;
   }
 
-  for (const feature of state.features) {
+  const sortedFeatures = sortFeaturesAlphabetically(state.features);
+  for (const feature of sortedFeatures) {
     const item = document.createElement('div');
     item.className = 'feature-item';
     item.dataset.id = feature.id;
@@ -631,7 +651,12 @@ function renderFeatureList() {
     badge.textContent = feature.type === 'polygon' ? 'Polygon' : 'Linie';
     const pointCount = document.createElement('span');
     pointCount.textContent = `${feature.points.length} Knoten`;
-    meta.append(badge, pointCount);
+    const duplicateBadge = document.createElement('span');
+    duplicateBadge.className = 'feature-duplicate-badge';
+    duplicateBadge.textContent = '⚠️ Doppelt';
+    duplicateBadge.title = 'Bezeichnung mehrfach vergeben – bitte eindeutig benennen';
+    duplicateBadge.hidden = true;
+    meta.append(badge, pointCount, duplicateBadge);
 
     item.append(colorInput, nameInput, meta, deleteBtn);
 
@@ -673,6 +698,7 @@ function renderFeatureList() {
       current.name = nameInput.value;
       const layer = featureLayers.get(feature.id);
       if (layer && layer.getTooltip()) layer.setTooltipContent(makeLabelContent(current.name));
+      updateDuplicateIndicators(container);
       saveFeatures();
     });
     nameInput.addEventListener('change', () => {
@@ -681,6 +707,7 @@ function renderFeatureList() {
         pushHistorySnapshot(nameSnapshot);
       }
       nameSnapshot = null;
+      renderFeatureList();
     });
     nameInput.addEventListener('keydown', event => {
       if (event.key === 'Enter') {
@@ -696,6 +723,7 @@ function renderFeatureList() {
 
     container.appendChild(item);
   }
+  updateDuplicateIndicators(container);
 }
 
 function updateToolbar() {
