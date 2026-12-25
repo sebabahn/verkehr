@@ -78,6 +78,7 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen:
 - **Straßen-Snap**: Punkte rasten auf OSM-Straßen ein; Linien folgen zwischen Klickpunkten dem Straßenverlauf
 - Jedes Element besitzt einen editierbaren Namen und eine eigene, gut unterscheidbare Farbe
 - Automatische Speicherung in `localStorage`; Import und Export als JSON, GeoJSON oder WKT
+- **rawCategories-Export:** erzeugt direkt den Codeblock `export const rawCategories = [...]` (inkl. `Andere`) zum Ersetzen in `js/data.js`; bestehende Warnparameter bleiben erhalten
 - „Bestand laden“ übernimmt die bestehenden Abschnittspolygone aus `js/data.js` erneut
 
 ### ⚙️ Erweiterte Funktionen
@@ -200,16 +201,24 @@ $allowedOrigins = [
 ];
 ```
 
-### Polygon-Koordinaten anpassen
+### Polygon- und Linien-Koordinaten anpassen
 
-Koordinaten in `js/data.js` anpassen:
+Koordinaten in `js/data.js` anpassen. Abschnitte können als Polygon oder als Linie
+(`LINESTRING(...)`) definiert werden; für die Zuordnung von Meldungen werden bei Linien
+Punkte/Strecken im Umkreis von 50 m berücksichtigt:
 
 ```javascript
 export const rawCategories = [{
     name: "A3 RettZufahrt -> RA Spessart Nord (F)",
     wkt: "POLYGON((lng1 lat1, lng2 lat2, lng3 lat3, lng1 lat1))"
+}, {
+    name: "Neue Straßenlinie",
+    wkt: "LINESTRING(lng1 lat1, lng2 lat2, lng3 lat3)"
 }];
 ```
+
+Alternativ erzeugt der Karten-Editor über **„📋 rawCategories“** den passenden
+`export const rawCategories`-Block direkt aus den bearbeiteten Elementen.
 
 ### Warnparameter anpassen (Warnmatrix)
 
@@ -359,6 +368,11 @@ umfärben und löschen:
   direkt ändern; neue Elemente erhalten automatisch eine noch wenig verwendete Farbe.
 - **Sichern/Export:** Die Elemente werden automatisch im Browser gespeichert. Über die
   Kopfzeile lassen sich JSON, GeoJSON und WKT exportieren und JSON/GeoJSON importieren.
+  **„📋 rawCategories“** kopiert direkt den Codeblock `export const rawCategories = [...]`
+  in die Zwischenablage, der den bestehenden Block in `js/data.js` ersetzen kann. Vorhandene
+  `notifications` werden anhand der Bestands-ID bzw. des Namens übernommen, neue Elemente
+  erhalten die Standard-Warnparameter; die Kategorie „Andere“ wird automatisch angehängt.
+  Linien werden dabei als `LINESTRING(...)` exportiert und vom Dashboard ausgewertet.
   **„Bestand laden“** übernimmt die bestehenden Abschnittspolygone aus `js/data.js`.
 
 Die Straßendaten für den Snap werden über `roads.php` aus OpenStreetMap geladen und

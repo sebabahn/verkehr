@@ -11,7 +11,9 @@ import {
 
 import {
   isPointInPolygonTurf,
-  isLineInPolygonTurf
+  isLineInPolygonTurf,
+  isPointNearLineTurf,
+  isLineNearLineTurf
 } from './geometry.js';
 
 import { formatDateTime } from './locale.js';
@@ -165,13 +167,18 @@ function assignToCategory(itemData, itemType, categories, bigPolygonCoords) {
 
   for (let i = 0; i < categories.length - 1; i++) {
     const cat = categories[i];
+    const isLineGeometry = cat.geometryType === 'line';
     let isInside = false;
 
     if (itemType === 'alerts') {
       const point = [itemData.location.y, itemData.location.x];
-      isInside = isPointInPolygonTurf(point, cat.coords);
+      isInside = isLineGeometry
+        ? isPointNearLineTurf(point, cat.coords)
+        : isPointInPolygonTurf(point, cat.coords);
     } else {
-      isInside = isLineInPolygonTurf(itemData.line, cat.coords);
+      isInside = isLineGeometry
+        ? isLineNearLineTurf(itemData.line, cat.coords)
+        : isLineInPolygonTurf(itemData.line, cat.coords);
     }
 
     if (isInside) {

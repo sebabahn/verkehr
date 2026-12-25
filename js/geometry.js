@@ -10,6 +10,7 @@ import {
   booleanIntersects,
   booleanContains
 } from '../vendor/turf/geometry.js';
+import { haversineDistance, projectPointToSegment } from './editor-core.js';
 
 // Schließt Polygon zuverlässig für Turf.js
 function closeRing(coords) {
@@ -65,7 +66,13 @@ export function parseWKT(wktString) {
   }
 
   try {
-    const cleaned = wktString.replace('POLYGON((', '').replace('))', '').trim();
+    const trimmed = wktString.trim();
+    const polygonMatch = trimmed.match(/^POLYGON\s*\(\(\s*([\s\S]*?)\s*\)\)$/i);
+    const lineMatch = trimmed.match(/^LINESTRING\s*\(\s*([\s\S]*?)\s*\)$/i);
+    let cleaned;
+    if (polygonMatch) cleaned = polygonMatch[1];
+    else if (lineMatch) cleaned = lineMatch[1];
+    else cleaned = trimmed.replace(/^[A-Z]+/i, '').replace(/^\(+/, '').replace(/\)+$/, '').trim();
     const pairs = cleaned.split(',');
     const coords = [];
 
@@ -140,4 +147,108 @@ export function isLineInPolygonTurf(line, polygonCoords) {
     console.warn("LineInPolygon Fehler:", e.message);
     return false;
   }
+}
+
+const LINE_MATCH_TOLERANCE_METERS = 50;
+
+function coordinateToLatLng(coord) {
+  return { lat: coord[1], lng: coord[0] };
+}
+
+function linePolylinePoints(lineCoords) {
+  return (Array.isArray(lineCoords) ? lineCoords : [])
+    .filter(isValidCoordinate)
+    .map(coordinateToLatLng);
+}
+
+function pointToPolylineDistance(pointLatLng, polylinePoints) {
+  if (polylinePoints.length === 1) {
+    return haversineDistance(pointLatLng, polylinePoints[0]);
+  }
+  let best = Infinity;
+  for (let i = 0; i < polylinePoints.length - 1; i++) {
+    const projection = projectPointToSegment(pointLatLng, polylinePoints[i], polylinePoints[i + 1]);
+    if (projection.distance < best) best = projection.distance;
+  }
+  return best;
+}
+
+function toLocalMeters(pointLatLng, origin) {
+  const scaleX = Math.cos((origin.lat * Math.PI) / 180) * 111320;
+  const scaleY = 110540;
+  return {
+    x: (pointLatLng.lng - origin.lng) * scaleX,
+    y: (pointLatLng.lat - origin.lat) * scaleY
+  };
+}
+
+function planarOrientation(a, b, c) {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+function segmentsIntersect(a, b, c, d) {
+  const origin = a;
+  const pa = toLocalMeters(a, origin);
+  const pb = toLocalMeters(b, origin);
+  const pc = toLocalMeters(c, origin);
+  const pd = toLocalMeters(d, origin);
+  const eps = 1e-9;
+  const o1 = planarOrientation(pa, pb, pc);
+  const o2 = planarOrientation(pa, pb, pd);
+  const o3 = planarOrientation(pc, pd, pa);
+  const o4 = planarOrientation(pc, pd, pb);
+  const opposite = (x, y) => (x > eps && y < -eps) || (x < -eps && y > eps);
+  if (opposite(o1, o2) && opposite(o3, o4)) return true;
+
+  const onSegment = (p, q, r) => (
+    r.x >= Math.min(p.x, q.x) - eps && r.x <= Math.max(p.x, q.x) + eps &&
+    r.y >= Math.min(p.y, q.y) - eps && r.y <= Math.max(p.y, q.y) + eps
+  );
+  if (Math.abs(o1) <= eps && onSegment(pa, pb, pc)) return true;
+  if (Math.abs(o2) <= eps && onSegment(pa, pb, pd)) return true;
+  if (Math.abs(o3) <= eps && onSegment(pc, pd, pa)) return true;
+  if (Math.abs(o4) <= eps && onSegment(pc, pd, pb)) return true;
+  return false;
+}
+
+function segmentDistanceMeters(a, b, c, d) {
+  if (segmentsIntersect(a, b, c, d)) return 0;
+  return Math.min(
+    projectPointToSegment(a, c, d).distance,
+    projectPointToSegment(b, c, d).distance,
+    projectPointToSegment(c, a, b).distance,
+    projectPointToSegment(d, a, b).distance
+  );
+}
+
+export function isPointNearLineTurf(coords, lineCoords, maxDistanceMeters = LINE_MATCH_TOLERANCE_METERS) {
+  if (!Array.isArray(coords) || coords.length < 2 || !isValidCoordinate([coords[1], coords[0]])) {
+    return false;
+  }
+  const linePoints = linePolylinePoints(lineCoords);
+  if (linePoints.length === 0) return false;
+  return pointToPolylineDistance({ lat: coords[0], lng: coords[1] }, linePoints) <= maxDistanceMeters;
+}
+
+export function isLineNearLineTurf(line, lineCoords, maxDistanceMeters = LINE_MATCH_TOLERANCE_METERS) {
+  if (!Array.isArray(line) || line.length === 0) return false;
+  if (!Array.from(line).every(isValidLinePoint)) return false;
+  const linePoints = linePolylinePoints(lineCoords);
+  if (linePoints.length === 0) return false;
+  const wazePoints = line.map(p => ({ lat: p.y, lng: p.x }));
+
+  if (linePoints.length === 1) {
+    return wazePoints.some(pointLatLng => haversineDistance(pointLatLng, linePoints[0]) <= maxDistanceMeters);
+  }
+  if (wazePoints.length === 1) {
+    return pointToPolylineDistance(wazePoints[0], linePoints) <= maxDistanceMeters;
+  }
+  for (let i = 0; i < wazePoints.length - 1; i++) {
+    for (let j = 0; j < linePoints.length - 1; j++) {
+      if (segmentDistanceMeters(wazePoints[i], wazePoints[i + 1], linePoints[j], linePoints[j + 1]) <= maxDistanceMeters) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
