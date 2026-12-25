@@ -22,7 +22,8 @@ Dies ist der Haupt-Dokumentationsindex für das Verkehrsdashboard für Feuerwehr
 1. Lesen Sie das **[Benutzerhandbuch](USER_GUIDE.md)**
 2. Dashboard öffnen: `https://verkehr.example.com`
 3. Kategorien auswählen
-4. Alarm-System testen
+4. Warnparameter unter **„⚙️ Warnungen“** einstellen
+5. Alarm-System testen
 
 ### Für Entwickler
 
@@ -61,6 +62,8 @@ verkehr/
 │   ├── main.js                    # Core-Logik
 │   ├── map.js                     # Leaflet Map
 │   ├── ui.js                      # UI-Rendering
+│   ├── settings.js                # Warnparameter (Defaults, Validierung, localStorage)
+│   ├── settings-ui.js             # Einstellungsdialog für Warnparameter
 │   ├── data.js                    # WKT-Polygone
 │   ├── geometry.js                # Turf.js Helpers
 │   ├── locale.js                  # i18n
@@ -108,8 +111,10 @@ verkehr/
 ### Alarm-System
 - Akustischer Alarm (3x Beep)
 - Visueller Alarm (roter Blitz)
+- Popup mit automatischem Schließen
 - Desktop-Benachrichtigungen
-- Testalarm-Button
+- Warnparameter über UI einstellbar (Alert-Typen, schlechtes Wetter, Stau-Level, Benachrichtigungswege)
+- Testalarm-Button (nutzt die eingestellten Benachrichtigungswege)
 
 ### Responsive Design
 - Mobile-first

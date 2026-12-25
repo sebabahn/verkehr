@@ -31,6 +31,7 @@
         <button id="test-alarm" class="test-alarm-btn">🔔 Testalarm</button>
         <button id="manual-refresh" class="refresh-btn">↻ Aktualisieren</button>
         <button id="theme-toggle" class="theme-btn">🌙 Dark Mode</button>
+        <button id="warning-settings" class="settings-btn" aria-haspopup="dialog" aria-controls="settings-modal" aria-expanded="false">⚙️ Warnungen</button>
         <button id="toggle-view" class="toggle-view-btn">📱 Karte vergrößern</button>
         <label class="refresh-interval-control" for="refresh-interval">
           <span>Automatische Aktualisierung</span>
@@ -50,6 +51,23 @@
     <div id="categories-container"></div>
   </div>
   <div id="map-container"></div>
+
+  <div id="settings-modal" class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="settings-dialog">
+      <div class="settings-header">
+        <h2 id="settings-title">⚙️ Warnparameter</h2>
+        <button type="button" id="settings-close" class="settings-close" aria-label="Einstellungen schließen">×</button>
+      </div>
+      <form id="settings-form" class="settings-form">
+        <p class="settings-hint">Lege fest, wann und wie du bei wichtigen Verkehrsereignissen aktiv informiert wirst.</p>
+        <div id="settings-options"></div>
+        <div class="settings-actions">
+          <button type="submit" class="settings-save-btn">Speichern</button>
+          <button type="button" id="settings-reset" class="settings-reset-btn">Standard wiederherstellen</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script defer src="vendor/leaflet/leaflet.js"></script>
   <script defer src="vendor/markercluster/leaflet.markercluster.js"></script>

@@ -16,6 +16,11 @@ import {
 
 import { formatDateTime } from './locale.js';
 
+import {
+  DEFAULT_WARNING_SETTINGS,
+  isWeatherAlert
+} from './settings.js';
+
 // ================================================
 // Formatierungen
 // ================================================
@@ -183,19 +188,18 @@ function assignToCategory(itemData, itemType, categories, bigPolygonCoords) {
 // ================================================
 // Benachrichtigungs-Prüfung
 // ================================================
-function shouldTriggerNotification(itemData, itemType, category) {
-  if (!category || !category.notifications) return false;
-
-  const notif = category.notifications;
+function shouldTriggerNotification(itemData, itemType, settings = DEFAULT_WARNING_SETTINGS) {
+  if (!itemData || !settings) return false;
 
   if (itemType === 'alerts') {
-    return Array.isArray(notif.alerts) && notif.alerts.includes(itemData.type);
+    if (isWeatherAlert(itemData)) return settings.weather === true;
+    return Array.isArray(settings.alerts) && settings.alerts.includes(itemData.type);
   }
   if (itemType === 'jams') {
-    return Array.isArray(notif.jams) && notif.jams.includes(itemData.level);
+    return Array.isArray(settings.jams) && settings.jams.includes(itemData.level);
   }
   if (itemType === 'irregularities') {
-    return Array.isArray(notif.irregularities) && notif.irregularities.includes(itemData.type);
+    return Array.isArray(settings.irregularities) && settings.irregularities.includes(itemData.type);
   }
   return false;
 }

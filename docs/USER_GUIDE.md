@@ -22,7 +22,8 @@ Eine Anleitung zur Verwendung des Verkehrsdashboards für Feuerwehr Oberndorf.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ 🔔 Testalarm  🌙 Dark Mode  📱 Karte vergrößern  ⏱️ Auto-Refresh [30s]     │
+│ 🔔 Testalarm  ↻ Aktualisieren  🌙 Dark Mode  ⚙️ Warnungen  📱 Karte vergrößern │
+│ ⏱️ Auto-Refresh [30s]                                                      │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │  🔴 A3 RettZufahrt (3)  🟠 St 2312 (2)  🟡 Bischbrunn (1)                 │
 │  ─────────────────────────────────────────────────────────────────────────  │
@@ -125,60 +126,69 @@ Die Liste zeigt aktuelle Meldungen sortiert nach:
 2. Wählen Sie das gewünschte Intervall
 3. Einstellung wird gespeichert
 
+### ⚙️ Warnungen
+
+**Zweck:** Einstellen, wann und wie aktiv alarmiert wird.
+
+**Verwendung:**
+1. Klicken Sie auf **"⚙️ Warnungen"** in der Kopfzeile
+2. Wählen Sie die gewünschten Optionen:
+   - **Meldungen:** Unfall, Sperrung, Stau (Meldung), Baustelle, Gefahr (sonstige) sowie **Schlechtes Wetter** (Wetterwarnungen wie Nebel, Starkregen, Schnee, Hagel oder Blitzeis)
+   - **Stau-Level:** Level 1 (Zähfließender Verkehr) bis Level 5 (Sperrung)
+   - **Benachrichtigungswege:** Akustischer Alarm, visueller Alarm, Popup, Desktop-Benachrichtigung
+3. Klicken Sie auf **"Speichern"**
+4. Mit **"Standard wiederherstellen"** setzen Sie die Einstellungen zurück
+5. Schließen mit **"×"**, Klick außerhalb des Dialogs oder **ESC**
+
+Die Auswahl wird in `localStorage` unter dem Key `warningSettings` gespeichert.
+
 ---
 
 ## 🔔 Alarm-System
 
 ### Alarm-Auslöser
 
-Der Alarm wird automatisch bei folgenden Bedingungen ausgelöst:
+Welche Meldungen einen Alarm auslösen, legen Sie über **"⚙️ Warnungen"** fest (siehe
+[Einstellungen](#einstellungen)). Ein Alarm wird nur ausgelöst, wenn die Meldung den
+eingestellten Kriterien entspricht:
 
 | Typ | Bedingung |
 |-----|-----------|
-| **Jams (Staus)** | Severity >= 3 |
-| **Alerts (Unfälle)** | Typ in Konfiguration |
-| **Irregularities (Baustellen)** | Severity HIGH/HUGE |
+| **Alerts (Unfall, Sperrung, Baustelle, Gefahr)** | Typ ist in den Warnparametern aktiviert |
+| **Schlechtes Wetter** | HAZARD-Wetterwarnung (`HAZARD_WEATHER*`, `HAZARD_ON_ROAD_ICE`) und Schalter „Schlechtes Wetter“ ist aktiv |
+| **Stau-Meldung** | Alert-Typ `JAM` ist aktiviert |
+| **Jams (Staus)** | Stau-Level ist in den Warnparametern aktiviert |
+
+**Standardwerte:** Unfall (`ACCIDENT`) und Sperrung (`ROAD_CLOSED`), Stau-Level 5 (Sperrung),
+schlechtes Wetter aus – alle Benachrichtigungswege (Ton, visuell, Popup, Desktop) an.
 
 ### Alarm-Features
 
 #### 1. Akustisch
-- 3x Beep-Signal
-- Frequenz: 440Hz (A4)
-- Dauer: 500ms pro Signal
-- Pause: 1000ms
+- 3x Piep-Signal (880 Hz, ca. 350 ms pro Signal, 450 ms Abstand)
+- Abspielbar, sobald der Nutzer die Seite einmal angeklickt hat (Browser-Autoplay-Regel)
 
 #### 2. Visuell
-- Roter Bildschirm-Overlay
+- Dreimaliger roter Bildschirm-Blitz
 - Pulsierendes Popup
-- Konfigurierbare Intensität
 
-#### 3. Desktop-Benachrichtigung
-- Browser-Benachrichtigung
-- Titel: "Verkehrsmeldung"
-- Nachricht: Details zur Meldung
+#### 3. Popup
+- Automatisch schließendes Hinweis-Popup (30 Sekunden) mit Details zur Meldung
+
+#### 4. Desktop-Benachrichtigung
+- Browser-Benachrichtigung (Berechtigung des Browsers erforderlich)
+- Titel und Inhalt aus dem Meldungstyp, z. B. „Unfall – A3“
 
 ### Alarm-Deaktivierung
 
-Alarme können in `js/main.js` konfiguriert werden:
+Alle Benachrichtigungswege lassen sich über **"⚙️ Warnungen"** einzeln abschalten. Alternativ
+können die Werte in `localStorage` zurückgesetzt werden:
 
 ```javascript
-const ALARM_CONFIG = {
-  jams: {
-    trigger: "any",
-    minSeverity: 3,  // Auf 99 setzen zum Deaktivieren
-    audio: true,
-    visual: true,
-    notification: true
-  },
-  alerts: {
-    trigger: "any",
-    types: ["ACCIDENT", "ROAD_CLOSED"],
-    audio: true,
-    visual: true,
-    notification: true
-  }
-};
+localStorage.removeItem('warningSettings');
 ```
+
+Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachrichtigungswege.
 
 ---
 
@@ -217,22 +227,46 @@ const ALARM_CONFIG = {
 
 ## ⚙️ Einstellungen
 
-###LOCAL Storage Keys
+### LOCAL Storage Keys
 
 | Key | Type | Standard | Beschreibung |
 |-----|------|----------|--------------|
 | `userLocale` | string | `de-DE` | Sprache |
 | `refreshInterval` | number | 30 | Auto-Refresh (Sekunden) |
-| `darkMode` | boolean | `false` | Dark Mode |
-| `alarmEnabled` | boolean | `true` | Alarm aktivieren |
-| `notificationEnabled` | boolean | `false` | Desktop-Notifications |
+| `theme` | string | `light` | Dark Mode (`dark`/`light`) |
+| `warningSettings` | object (JSON) | siehe unten | Warnparameter (UI: „⚙️ Warnungen“) |
+
+#### `warningSettings` (JSON)
+
+```json
+{
+  "alerts": ["ACCIDENT", "ROAD_CLOSED"],
+  "weather": false,
+  "jams": [5],
+  "methods": {
+    "sound": true,
+    "visual": true,
+    "popup": true,
+    "desktop": true
+  }
+}
+```
+
+- `alerts`: beliebige Teilmenge aus `ACCIDENT`, `ROAD_CLOSED`, `JAM`, `CONSTRUCTION`, `HAZARD`
+- `weather`: `true` aktiviert Alarm bei HAZARD-Wetterwarnungen (`HAZARD_WEATHER*`, `HAZARD_ON_ROAD_ICE`)
+- `jams`: beliebige Teilmenge aus `1`–`5`
+- `methods`: Benachrichtigungswege (`sound`, `visual`, `popup`, `desktop`)
+
+Ungültige oder fehlende Werte werden beim Laden automatisch durch sichere Standardwerte ersetzt.
 
 ### Einstellungen ändern
 
+Am einfachsten über die Oberfläche: **„⚙️ Warnungen“** bzw. das Refresh-Intervall-Dropdown in der
+Kopfzeile. Alternativ in der Browser-Konsole (F12):
+
 ```javascript
-// In der Browser-Konsole (F12)
 localStorage.setItem('refreshInterval', 60);
-localStorage.setItem('darkMode', true);
+localStorage.setItem('theme', 'dark');
 ```
 
 ### Einstellungen zurücksetzen
@@ -266,11 +300,13 @@ localStorage.clear();
 **Ursachen:**
 1. Keine Browser-Berechtigung
 2. Audio-Context blockiert
+3. In **„⚙️ Warnungen“** sind die passenden Auslöser oder Benachrichtigungswege deaktiviert
 
 **Lösung:**
 1. Klicken Sie irgendwo auf die Seite (Interaction erforderlich)
 2. Berechtigung für Benachrichtigungen erteilen
-3. Browser neu laden
+3. Prüfen Sie die eingestellten Warnparameter unter **„⚙️ Warnungen“**
+4. Browser neu laden
 
 ### Problem: Service Worker Cache-Probleme
 
