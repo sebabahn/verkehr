@@ -21,65 +21,60 @@ const GENERAL_AREA_SETTINGS = Object.freeze({
 
 export const DEFAULT_WARNING_SETTINGS = Object.freeze({
   areas: Object.freeze({
-    'A3 AS Marktheidenfeld -> RA Kohlsberg Nord (F)': Object.freeze({
+    'A3 (Wü) Rastanlage Spessart Süd - Kohlsberg Süd': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
       weather: false,
-      jams: Object.freeze([3, 4, 5])
-    }),
-    'Rastanlage Spessart Süd - Kohlsberg Süd (W)': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT']),
-      weather: false,
-      jams: Object.freeze([5])
+      jams: Object.freeze([4, 5])
     }),
     'Bischbrunn': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([2, 3, 4, 5])
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'CONSTRUCTION', 'HAZARD']),
+      weather: true,
+      jams: Object.freeze([1, 2, 3, 4, 5])
     }),
-    'A3 Kohlsberg Süd -> AS Altfeld (Wü)': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([3, 4, 5])
-    }),
-    'A3 AS Altfeld -> AS Bettingen (Wü)': Object.freeze({
+    'A3 (Wü) Kohlsberg Süd -> AS Altfeld': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
       weather: false,
       jams: Object.freeze([3, 4, 5])
     }),
-    'A3 Rettungszufahrt -> Spessart Nord (F)': Object.freeze({
+    'A3 (Wü) AS Altfeld -> AS Bettingen': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
       weather: false,
       jams: Object.freeze([3, 4, 5])
     }),
-    'A3 AS Rohrbrunn -> AS Weibersbrunn (F)': Object.freeze({
+    'A3 (F) Rettungszufahrt -> Spessart Nord': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
+      weather: false,
+      jams: Object.freeze([4, 5])
+    }),
+    'A3 (F) AS Rohrbrunn -> AS Weibersbrunn': Object.freeze({
       alerts: Object.freeze(['ACCIDENT']),
       weather: false,
       jams: Object.freeze([5])
     }),
-    'A3 Spessart Süd -> Kohlsberg Süd (Wü)': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([3, 4, 5])
-    }),
-    'A3 AS Bettingen -> AS Altfeld (F)': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT']),
-      weather: false,
-      jams: Object.freeze([5])
-    }),
-    'A3 Spessart Nord -> AS Rohrbrunn (F)': Object.freeze({
+    'A3 (Wü) Spessart Süd -> Kohlsberg Süd': Object.freeze({
       alerts: Object.freeze(['ACCIDENT']),
       weather: false,
       jams: Object.freeze([4, 5])
     }),
-    'A3 AS Rohrbrunn -> Spessart Süd': Object.freeze({
+    'A3 (F) AS Bettingen -> AS Altfeld': Object.freeze({
       alerts: Object.freeze(['ACCIDENT']),
       weather: false,
       jams: Object.freeze([5])
     }),
-    'A3 Kohlsberg Nord -> Rettungszufahrt (F)': Object.freeze({
+    'A3 (F) Spessart Nord -> AS Rohrbrunn': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT']),
+      weather: false,
+      jams: Object.freeze([4, 5])
+    }),
+    'A3 (Wü) AS Rohrbrunn -> Spessart Süd': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT']),
+      weather: false,
+      jams: Object.freeze([5])
+    }),
+    'A3 (F) Kohlsberg Nord -> Rettungszufahrt': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
       weather: false,
-      jams: Object.freeze([3, 4, 5])
+      jams: Object.freeze([4, 5])
     }),
     'St2312 Rohrbrunn - Bischbrunn': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
@@ -92,6 +87,31 @@ export const DEFAULT_WARNING_SETTINGS = Object.freeze({
       jams: Object.freeze([3, 4, 5])
     }),
     'St2312 Esselbach': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT']),
+      weather: false,
+      jams: Object.freeze([4, 5])
+    }),
+    'Michelrieth': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED']),
+      weather: false,
+      jams: Object.freeze([4, 5])
+    }),
+    'Steinmark': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT']),
+      weather: false,
+      jams: Object.freeze([4, 5])
+    }),
+    'A3 (F) AS Altfeld -> Kohlsberg Nord': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
+      weather: false,
+      jams: Object.freeze([4, 5])
+    }),
+    'A3 (F) PP Kohlsberg Nord': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
+      weather: false,
+      jams: Object.freeze([4, 5])
+    }),
+    'A3 (Wü) PP Kohlsberg Süd': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
       weather: false,
       jams: Object.freeze([3, 4, 5])
