@@ -67,7 +67,7 @@ function getJamMapColor(level) {
 }
 
 function formatCategoryName(name) {
-  let n = (name || '').trim();
+  let n = escapeHtml((name || '').trim());
 
   if (n === 'Andere') {
     return '<span style="color:#777;">Andere <small style="font-weight:normal;">(nicht zugeordnete Meldungen)</small></span>';

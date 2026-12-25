@@ -3,6 +3,7 @@
 "use strict";
 
 import { jamLevelsTrans } from './data.js';
+import { escapeHtml } from './ui.js';
 import {
   ALERT_TRIGGER_TYPES,
   JAM_LEVEL_OPTIONS,
@@ -57,15 +58,6 @@ export function getWarningSettingsOptions() {
       label: METHOD_LABELS[value] || value
     }))
   };
-}
-
-function escapeHtml(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 function optionMarkup(name, { value, label }) {
