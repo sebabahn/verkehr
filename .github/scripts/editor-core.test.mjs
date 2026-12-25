@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { parseWKT } from '../../js/geometry.js';
 import {
@@ -22,7 +23,10 @@ import {
   exportWKT,
   serializeRawCategories,
   DEFAULT_NOTIFICATIONS,
-  buildBaseFeaturesFromCategories
+  buildBaseFeaturesFromCategories,
+  normalizeFeatureNameKey,
+  sortFeaturesAlphabetically,
+  getDuplicateFeatureIds
 } from '../../js/editor-core.js';
 
 function makeGraph() {
@@ -309,4 +313,56 @@ test('Bestandsdaten aus rawCategories laden Linien und Polygone', () => {
   assert.equal(features[1].type, 'polygon');
   assert.equal(features[1].id, 'bestand-2');
   assert.equal(features[1].points.length, 3);
+});
+
+test('sortiert Elemente alphabetisch und stabil nach Bezeichnung', () => {
+  const features = [
+    { id: '1', name: 'Zeile B' },
+    { id: '2', name: 'alpha' },
+    { id: '3', name: 'Änderung' },
+    { id: '4', name: 'Alpha' },
+    { id: '5', name: 'Zeile A' }
+  ];
+
+  const sorted = sortFeaturesAlphabetically(features);
+  assert.deepEqual(sorted.map(feature => feature.id), ['2', '4', '3', '5', '1']);
+  assert.deepEqual(features.map(feature => feature.id), ['1', '2', '3', '4', '5']);
+
+  const numbered = [
+    { id: 'a', name: 'Abschnitt 10' },
+    { id: 'b', name: 'Abschnitt 2' },
+    { id: 'c', name: 'abschnitt 1' }
+  ];
+  assert.deepEqual(sortFeaturesAlphabetically(numbered).map(feature => feature.id), ['c', 'b', 'a']);
+  assert.deepEqual(sortFeaturesAlphabetically([]), []);
+  assert.deepEqual(sortFeaturesAlphabetically(null), []);
+});
+
+test('erkennt doppelte Bezeichnungen unabhängig von Groß-/Kleinschreibung und Leerzeichen', () => {
+  const features = [
+    { id: 'a', name: 'St 2312' },
+    { id: 'b', name: '  st   2312 ' },
+    { id: 'c', name: 'Bischbrunn' },
+    { id: 'd', name: 'A3 -> Bischbrunn' },
+    { id: 'e', name: 'Weibersbrunn' }
+  ];
+
+  assert.equal(normalizeFeatureNameKey('  St   2312 '), 'st 2312');
+  assert.deepEqual([...getDuplicateFeatureIds(features)].sort(), ['a', 'b']);
+  assert.deepEqual([...getDuplicateFeatureIds([{ id: 'x', name: 'Einzigartig' }])], []);
+  assert.deepEqual([...getDuplicateFeatureIds([{ id: 'e' }, { id: 'f', name: '   ' }])], []);
+});
+
+test('Karteneditor sortiert die Liste und markiert doppelte Bezeichnungen visuell', async () => {
+  const source = await readFile(new URL('../../js/editor.js', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../../editor.html', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../../css/editor.css', import.meta.url), 'utf8');
+
+  assert.match(source, /sortFeaturesAlphabetically\(state\.features\)/);
+  assert.match(source, /getDuplicateFeatureIds\(state\.features\)/);
+  assert.match(source, /feature-duplicate-badge/);
+  assert.match(source, /has-duplicate-name/);
+  assert.match(html, /alphabetisch sortiert/);
+  assert.match(css, /\.feature-item\.has-duplicate-name/);
+  assert.match(css, /\.feature-duplicate-badge/);
 });

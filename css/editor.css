@@ -9,6 +9,9 @@
   --ed-accent-dark: #155cb0;
   --ed-success: #1e9e63;
   --ed-danger: #d64545;
+  --ed-warning: #b45309;
+  --ed-warning-bg: #fff8e6;
+  --ed-warning-border: #f0b429;
   --ed-shadow: 0 10px 30px rgba(16, 42, 38, 0.12);
   --ed-radius: 10px;
   --ed-touch: 42px;
@@ -277,6 +280,18 @@ body.editor-body {
   background: #f5f9ff;
 }
 
+.feature-item.has-duplicate-name {
+  border-color: var(--ed-warning-border);
+  background: var(--ed-warning-bg);
+  box-shadow: inset 0 0 0 1px rgba(240, 180, 41, 0.25);
+}
+
+.feature-item.has-duplicate-name.is-selected {
+  border-color: var(--ed-accent);
+  background: var(--ed-warning-bg);
+  box-shadow: 0 0 0 2px rgba(31, 122, 224, 0.18);
+}
+
 .feature-color {
   grid-row: 1 / span 2;
   width: 30px;
@@ -347,6 +362,24 @@ body.editor-body {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   font-size: 0.66rem;
+}
+
+.feature-duplicate-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--ed-warning-border);
+  border-radius: 999px;
+  background: #fef3c7;
+  color: var(--ed-warning);
+  font-weight: 700;
+  font-size: 0.66rem;
+  white-space: nowrap;
+}
+
+.feature-duplicate-badge[hidden] {
+  display: none;
 }
 
 .feature-delete {
