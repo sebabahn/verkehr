@@ -75,8 +75,8 @@ export function buildWarningSettingsMarkup() {
     </fieldset>
     <fieldset class="settings-group settings-export-group">
       <legend>Export</legend>
-      <p class="settings-hint">Aktuelle Warnparameter als JSON in die Zwischenablage kopieren.</p>
-      <button type="button" id="settings-copy-clipboard" class="settings-export-btn">📋 In Zwischenablage kopieren</button>
+      <p class="settings-hint">Aktuelle Warnparameter als DEFAULT_WARNING_SETTINGS-Codeblock für js/settings.js in die Zwischenablage kopieren.</p>
+      <button type="button" id="settings-copy-clipboard" class="settings-export-btn">📋 DEFAULT_WARNING_SETTINGS kopieren</button>
       <p id="settings-export-status" class="settings-export-status" role="status" aria-live="polite"></p>
     </fieldset>
   `;
@@ -196,7 +196,7 @@ export function initWarningSettingsUI({ onChange } = {}) {
 
       try {
         await copyWarningSettingsToClipboard(readWarningSettingsFromForm(form));
-        setExportStatus('Warnparameter in die Zwischenablage kopiert.', 'success');
+        setExportStatus('DEFAULT_WARNING_SETTINGS in die Zwischenablage kopiert.', 'success');
       } catch (error) {
         setExportStatus(error?.message || 'Kopieren in die Zwischenablage fehlgeschlagen.', 'error');
       } finally {

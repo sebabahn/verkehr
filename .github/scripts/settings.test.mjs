@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import {
   DEFAULT_WARNING_SETTINGS,
   WARNING_SETTINGS_STORAGE_KEY,
@@ -95,7 +96,7 @@ test('normalisiert Warnparameter und füllt ungültige Werte mit Defaults', () =
   assert.deepEqual(defaults, {
     alerts: ['ACCIDENT', 'ROAD_CLOSED'],
     weather: false,
-    jams: [5],
+    jams: [3, 4, 5],
     methods: { sound: true, visual: true, popup: true, desktop: true }
   });
 
@@ -393,6 +394,8 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
     assert.deepEqual(checked(), [
       'alert:ACCIDENT',
       'alert:ROAD_CLOSED',
+      'jam:3',
+      'jam:4',
       'jam:5',
       'method:sound',
       'method:visual',
@@ -414,7 +417,7 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
     assert.deepEqual(stored, {
       alerts: ['ACCIDENT', 'ROAD_CLOSED'],
       weather: true,
-      jams: [4],
+      jams: [3, 4],
       methods: { sound: true, visual: true, popup: true, desktop: false }
     });
     assert.deepEqual(changes, [stored]);
@@ -428,7 +431,7 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
     assert.equal(storage.has(WARNING_SETTINGS_STORAGE_KEY), false);
     assert.equal(form.inputs.find(input => input.name === 'weather').checked, false);
     assert.equal(changes[1].weather, false);
-    assert.deepEqual(changes[1].jams, [5]);
+    assert.deepEqual(changes[1].jams, [3, 4, 5]);
 
     documentListeners.get('keydown')[0]({ key: 'Escape' });
     assert.equal(modal.hidden, true);
@@ -453,25 +456,36 @@ test('index.html bindet Warnparameter-Button und Einstellungsdialog ein', async 
   assert.match(html, /id="settings-reset"/);
 
   assert.deepEqual(DEFAULT_WARNING_SETTINGS.alerts, ['ACCIDENT', 'ROAD_CLOSED']);
-  assert.deepEqual(DEFAULT_WARNING_SETTINGS.jams, [5]);
+  assert.deepEqual(DEFAULT_WARNING_SETTINGS.jams, [3, 4, 5]);
 });
 
-test('serialisiert Warnparameter als JSON für den Export', () => {
-  const serialized = serializeWarningSettings({
+function evaluateExportedBlock(block) {
+  const source = `${block.replace('export const DEFAULT_WARNING_SETTINGS', 'const DEFAULT_WARNING_SETTINGS')}\nJSON.stringify(DEFAULT_WARNING_SETTINGS);`;
+  return JSON.parse(runInNewContext(source, {}));
+}
+
+test('serialisiert Warnparameter als DEFAULT_WARNING_SETTINGS-Codeblock für js/settings.js', () => {
+  const block = serializeWarningSettings({
     alerts: ['JAM', 'UNBEKANNT'],
     weather: true,
     jams: [9, 3],
     methods: { sound: false }
   });
 
-  assert.deepEqual(JSON.parse(serialized), {
+  assert.match(block, /^export const DEFAULT_WARNING_SETTINGS = Object\.freeze\(\{$/m);
+  assert.match(block, /^  alerts: Object\.freeze\(\['JAM'\]\),$/m);
+  assert.match(block, /^  weather: true,$/m);
+  assert.match(block, /^  jams: Object\.freeze\(\[3\]\),$/m);
+  assert.match(block, /^  methods: Object\.freeze\(\{$/m);
+  assert.match(block, /^    sound: false,$/m);
+  assert.match(block, /^\}\);$/m);
+  assert.deepEqual(evaluateExportedBlock(block), {
     alerts: ['JAM'],
     weather: true,
     jams: [3],
     methods: { sound: false, visual: true, popup: true, desktop: true }
   });
-  assert.match(serialized, /\n/);
-  assert.equal(serializeWarningSettings(DEFAULT_WARNING_SETTINGS), JSON.stringify(normalizeWarningSettings(null), null, 2));
+  assert.deepEqual(evaluateExportedBlock(serializeWarningSettings(DEFAULT_WARNING_SETTINGS)), normalizeWarningSettings(null));
 });
 
 test('kopiert Warnparameter über die Clipboard-API oder den Fallback', async () => {
@@ -485,7 +499,8 @@ test('kopiert Warnparameter über die Clipboard-API oder den Fallback', async ()
   }, async () => {
     const text = await copyWarningSettingsToClipboard({ alerts: ['ACCIDENT'], jams: [5] });
     assert.equal(copiedText, text);
-    assert.deepEqual(JSON.parse(text).alerts, ['ACCIDENT']);
+    assert.match(text, /^export const DEFAULT_WARNING_SETTINGS = Object\.freeze\(\{$/m);
+    assert.deepEqual(evaluateExportedBlock(text).alerts, ['ACCIDENT']);
   });
 
   const textarea = {
@@ -598,12 +613,13 @@ test('exportiert Warnparameter über den Dialog in die Zwischenablage', async ()
 
     assert.equal(copyBtn.disabled, false);
     assert.equal(status.dataset.state, 'success');
-    assert.equal(status.textContent, 'Warnparameter in die Zwischenablage kopiert.');
-    const exported = JSON.parse(clipboardText);
+    assert.equal(status.textContent, 'DEFAULT_WARNING_SETTINGS in die Zwischenablage kopiert.');
+    assert.match(clipboardText, /^export const DEFAULT_WARNING_SETTINGS = Object\.freeze\(\{$/m);
+    const exported = evaluateExportedBlock(clipboardText);
     assert.deepEqual(exported, {
       alerts: ['ACCIDENT', 'ROAD_CLOSED'],
       weather: true,
-      jams: [4, 5],
+      jams: [3, 4, 5],
       methods: { sound: true, visual: true, popup: true, desktop: true }
     });
     assert.equal(storage.has(WARNING_SETTINGS_STORAGE_KEY), false);

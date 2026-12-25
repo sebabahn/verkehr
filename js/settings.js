@@ -101,7 +101,23 @@ export function isWeatherAlert(item) {
 }
 
 export function serializeWarningSettings(settings) {
-  return JSON.stringify(normalizeWarningSettings(settings), null, 2);
+  const normalized = normalizeWarningSettings(settings);
+  const alerts = normalized.alerts.map(value => `'${value}'`).join(', ');
+  const jams = normalized.jams.join(', ');
+
+  return [
+    'export const DEFAULT_WARNING_SETTINGS = Object.freeze({',
+    `  alerts: Object.freeze([${alerts}]),`,
+    `  weather: ${normalized.weather},`,
+    `  jams: Object.freeze([${jams}]),`,
+    '  methods: Object.freeze({',
+    `    sound: ${normalized.methods.sound},`,
+    `    visual: ${normalized.methods.visual},`,
+    `    popup: ${normalized.methods.popup},`,
+    `    desktop: ${normalized.methods.desktop}`,
+    '  })',
+    '});'
+  ].join('\n');
 }
 
 export async function copyWarningSettingsToClipboard(settings) {
