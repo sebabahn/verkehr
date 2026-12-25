@@ -188,18 +188,21 @@ function assignToCategory(itemData, itemType, categories, bigPolygonCoords) {
 // ================================================
 // Benachrichtigungs-Prüfung
 // ================================================
-function shouldTriggerNotification(itemData, itemType, settings = DEFAULT_WARNING_SETTINGS) {
-  if (!itemData || !settings) return false;
+function shouldTriggerNotification(itemData, itemType, areaName, settings = DEFAULT_WARNING_SETTINGS) {
+  if (!itemData || !settings || !settings.areas || typeof settings.areas !== 'object') return false;
+
+  const area = settings.areas[areaName] || settings.areas.Andere;
+  if (!area) return false;
 
   if (itemType === 'alerts') {
-    if (isWeatherAlert(itemData)) return settings.weather === true;
-    return Array.isArray(settings.alerts) && settings.alerts.includes(itemData.type);
+    if (isWeatherAlert(itemData)) return area.weather === true;
+    return Array.isArray(area.alerts) && area.alerts.includes(itemData.type);
   }
   if (itemType === 'jams') {
-    return Array.isArray(settings.jams) && settings.jams.includes(itemData.level);
+    return Array.isArray(area.jams) && area.jams.includes(itemData.level);
   }
   if (itemType === 'irregularities') {
-    return Array.isArray(settings.irregularities) && settings.irregularities.includes(itemData.type);
+    return Array.isArray(area.irregularities) && area.irregularities.includes(itemData.type);
   }
   return false;
 }
