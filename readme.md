@@ -72,12 +72,13 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen:
 
 ### ✏️ Grafischer Karten-Editor
 
-- Aufruf über `editor.html` oder die Schaltfläche „Karten-Editor“ in der Kopfzeile
+- Aufruf über `editor.html`, die Schaltfläche „Karten-Editor“ in der Kopfzeile oder „✏️ Karten-Editor“ direkt auf der Karte; der frühere separate „Editieren“-Modus auf der Karte ist darin aufgegangen
+- Die bestehenden Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind direkt im Editor bearbeitbar; Änderungen erscheinen danach auch auf der Verkehrskarte
 - Linien und Polygone im Browser anlegen, über ziehbare Knoten bearbeiten und löschen
 - **Straßen-Snap**: Punkte rasten auf OSM-Straßen ein; Linien folgen zwischen Klickpunkten dem Straßenverlauf
 - Jedes Element besitzt einen editierbaren Namen und eine eigene, gut unterscheidbare Farbe
 - Automatische Speicherung in `localStorage`; Import und Export als JSON, GeoJSON oder WKT
-- „Bestand laden“ übernimmt die bestehenden Abschnittspolygone aus `js/data.js`
+- „Bestand laden“ übernimmt die bestehenden Abschnittspolygone aus `js/data.js` erneut
 
 ### ⚙️ Erweiterte Funktionen
 - Testalarm-Button für Schulungszwecke
@@ -334,9 +335,13 @@ Klicken Sie auf **"🌙 Dark Mode"** um zwischen Hell/Dunkel zu wechseln.
 
 ### Karten-Editor verwenden
 
-Öffnen Sie den Editor über **"✏️ Karten-Editor"** in der Kopfzeile oder direkt unter
-`editor.html`. Dort können Sie Linien und Polygone zeichnen, über ziehbare Knoten
-bearbeiten, umbenennen, umfärben und löschen:
+Öffnen Sie den Editor über **"✏️ Karten-Editor"** in der Kopfzeile, über die Schaltfläche
+**"✏️ Karten-Editor"** direkt auf der Karte oder unter `editor.html`. Der frühere separate
+Schalter „Editieren“ auf der Karte ist in diesem Editor aufgegangen. Die bestehenden
+Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind
+direkt bearbeitbar; gespeicherte Änderungen erscheinen auch auf der Verkehrskarte. Dort
+können Sie Linien und Polygone zeichnen, über ziehbare Knoten bearbeiten, umbenennen,
+umfärben und löschen:
 
 - **Linie zeichnen:** Klicken setzt Punkte, die bei aktivem **Straßen-Snap** auf den
   nächstgelegenen Straßenknoten einrasten. Zwischen zwei Klicks folgt die Linie dem
