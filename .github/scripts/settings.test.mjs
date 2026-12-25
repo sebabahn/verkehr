@@ -4,11 +4,13 @@ import test from 'node:test';
 import {
   DEFAULT_WARNING_SETTINGS,
   WARNING_SETTINGS_STORAGE_KEY,
+  copyWarningSettingsToClipboard,
   getWarningSettings,
   isWeatherAlert,
   normalizeWarningSettings,
   resetWarningSettings,
-  saveWarningSettings
+  saveWarningSettings,
+  serializeWarningSettings
 } from '../../js/settings.js';
 import {
   applyWarningSettingsToForm,
@@ -29,6 +31,27 @@ function withGlobals(values, callback) {
 
   try {
     callback();
+  } finally {
+    for (const [name, descriptor] of previous) {
+      if (descriptor) {
+        Object.defineProperty(globalThis, name, descriptor);
+      } else {
+        delete globalThis[name];
+      }
+    }
+  }
+}
+
+async function withGlobalsAsync(values, callback) {
+  const previous = new Map();
+
+  for (const [name, value] of Object.entries(values)) {
+    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+  }
+
+  try {
+    await callback();
   } finally {
     for (const [name, descriptor] of previous) {
       if (descriptor) {
@@ -263,6 +286,9 @@ test('erzeugt Options-Markup für alle Warnparameter', () => {
   assert.match(markup, /value="weather"/);
   assert.match(markup, /value="5"/);
   assert.match(markup, /value="desktop"/);
+  assert.match(markup, /id="settings-copy-clipboard"/);
+  assert.match(markup, /id="settings-export-status"/);
+  assert.doesNotMatch(markup, /admin-password|settings-save-server/i);
 });
 
 function createFakeElement(id) {
@@ -275,13 +301,17 @@ function createFakeElement(id) {
     innerHTML: '',
     children: [],
     focused: false,
+    textContent: id === 'settings-copy-clipboard' ? '📋 In Zwischenablage kopieren' : '',
+    disabled: false,
+    dataset: {},
     addEventListener(type, handler) {
       listeners.set(type, [...(listeners.get(type) || []), handler]);
     },
     dispatch(type, event = {}) {
-      for (const handler of listeners.get(type) || []) {
-        handler({ preventDefault() {}, target: element, ...event });
-      }
+      const results = (listeners.get(type) || []).map(handler =>
+        handler({ preventDefault() {}, target: element, ...event })
+      );
+      return results.length <= 1 ? results[0] : Promise.all(results);
     },
     setAttribute(name, value) {
       attributes.set(name, value);
@@ -305,7 +335,9 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
     'settings-form',
     'settings-options',
     'settings-close',
-    'settings-reset'
+    'settings-reset',
+    'settings-copy-clipboard',
+    'settings-export-status'
   ]) {
     elements.set(id, createFakeElement(id));
   }
@@ -422,4 +454,164 @@ test('index.html bindet Warnparameter-Button und Einstellungsdialog ein', async 
 
   assert.deepEqual(DEFAULT_WARNING_SETTINGS.alerts, ['ACCIDENT', 'ROAD_CLOSED']);
   assert.deepEqual(DEFAULT_WARNING_SETTINGS.jams, [5]);
+});
+
+test('serialisiert Warnparameter als JSON für den Export', () => {
+  const serialized = serializeWarningSettings({
+    alerts: ['JAM', 'UNBEKANNT'],
+    weather: true,
+    jams: [9, 3],
+    methods: { sound: false }
+  });
+
+  assert.deepEqual(JSON.parse(serialized), {
+    alerts: ['JAM'],
+    weather: true,
+    jams: [3],
+    methods: { sound: false, visual: true, popup: true, desktop: true }
+  });
+  assert.match(serialized, /\n/);
+  assert.equal(serializeWarningSettings(DEFAULT_WARNING_SETTINGS), JSON.stringify(normalizeWarningSettings(null), null, 2));
+});
+
+test('kopiert Warnparameter über die Clipboard-API oder den Fallback', async () => {
+  let copiedText = null;
+  await withGlobalsAsync({
+    navigator: {
+      clipboard: {
+        writeText: async text => { copiedText = text; }
+      }
+    }
+  }, async () => {
+    const text = await copyWarningSettingsToClipboard({ alerts: ['ACCIDENT'], jams: [5] });
+    assert.equal(copiedText, text);
+    assert.deepEqual(JSON.parse(text).alerts, ['ACCIDENT']);
+  });
+
+  const textarea = {
+    value: '',
+    style: {},
+    selected: false,
+    removed: false,
+    setAttribute() {},
+    select() { this.selected = true; },
+    remove() { this.removed = true; }
+  };
+  const appended = [];
+  const fakeDocument = {
+    createElement: tag => {
+      assert.equal(tag, 'textarea');
+      return textarea;
+    },
+    execCommand: command => command === 'copy',
+    body: { appendChild: element => appended.push(element) }
+  };
+
+  await withGlobalsAsync({
+    navigator: { clipboard: { writeText: async () => { throw new Error('denied'); } } },
+    document: fakeDocument
+  }, async () => {
+    const text = await copyWarningSettingsToClipboard(DEFAULT_WARNING_SETTINGS);
+    assert.equal(textarea.value, text);
+    assert.equal(textarea.selected, true);
+    assert.deepEqual(appended, [textarea]);
+    assert.equal(textarea.removed, true);
+  });
+
+  await assert.rejects(
+    withGlobalsAsync({
+      navigator: {},
+      document: undefined
+    }, () => copyWarningSettingsToClipboard(DEFAULT_WARNING_SETTINGS)),
+    error => error.code === 'clipboard_unavailable'
+  );
+});
+
+test('exportiert Warnparameter über den Dialog in die Zwischenablage', async () => {
+  const elements = new Map();
+  for (const id of [
+    'warning-settings',
+    'settings-modal',
+    'settings-form',
+    'settings-options',
+    'settings-close',
+    'settings-reset',
+    'settings-copy-clipboard',
+    'settings-export-status'
+  ]) {
+    elements.set(id, createFakeElement(id));
+  }
+
+  const form = elements.get('settings-form');
+  Object.assign(form, createFakeForm());
+  for (const type of ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'CONSTRUCTION', 'HAZARD']) {
+    form.add('alert', type);
+  }
+  form.add('weather', 'weather');
+  for (const level of ['1', '2', '3', '4', '5']) {
+    form.add('jam', level);
+  }
+  for (const method of ['sound', 'visual', 'popup', 'desktop']) {
+    form.add('method', method);
+  }
+  for (const input of form.inputs) {
+    input.focus = () => { input.focused = true; };
+  }
+
+  const documentListeners = new Map();
+  const fakeDocument = {
+    getElementById: id => elements.get(id) ?? null,
+    addEventListener(type, handler) {
+      documentListeners.set(type, [...(documentListeners.get(type) || []), handler]);
+    }
+  };
+
+  const storage = new Map();
+  const localStorage = {
+    getItem: key => storage.has(key) ? storage.get(key) : null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key)
+  };
+
+  let clipboardText = null;
+  let clipboardFails = false;
+  const navigator = {
+    clipboard: {
+      writeText: async text => {
+        if (clipboardFails) throw new Error('denied');
+        clipboardText = text;
+      }
+    }
+  };
+
+  await withGlobalsAsync({ document: fakeDocument, localStorage, navigator }, async () => {
+    assert.ok(initWarningSettingsUI());
+    const openBtn = elements.get('warning-settings');
+    const copyBtn = elements.get('settings-copy-clipboard');
+    const status = elements.get('settings-export-status');
+
+    openBtn.dispatch('click');
+    form.inputs.find(input => input.name === 'weather').checked = true;
+    form.inputs.find(input => input.name === 'jam' && input.value === '4').checked = true;
+
+    await copyBtn.dispatch('click');
+
+    assert.equal(copyBtn.disabled, false);
+    assert.equal(status.dataset.state, 'success');
+    assert.equal(status.textContent, 'Warnparameter in die Zwischenablage kopiert.');
+    const exported = JSON.parse(clipboardText);
+    assert.deepEqual(exported, {
+      alerts: ['ACCIDENT', 'ROAD_CLOSED'],
+      weather: true,
+      jams: [4, 5],
+      methods: { sound: true, visual: true, popup: true, desktop: true }
+    });
+    assert.equal(storage.has(WARNING_SETTINGS_STORAGE_KEY), false);
+
+    clipboardFails = true;
+    await copyBtn.dispatch('click');
+    assert.equal(copyBtn.disabled, false);
+    assert.equal(status.dataset.state, 'error');
+    assert.equal(status.textContent, 'Kopieren in die Zwischenablage ist nicht möglich.');
+  });
 });

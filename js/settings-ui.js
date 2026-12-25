@@ -7,6 +7,7 @@ import {
   ALERT_TRIGGER_TYPES,
   JAM_LEVEL_OPTIONS,
   NOTIFICATION_METHODS,
+  copyWarningSettingsToClipboard,
   getWarningSettings,
   normalizeWarningSettings,
   saveWarningSettings,
@@ -72,6 +73,12 @@ export function buildWarningSettingsMarkup() {
         ${options.methods.map(option => optionMarkup('method', option)).join('')}
       </div>
     </fieldset>
+    <fieldset class="settings-group settings-export-group">
+      <legend>Export</legend>
+      <p class="settings-hint">Aktuelle Warnparameter als JSON in die Zwischenablage kopieren.</p>
+      <button type="button" id="settings-copy-clipboard" class="settings-export-btn">📋 In Zwischenablage kopieren</button>
+      <p id="settings-export-status" class="settings-export-status" role="status" aria-live="polite"></p>
+    </fieldset>
   `;
 }
 
@@ -128,12 +135,22 @@ export function initWarningSettingsUI({ onChange } = {}) {
     optionsContainer.innerHTML = buildWarningSettingsMarkup();
   }
 
+  const copyBtn = document.getElementById('settings-copy-clipboard');
+  const exportStatus = document.getElementById('settings-export-status');
+
   const notifyChange = settings => {
     if (typeof onChange === 'function') onChange(settings);
   };
 
+  const setExportStatus = (message, state = '') => {
+    if (!exportStatus) return;
+    exportStatus.textContent = message;
+    exportStatus.dataset.state = state;
+  };
+
   const open = () => {
     applyWarningSettingsToForm(form, getWarningSettings());
+    setExportStatus('');
     modal.hidden = false;
     openBtn.setAttribute('aria-expanded', 'true');
     const firstInput = form.querySelector('input');
@@ -168,6 +185,23 @@ export function initWarningSettingsUI({ onChange } = {}) {
       const defaults = resetWarningSettings();
       applyWarningSettingsToForm(form, defaults);
       notifyChange(defaults);
+      setExportStatus('');
+    });
+  }
+
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      copyBtn.disabled = true;
+      setExportStatus('');
+
+      try {
+        await copyWarningSettingsToClipboard(readWarningSettingsFromForm(form));
+        setExportStatus('Warnparameter in die Zwischenablage kopiert.', 'success');
+      } catch (error) {
+        setExportStatus(error?.message || 'Kopieren in die Zwischenablage fehlgeschlagen.', 'error');
+      } finally {
+        copyBtn.disabled = false;
+      }
     });
   }
 

@@ -61,8 +61,8 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 | `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung | data, ui, geometry, locale, settings, settings-ui, utils |
 | `map.js` | `js/map.js` | Leaflet Map, Markers | Leaflet, Turf |
 | `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification` | data, geometry, locale, settings |
-| `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage | - |
-| `settings-ui.js` | `js/settings-ui.js` | Einstellungsdialog für Warnparameter | settings, data |
+| `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage, Export | - |
+| `settings-ui.js` | `js/settings-ui.js` | Einstellungsdialog inkl. Zwischenablage-Export | settings, data, locale |
 | `data.js` | `js/data.js` | WKT-Polygone, Übersetzungen | geometry |
 | `geometry.js` | `js/geometry.js` | Turf.js Helpers | Turf.js |
 | `locale.js` | `js/locale.js` | i18n, Date Formatting | Intl API |
@@ -235,6 +235,12 @@ gespeichert. Verwaltet werden sie in `js/settings.js`, der Dialog liegt in `js/s
   `localStorage`-Zugriff fehlertolerant.
 - `isWeatherAlert(item)` erkennt Wetterwarnungen: `type === 'HAZARD'` und `subtype` beginnt mit
   `HAZARD_WEATHER` oder ist `HAZARD_ON_ROAD_ICE`.
+- `serializeWarningSettings(settings)` liefert die normalisierten Warnparameter als formatiertes JSON.
+- `copyWarningSettingsToClipboard(settings)` kopiert dieses JSON über die Clipboard-API
+  (`navigator.clipboard.writeText`), mit Fallback über eine temporäre Textarea und
+  `document.execCommand('copy')`. Die Export-Sektion im Dialog kopiert die aktuelle Formularauswahl
+  und zeigt Erfolg/Fehler über `#settings-export-status`; es gibt keine Server-Speicherung und keine
+  Anmeldung.
 
 ### Alarm-Trigger
 

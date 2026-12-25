@@ -142,6 +142,18 @@ Die Liste zeigt aktuelle Meldungen sortiert nach:
 
 Die Auswahl wird in `localStorage` unter dem Key `warningSettings` gespeichert.
 
+### 📋 Warnparameter exportieren
+
+Die aktuell im Dialog gewählten Warnparameter lassen sich als JSON in die Zwischenablage kopieren:
+
+1. Im Dialog **„⚙️ Warnungen“** die gewünschten Optionen wählen
+2. Im Abschnitt **„Export“** auf **„📋 In Zwischenablage kopieren“** klicken
+3. Bei Erfolg erscheint „Warnparameter in die Zwischenablage kopiert.“; der JSON-Inhalt kann nun
+   z. B. in eine Nachricht oder Datei eingefügt werden
+
+Der Export enthält die normalisierten Warnparameter (`alerts`, `weather`, `jams`, `methods`). Es
+werden keine Anmeldedaten benötigt und nichts an einen Server gesendet.
+
 ---
 
 ## 🔔 Alarm-System

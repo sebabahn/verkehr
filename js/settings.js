@@ -99,3 +99,46 @@ export function isWeatherAlert(item) {
   const subtype = typeof item.subtype === 'string' ? item.subtype.trim().toUpperCase() : '';
   return subtype.startsWith(WEATHER_SUBTYPE_PREFIX) || WEATHER_SUBTYPES.includes(subtype);
 }
+
+export function serializeWarningSettings(settings) {
+  return JSON.stringify(normalizeWarningSettings(settings), null, 2);
+}
+
+export async function copyWarningSettingsToClipboard(settings) {
+  const text = serializeWarningSettings(settings);
+  const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null;
+
+  if (clipboard && typeof clipboard.writeText === 'function') {
+    try {
+      await clipboard.writeText(text);
+      return text;
+    } catch (error) {
+      // Fallback für Browser ohne Clipboard-Berechtigung
+    }
+  }
+
+  if (typeof document !== 'undefined' &&
+      typeof document.createElement === 'function' &&
+      typeof document.execCommand === 'function' &&
+      document.body) {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch (error) {
+      copied = false;
+    }
+    textarea.remove();
+    if (copied) return text;
+  }
+
+  const error = new Error('Kopieren in die Zwischenablage ist nicht möglich.');
+  error.code = 'clipboard_unavailable';
+  throw error;
+}
