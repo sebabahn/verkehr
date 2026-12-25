@@ -30,8 +30,78 @@ header("Cache-Control: no-cache, no-store, must-revalidate");
 header("Pragma: no-cache");
 header("Expires: 0");
 
-// === Deine feste Feed-URL ===
-$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64';
+/**
+ * Load .env file from script directory (simple KEY=VALUE parser, no external deps)
+ */
+function loadEnvFile($dir) {
+    $envFile = $dir . '/.env';
+    if (!file_exists($envFile)) {
+        return [];
+    }
+    
+    $env = [];
+    $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    
+    foreach ($lines as $line) {
+        // Skip comments
+        if (strpos(trim($line), '#') === 0) {
+            continue;
+        }
+        
+        // Parse KEY=VALUE
+        if (strpos($line, '=') !== false) {
+            [$key, $value] = explode('=', $line, 2);
+            $key = trim($key);
+            $value = trim($value);
+            
+            // Remove quotes from value
+            if ((strpos($value, '"') === 0 && strrpos($value, '"') === strlen($value) - 1) ||
+                (strpos($value, "'") === 0 && strrpos($value, "'") === strlen($value) - 1)) {
+                $value = substr($value, 1, -1);
+            }
+            
+            if ($key !== '') {
+                $env[$key] = $value;
+            }
+        }
+    }
+    
+    return $env;
+}
+
+/**
+ * Get environment variable with .env fallback
+ */
+function getEnvVar($key, $default = null) {
+    $value = getenv($key);
+    if ($value !== false && $value !== '') {
+        return $value;
+    }
+    
+    // Try .env file from script directory
+    $scriptDir = __DIR__;
+    $env = loadEnvFile($scriptDir);
+    
+    if (isset($env[$key])) {
+        return $env[$key];
+    }
+    
+    return $default;
+}
+
+// === Waze API Configuration ===
+// Load from environment variables (.env file or server config)
+$waze_api_url = getEnvVar('WAZE_API_URL', null);
+
+if ($waze_api_url === null || $waze_api_url === '') {
+    http_response_code(503);
+    echo json_encode([
+        'error'   => 'config_missing',
+        'message' => 'Konfigurationsfehler: WAZE_API_URL nicht gesetzt',
+        'time'    => date('c')
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    exit;
+}
 
 // Erweiterte Parameter (hier kannst du filtern)
 $query_params = [
@@ -41,7 +111,7 @@ $query_params = [
     'thumbsup' => 'true'                           // Thumbs-Up Anzahl mitliefern
 ];
 
-$full_url = $source_url . '?' . http_build_query($query_params);
+$full_url = $waze_api_url . '?' . http_build_query($query_params);
 
 // Optional: ETag für besseres Caching
 $if_none_match = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
@@ -74,8 +144,6 @@ if ($content === false) {
     echo json_encode([
         'error'   => 'could_not_fetch',
         'message' => 'Fehler beim Abruf des Waze-Feeds',
-        'details' => $error['message'] ?? 'Unbekannter Fehler',
-        'url'     => $full_url,
         'time'    => date('c')
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     exit;

@@ -186,23 +186,44 @@ npx http-server -p 8080
 
 ## ⚙️ Konfiguration
 
-### Waze API Integration
+### Verkehrsdaten-Proxy (Waze API)
 
-Die Waze-Partnerhub-API erfordert:
-1. Registrierung als Waze Partner
-2. Erhalt eines API-Tokens
-3. Konfiguration der CORS-Whitelist in `proxy.php`
+Der Waze-JSON-Proxy (`proxy.php`) erfordert die Konfiguration der Waze API URL
+über Umgebungsvariablen. Die Credentials werden **nicht** mehr im Code hardcodet.
 
-```javascript
-// proxy.php - CORS erlauben
-$allowedOrigins = [
-    'https://sebabahn.at',
-    'https://www.sebabahn.at',
-    'https://sebabahn.github.io',
-    'http://localhost:8080',
-    'http://localhost:3000',
-];
-```
+#### Einrichtung
+
+1. **Kopiere die Beispielkonfiguration:**
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **Trage deine Waze API Credentials in `.env` ein:**
+   ```
+   WAZE_API_URL=https://www.waze.com/row-partnerhub-api/partners/{PARTNER_ID}/waze-feeds/{FEED_UUID}
+   ```
+   Ersetze `{PARTNER_ID}` und `{FEED_UUID}` mit deinen tatsächlichen Waze-Partner- und Feed-IDs.
+
+3. **Trage die CORS-Whitelist in `proxy.php` ein:**
+   ```php
+   $allowedOrigins = [
+       'https://sebabahn.at',
+       'https://www.sebabahn.at',
+       'https://sebabahn.github.io',
+       'http://localhost:8080',
+       'http://localhost:3000',
+   ];
+   ```
+
+4. **Wichtig:** Die Datei `.env` ist in `.gitignore` eingetragen und wird nicht ins Repository
+   committet. Stelle sicher, dass `.htaccess` den Web-Zugriff auf `.env` Dateien blockiert
+   (ist bereits in der Standardkonfiguration enthalten).
+
+#### Fehlerszenarien
+
+- **Keine Konfiguration:** Der Proxy antwortet mit HTTP 503 und einer neutralen Fehlermeldung
+- **Waze API nicht erreichbar:** Der Proxy antwortet mit HTTP 502 und einer neutralen Fehlermeldung
+- **Keine URLs in Fehlermeldungen:** Sicherheitshalber enthalten Fehlermeldungen keine internen URLs
 
 ### Polygon- und Linien-Koordinaten anpassen
 

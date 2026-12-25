@@ -1,3 +1,14 @@
+# Protect sensitive files (.env, .env.*, .htaccess)
+<Files ~ "^\.env">
+  Order allow,deny
+  Deny from all
+</Files>
+
+<Files ~ "^\.htaccess">
+  Order allow,deny
+  Deny from all
+</Files>
+
 # Cache-Konfiguration
 
 # Unversionierte JS-Dateien bei jedem Aufruf revalidieren.

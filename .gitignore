@@ -5,3 +5,8 @@ _notes/
 /bower_components/
 /node_modules/
 /dist/
+
+# Environment files (sensitive data)
+.env
+.env.local
+.env.*.local
