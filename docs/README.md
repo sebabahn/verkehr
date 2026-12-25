@@ -114,7 +114,7 @@ verkehr/
 - Popup mit automatischem Schließen
 - Desktop-Benachrichtigungen
 - Warnparameter über UI einstellbar (Alert-Typen, schlechtes Wetter, Stau-Level, Benachrichtigungswege)
-- Warnparameter-Export als JSON in die Zwischenablage (lokal, ohne Anmeldung)
+- Warnparameter-Export als `DEFAULT_WARNING_SETTINGS`-Codeblock in die Zwischenablage (lokal, ohne Anmeldung)
 - Testalarm-Button (nutzt die eingestellten Benachrichtigungswege)
 
 ### Responsive Design

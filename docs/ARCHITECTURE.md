@@ -235,8 +235,10 @@ gespeichert. Verwaltet werden sie in `js/settings.js`, der Dialog liegt in `js/s
   `localStorage`-Zugriff fehlertolerant.
 - `isWeatherAlert(item)` erkennt Wetterwarnungen: `type === 'HAZARD'` und `subtype` beginnt mit
   `HAZARD_WEATHER` oder ist `HAZARD_ON_ROAD_ICE`.
-- `serializeWarningSettings(settings)` liefert die normalisierten Warnparameter als formatiertes JSON.
-- `copyWarningSettingsToClipboard(settings)` kopiert dieses JSON über die Clipboard-API
+- `serializeWarningSettings(settings)` liefert die normalisierten Warnparameter als direkt
+  einfügbaren Codeblock `export const DEFAULT_WARNING_SETTINGS = Object.freeze({...});` für
+  `js/settings.js`.
+- `copyWarningSettingsToClipboard(settings)` kopiert diesen Codeblock über die Clipboard-API
   (`navigator.clipboard.writeText`), mit Fallback über eine temporäre Textarea und
   `document.execCommand('copy')`. Die Export-Sektion im Dialog kopiert die aktuelle Formularauswahl
   und zeigt Erfolg/Fehler über `#settings-export-status`; es gibt keine Server-Speicherung und keine

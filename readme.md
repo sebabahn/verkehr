@@ -50,7 +50,7 @@ Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen un
 - **Desktop-Benachrichtigungen** (Browser-Berechtigung)
 - **Warnparameter über UI einstellbar** (⚙️ Warnungen): Alert-Typen (Unfall, Sperrung, Stau-Meldung, Baustelle, Gefahr), schlechtes Wetter, Stau-Level 1–5 und Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop)
 - Einstellungen werden in `localStorage` (`warningSettings`) gespeichert
-- **Export:** Warnparameter als JSON in die Zwischenablage kopieren (ohne Server, ohne Anmeldung)
+- **Export:** Warnparameter als direkt einfügbaren `DEFAULT_WARNING_SETTINGS`-Codeblock in die Zwischenablage kopieren (ohne Server, ohne Anmeldung)
 
 ### 📱 Responsive Design
 - **Mobile-first** Ansatz
@@ -211,15 +211,16 @@ gespeichert. Die Logik liegt in `js/settings.js` (Speicherung/Validierung, Defau
 Standardwerte:
 - Meldungen: Unfall (`ACCIDENT`), Sperrung (`ROAD_CLOSED`)
 - Schlechtes Wetter: aus (`HAZARD_WEATHER*` und `HAZARD_ON_ROAD_ICE`)
-- Stau-Level: 5 (Sperrung)
+- Stau-Level: 3, 4 und 5
 - Benachrichtigungswege: Ton, visueller Alarm, Popup und Desktop-Benachrichtigung aktiv
 
 ### Warnparameter exportieren
 
-Im Abschnitt **„Export“** des Dialogs kopiert **„📋 In Zwischenablage kopieren“** die aktuell
-gewählten Warnparameter als formatiertes JSON in die Zwischenablage. Das funktioniert lokal über die
-Clipboard-API (mit Textarea-Fallback) – ohne Server-Speicherung und ohne Anmeldung. Zum Beispiel
-lassen sich die Einstellungen so an andere Geräte weitergeben.
+Im Abschnitt **„Export“** des Dialogs kopiert **„📋 DEFAULT_WARNING_SETTINGS kopieren“** die aktuell
+gewählten Warnparameter als fertigen Codeblock `export const DEFAULT_WARNING_SETTINGS = Object.freeze({...});`
+in die Zwischenablage. Der Block kann direkt in `js/settings.js` anstelle des bestehenden
+`DEFAULT_WARNING_SETTINGS`-Objekts eingefügt werden. Das funktioniert lokal über die Clipboard-API
+(mit Textarea-Fallback) – ohne Server-Speicherung und ohne Anmeldung.
 
 ### Refresh-Intervall konfigurieren
 

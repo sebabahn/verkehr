@@ -144,15 +144,17 @@ Die Auswahl wird in `localStorage` unter dem Key `warningSettings` gespeichert.
 
 ### 📋 Warnparameter exportieren
 
-Die aktuell im Dialog gewählten Warnparameter lassen sich als JSON in die Zwischenablage kopieren:
+Die aktuell im Dialog gewählten Warnparameter lassen sich als fertiger Block
+`export const DEFAULT_WARNING_SETTINGS = ...` in die Zwischenablage kopieren:
 
 1. Im Dialog **„⚙️ Warnungen“** die gewünschten Optionen wählen
-2. Im Abschnitt **„Export“** auf **„📋 In Zwischenablage kopieren“** klicken
-3. Bei Erfolg erscheint „Warnparameter in die Zwischenablage kopiert.“; der JSON-Inhalt kann nun
-   z. B. in eine Nachricht oder Datei eingefügt werden
+2. Im Abschnitt **„Export“** auf **„📋 DEFAULT_WARNING_SETTINGS kopieren“** klicken
+3. Bei Erfolg erscheint „DEFAULT_WARNING_SETTINGS in die Zwischenablage kopiert.“
+4. Den kopierten Block in `js/settings.js` einfügen und damit das bestehende
+   `DEFAULT_WARNING_SETTINGS`-Objekt ersetzen
 
-Der Export enthält die normalisierten Warnparameter (`alerts`, `weather`, `jams`, `methods`). Es
-werden keine Anmeldedaten benötigt und nichts an einen Server gesendet.
+Der Export enthält die normalisierten Warnparameter (`alerts`, `weather`, `jams`, `methods`) als
+`Object.freeze`-Codeblock. Es werden keine Anmeldedaten benötigt und nichts an einen Server gesendet.
 
 ---
 
@@ -171,7 +173,7 @@ eingestellten Kriterien entspricht:
 | **Stau-Meldung** | Alert-Typ `JAM` ist aktiviert |
 | **Jams (Staus)** | Stau-Level ist in den Warnparametern aktiviert |
 
-**Standardwerte:** Unfall (`ACCIDENT`) und Sperrung (`ROAD_CLOSED`), Stau-Level 5 (Sperrung),
+**Standardwerte:** Unfall (`ACCIDENT`) und Sperrung (`ROAD_CLOSED`), Stau-Level 3, 4 und 5,
 schlechtes Wetter aus – alle Benachrichtigungswege (Ton, visuell, Popup, Desktop) an.
 
 ### Alarm-Features
