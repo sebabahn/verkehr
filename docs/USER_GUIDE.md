@@ -119,6 +119,8 @@ Die Liste zeigt aktuelle Meldungen sortiert nach:
 2. Theme wechselt zwischen Hell/Dunkel
 3. Einstellung wird gespeichert (localStorage)
 
+Die Grundkarte wird im Dark Mode über einen CSS-Filter auf den OpenStreetMap-Kacheln abgedunkelt. Dafür ist kein API-Key und kein zusätzlicher Kartenanbieter nötig; Marker, Abschnittslinien und Popups behalten ihre Farben.
+
 ### ⏱️ Auto-Refresh
 
 **Zweck:** Automatische Datenaktualisierung.
@@ -251,9 +253,8 @@ Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachr
 
 ### Karten-Schichten
 
-- **Standard:** OpenStreetMap
-- **Dark Mode:** Gleiche Tiles (kein Theme-Wechsel)
-- **Tiles über:** `tile.php` (Proxy)
+- **Standard & Dark Mode:** direkte OpenStreetMap-Kacheln (`tile.openstreetmap.org`), im Dark Mode per CSS-Filter abgedunkelt
+- **Kein API-Key:** Die Karte verwendet keinen Schlüssel und keinen kostenpflichtigen Kartenanbieter; `tile.php` bleibt nur als optionaler Proxy für eigene Zwecke bestehen
 - **Abschnittslinien:** Standardmäßig ausgeblendet; die Schaltfläche **„🛣️ Abschnittslinien“** in der linken Navigation blendet sie ein oder aus
 
 ---
