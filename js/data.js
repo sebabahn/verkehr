@@ -87,6 +87,14 @@ export const rawCategories = [{
         irregularities: ["SMALL", "MEDIUM", "LARGE", "HUGE"]
     }
 }, {
+    name: "A3 AS Bettingen -> AS Altfeld (F)",
+    wkt: "LINESTRING(9.5841417 49.7697855,9.5776101 49.7724568,9.5737586 49.7758288,9.5716947 49.7809957,9.5761463 49.7893892,9.5841122 49.7938293,9.5864623 49.8038746,9.5814251 49.808368,9.5732186 49.8126895,9.5603585 49.8175377)",
+    notifications: {
+        alerts: ["ACCIDENT", "ROAD_CLOSED", "JAM"],
+        jams: [1, 2, 3, 4, 5],
+        irregularities: ["SMALL", "MEDIUM", "LARGE", "HUGE"]
+    }
+}, {
     name: "Andere",
     wkt: "POLYGON((8.0 49.0,8.0 51.0,11.0 51.0,11.0 49.0,8.0 49.0))",
     notifications: {
