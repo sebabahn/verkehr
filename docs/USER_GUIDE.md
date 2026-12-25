@@ -215,6 +215,10 @@ entfernt liegen.
 - Browser-Benachrichtigung (Berechtigung des Browsers erforderlich)
 - Titel und Inhalt aus dem Meldungstyp, z. B. „Unfall – A3“
 
+> **Hinweis:** Die Desktop-Benachrichtigung setzt voraus, dass der Browser die Notification API
+> unterstützt. In Browsern ohne Unterstützung wird dieser Benachrichtigungsweg übersprungen;
+> akustischer Alarm, visueller Alarm und Popup bleiben verfügbar.
+
 ### Alarm-Deaktivierung
 
 Alle Benachrichtigungswege lassen sich über **"⚙️ Warnungen"** einzeln abschalten. Alternativ

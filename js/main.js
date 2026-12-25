@@ -121,9 +121,17 @@ function injectAlarmStyles() {
   document.head.appendChild(style);
 }
 
+// Prüft, ob die Notification API im Browser verfügbar ist
+function isNotificationSupported() {
+  return typeof window !== 'undefined' && 'Notification' in window;
+}
+
 // Notification Permission
 async function requestNotificationPermission() {
-  if (!("Notification" in window)) return;
+  if (!isNotificationSupported()) {
+    console.warn('Dieser Browser unterstützt keine Desktop-Benachrichtigungen (Notification API nicht verfügbar).');
+    return;
+  }
   if (Notification.permission === 'granted') {
     appState.notificationPermission = 'granted';
     return;
@@ -206,7 +214,7 @@ function triggerImportantAlert(item, itemType, categoryName) {
 
   if (methods.popup) showImportantPopup(item, itemType, categoryName);
 
-  if (methods.desktop && appState.notificationPermission === 'granted') {
+  if (methods.desktop && isNotificationSupported() && appState.notificationPermission === 'granted') {
     try {
       new Notification(getNotificationTitle(item, itemType), {
         body: `${categoryName}\n${getNotificationBody(item, itemType)}`,

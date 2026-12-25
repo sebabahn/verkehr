@@ -73,7 +73,7 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen:
 
 ### ✏️ Grafischer Karten-Editor
 
-- Aufruf über `editor.html`, die Schaltfläche „Karten-Editor“ in der Kopfzeile oder „✏️ Karten-Editor“ direkt auf der Karte; der frühere separate „Editieren“-Modus auf der Karte ist darin aufgegangen
+- Aufruf über `editor.html` oder die Schaltfläche „✏️ Karten-Editor“ ganz links in der Navigation; der frühere separate „Editieren“-Modus auf der Karte ist darin aufgegangen
 - Übersichtliche Sidebar: Breite zwischen Liste und Karte frei ziehbar (Doppelklick setzt zurück), Liste nach Name und Typ filterbar (Tastenkürzel `/`), Hilfe einklappbar
 - Die bestehenden Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind direkt im Editor bearbeitbar; die Verkehrskarte zeigt ausschließlich die Konfiguration aus `js/data.js`
 - Linien und Polygone im Browser anlegen, über ziehbare Knoten bearbeiten und löschen
@@ -136,10 +136,9 @@ npm install
 ```
 
 ### Schritt 3: Konfiguration prüfen
-In `proxy.php` die Waze-Feed-URL überprüfen:
-```php
-$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64';
-```
+Die Waze-Feed-URL wird **nicht** im Code konfiguriert, sondern über die Umgebungsvariable
+`WAZE_API_URL` (`.env`-Datei) eingelesen. Siehe [Konfiguration](#konfiguration) weiter unten
+für die Einrichtung.
 
 ### Schritt 4: Web-Server konfigurieren
 
@@ -389,9 +388,9 @@ ein API-Key noch ein zusätzlicher Kartenanbieter benötigt.
 
 ### Karten-Editor verwenden
 
-Öffnen Sie den Editor über **"✏️ Karten-Editor"** in der Kopfzeile, über die Schaltfläche
-**"✏️ Karten-Editor"** direkt auf der Karte oder unter `editor.html`. Der frühere separate
-Schalter „Editieren“ auf der Karte ist in diesem Editor aufgegangen. Die bestehenden
+Öffnen Sie den Editor über die Schaltfläche „✏️ Karten-Editor“ ganz links in der
+Navigation oder unter `editor.html`. Der frühere separate Schalter „Editieren“ auf der
+Karte ist in diesem Editor aufgegangen. Die bestehenden
 Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind
 direkt bearbeitbar. Die Verkehrskarte zeigt ausschließlich die Konfiguration aus
 `js/data.js`; bearbeitete Elemente übernimmst du über **„📋 rawCategories“** in `data.js`
@@ -442,11 +441,19 @@ möglich.
 
 ### Waze API Proxy
 
-Das Dashboard nutzt eine PHP-basierte Proxy-Schicht für die Waze API:
+Das Dashboard nutzt eine PHP-basierte Proxy-Schicht für die Waze API.
+Die Ziel-URL wird über die Umgebungsvariable `WAZE_API_URL` konfiguriert
+(`.env`-Datei, siehe [Konfiguration](#konfiguration)):
 
 ```php
-// proxy.php
-$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64';
+// proxy.php – URL kommt aus der Umgebung, niemals hardcodet
+$waze_api_url = getEnvVar('WAZE_API_URL', null);
+```
+
+Beispiel für den Wert in `.env`:
+
+```
+WAZE_API_URL=https://www.waze.com/row-partnerhub-api/partners/{PARTNER_ID}/waze-feeds/{FEED_UUID}
 ```
 
 #### API-Endpunkte

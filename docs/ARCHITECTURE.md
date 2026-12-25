@@ -283,12 +283,17 @@ in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
          ├─► methods.sound   → playAttentionBeep(3) (880 Hz, 3× ca. 350 ms)
          ├─► methods.visual  → triggerVisualAlarm() (3× roter Blitz + Popup-Puls)
          ├─► methods.popup   → showImportantPopup() (30 s Countdown)
-         └─► methods.desktop → Notification API (wenn Berechtigung erteilt)
+         └─► methods.desktop → Notification API (nur wenn unterstützt; Berechtigung erteilt)
 ```
 
 Ton und visueller Alarm laufen nur nach der ersten Nutzer-Interaktion (Autoplay-Regel) und
 werden über `appState.isAlarmPlaying` gegen Überlagerung geschützt. Der Testalarm verwendet
 ebenfalls die konfigurierten Benachrichtigungswege.
+
+Die Notification API wird nur genutzt, wenn der Browser sie unterstützt: `isNotificationSupported()`
+prüft `window.Notification`, bevor eine Berechtigung angefragt oder eine Benachrichtigung erzeugt
+wird. Ist die API nicht verfügbar (z. B. ältere Browser oder nicht-sichere Kontexte), entfallen
+nur die Desktop-Benachrichtigungen; akustischer Alarm, visueller Alarm und Popup bleiben verfügbar.
 
 ### XSS-Schutz (Escaping)
 
@@ -312,9 +317,18 @@ durch Tests in `.github/scripts/escaping.test.mjs` abgesichert.
 
 ### Waze Partner Hub API
 
-```javascript
-// proxy.php
-$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64';
+Die Ziel-URL der Waze-Partner-Hub-API wird **nicht** im Code konfiguriert, sondern über
+die Umgebungsvariable `WAZE_API_URL` eingelesen (siehe `.env.example`):
+
+```php
+// proxy.php – URL kommt aus der Umgebung, niemals hardcodet
+$waze_api_url = getEnvVar('WAZE_API_URL', null);
+```
+
+Beispiel für den Wert in `.env`:
+
+```
+WAZE_API_URL=https://www.waze.com/row-partnerhub-api/partners/{PARTNER_ID}/waze-feeds/{FEED_UUID}
 ```
 
 #### Antwort-Format

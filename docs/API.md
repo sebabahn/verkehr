@@ -145,16 +145,31 @@ curl -X GET "https://verkehr.example.com/proxy.php?format=1&thumbsup=true"
 | 400 | Bad Request - Invalid parameters |
 | 404 | Not Found - Resource not found |
 | 502 | Bad Gateway - Waze API error |
+| 503 | Service Unavailable - Konfiguration fehlt (`config_missing`) |
 | 504 | Gateway Timeout - Waze API timeout |
 
+### Konfiguration
+
+Die Ziel-URL der Waze API wird über die Umgebungsvariable `WAZE_API_URL` konfiguriert
+(`.env`-Datei im Projekt-Wurzelverzeichnis, Vorlage in `.env.example`). Die URL wird
+**niemals** im Code hardcodet und taucht auch nicht in Fehlermeldungen auf.
+
 ### Error Response
+
+Fehlermeldungen sind generisch und enthalten **keine** internen URLs oder Konfigurationsdaten:
+
+```json
+{
+  "error": "config_missing",
+  "message": "Konfigurationsfehler: WAZE_API_URL nicht gesetzt",
+  "time": "2024-11-15T10:30:00+01:00"
+}
+```
 
 ```json
 {
   "error": "could_not_fetch",
   "message": "Fehler beim Abruf des Waze-Feeds",
-  "details": "Connection timeout",
-  "url": "https://www.waze.com/row-partnerhub-api/...",
   "time": "2024-11-15T10:30:00+01:00"
 }
 ```
