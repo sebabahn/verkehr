@@ -294,9 +294,18 @@ ebenfalls die konfigurierten Benachrichtigungswege.
 
 ### Waze Partner Hub API
 
-```javascript
-// proxy.php
-$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64';
+Die Ziel-URL der Waze-Partner-Hub-API wird **nicht** im Code konfiguriert, sondern über
+die Umgebungsvariable `WAZE_API_URL` eingelesen (siehe `.env.example`):
+
+```php
+// proxy.php – URL kommt aus der Umgebung, niemals hardcodet
+$waze_api_url = getEnvVar('WAZE_API_URL', null);
+```
+
+Beispiel für den Wert in `.env`:
+
+```
+WAZE_API_URL=https://www.waze.com/row-partnerhub-api/partners/{PARTNER_ID}/waze-feeds/{FEED_UUID}
 ```
 
 #### Antwort-Format

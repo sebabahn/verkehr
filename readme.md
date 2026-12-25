@@ -136,10 +136,9 @@ npm install
 ```
 
 ### Schritt 3: Konfiguration prüfen
-In `proxy.php` die Waze-Feed-URL überprüfen:
-```php
-$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64';
-```
+Die Waze-Feed-URL wird **nicht** im Code konfiguriert, sondern über die Umgebungsvariable
+`WAZE_API_URL` (`.env`-Datei) eingelesen. Siehe [Konfiguration](#konfiguration) weiter unten
+für die Einrichtung.
 
 ### Schritt 4: Web-Server konfigurieren
 
@@ -442,11 +441,19 @@ möglich.
 
 ### Waze API Proxy
 
-Das Dashboard nutzt eine PHP-basierte Proxy-Schicht für die Waze API:
+Das Dashboard nutzt eine PHP-basierte Proxy-Schicht für die Waze API.
+Die Ziel-URL wird über die Umgebungsvariable `WAZE_API_URL` konfiguriert
+(`.env`-Datei, siehe [Konfiguration](#konfiguration)):
 
 ```php
-// proxy.php
-$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64';
+// proxy.php – URL kommt aus der Umgebung, niemals hardcodet
+$waze_api_url = getEnvVar('WAZE_API_URL', null);
+```
+
+Beispiel für den Wert in `.env`:
+
+```
+WAZE_API_URL=https://www.waze.com/row-partnerhub-api/partners/{PARTNER_ID}/waze-feeds/{FEED_UUID}
 ```
 
 #### API-Endpunkte
