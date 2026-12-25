@@ -523,6 +523,40 @@ function setupRefreshIntervalControl() {
   });
 }
 
+// Abschnittslinien Toggle
+function setupJamsToggle() {
+  const btn = document.getElementById('toggle-jams');
+  if (!btn) return;
+
+  let jamsVisible = false;
+
+  btn.addEventListener('click', () => {
+    jamsVisible = !jamsVisible;
+    
+    if (jamsVisible) {
+      if (appState.jamLayerGroup) {
+        appState.jamLayerGroup.addTo(appState.map);
+      }
+      if (appState.irregularityLayerGroup) {
+        appState.irregularityLayerGroup.addTo(appState.map);
+      }
+      btn.textContent = '🛣️ Abschnittslinien ausblenden';
+      btn.classList.add('active');
+    } else {
+      if (appState.jamLayerGroup) {
+        appState.map.removeLayer(appState.jamLayerGroup);
+      }
+      if (appState.irregularityLayerGroup) {
+        appState.map.removeLayer(appState.irregularityLayerGroup);
+      }
+      btn.textContent = '🛣️ Abschnittslinien';
+      btn.classList.remove('active');
+    }
+  });
+
+  btn.textContent = '🛣️ Abschnittslinien';
+}
+
 // Initialisierung
 function initApp() {
   injectAlarmStyles();
@@ -537,9 +571,10 @@ function initApp() {
   appState.jamLayerGroup = L.layerGroup();
   appState.irregularityLayerGroup = L.layerGroup();
 
+  // Abschnittslinien (Staulinien) standardmäßig ausgeblendet
   appState.alertClusterGroup.addTo(appState.map);
-  appState.jamLayerGroup.addTo(appState.map);
-  appState.irregularityLayerGroup.addTo(appState.map);
+  // appState.jamLayerGroup.addTo(appState.map); // Auskommentiert: Standardmäßig ausgeblendet
+  // appState.irregularityLayerGroup.addTo(appState.map); // Auskommentiert: Standardmäßig ausgeblendet
 
   appState.bigPolygonCoords = parseWKT(bigPolygonWKT);
 
@@ -585,6 +620,7 @@ function initApp() {
   setupManualRefresh();
   setupTestAlarmButton();
   setupRefreshIntervalControl();
+  setupJamsToggle();
   initWarningSettingsUI({
     onChange: settings => {
       appState.warningSettings = settings;
