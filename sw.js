@@ -1,14 +1,14 @@
-// sw.js – Network-First für App-Dateien (Workbox v6)
-// proxy.php wird garantiert NIE aus dem Cache ausgeliefert
+// sw.js – App-Dateien immer aktuell vom Server laden (Network-First) mit Offline-Fallback
 
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox-sw.js');
 
 const APP_CACHE_PREFIX = 'feuerwehr-verkehr';
-const CACHE_VERSION = 'v10';
+const CACHE_VERSION = 'v12';
 const STATIC_CACHE_NAME = `${APP_CACHE_PREFIX}-static-${CACHE_VERSION}`;
 const EXTERNAL_CACHE_NAME = `${APP_CACHE_PREFIX}-external-${CACHE_VERSION}`;
 const APP_SHELL_FILES = [
   'index.html',
+  'editor.html',
   'manifest.json',
   'favicon.svg',
   'favicon.ico',
@@ -35,6 +35,7 @@ const APP_SHELL_FILES = [
   'vendor/leaflet/images/marker-icon-2x.png',
   'vendor/leaflet/images/marker-shadow.png',
   'css/design.css',
+  'css/editor.css',
   'vendor/leaflet/leaflet.js',
   'vendor/markercluster/leaflet.markercluster.js',
   'js/app.js?v=9',
@@ -46,12 +47,14 @@ const APP_SHELL_FILES = [
   'js/geometry.js',
   'js/locale.js',
   'js/utils.js',
+  'js/settings.js',
+  'js/settings-ui.js',
+  'js/editor.js',
+  'js/editor-core.js',
   'vendor/turf/geometry.js'
 ];
 
 if (workbox) {
-  console.log('✅ Workbox geladen – proxy.php wird nicht gecacht, App-Dateien werden revalidiert');
-
   workbox.core.setCacheNameDetails({
     prefix: APP_CACHE_PREFIX,
     suffix: CACHE_VERSION,
@@ -59,40 +62,21 @@ if (workbox) {
     runtime: 'runtime'
   });
 
-// ================================================
-  // 1. Precache statischer Assets
-  // ================================================
-  workbox.precaching.precacheAndRoute([
-    { url: './', revision: '20260404' },
-    { url: 'index.html', revision: '20260404' },
-    { url: 'manifest.json', revision: '20260404' },
-    { url: 'css/design.css', revision: '20260404' },
-    { url: 'js/map.js', revision: '20260404-2' },
-    { url: 'js/main.js', revision: '20260404' },
-    { url: 'js/ui.js', revision: '20260404' },
-    { url: 'js/theme.js', revision: '20260404-2' },
-    { url: 'js/data.js', revision: '20260404' },
-    { url: 'js/geometry.js', revision: '20260404' },
-    { url: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', revision: '1' },
-    { url: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', revision: '1' },
-    { url: 'https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css', revision: '1' },
-    { url: 'https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css', revision: '1' },
-    { url: 'https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js', revision: '1' }
-  ]);
-
   const createExpirationPlugin = () => new workbox.expiration.ExpirationPlugin({
     maxEntries: 250,
     maxAgeSeconds: 30 * 24 * 60 * 60,
     purgeOnQuotaError: true
   });
 
-  // Den Datenfeed immer direkt vom Server laden.
+  // PHP-Endpunkte (Waze-Feed, Kacheln, Straßen) immer direkt vom Server laden.
   workbox.routing.registerRoute(
     ({ url }) => url.pathname.includes('proxy.php') || url.pathname.endsWith('.php'),
     new workbox.strategies.NetworkOnly()
   );
 
-  // Online aktuelle App-Dateien laden; die letzte erfolgreiche Antwort offline behalten.
+  // App-Dateien online immer frisch vom Server holen; die letzte erfolgreiche Antwort
+  // bleibt für den Offline-Betrieb im Cache. So erscheinen Änderungen an data.js oder
+  // settings.js direkt nach jedem Deployment ohne manuelle Revisionspflege.
   workbox.routing.registerRoute(
     ({ request, url }) =>
       url.origin === self.location.origin &&
@@ -109,6 +93,7 @@ if (workbox) {
     })
   );
 
+  // Externe Ressourcen dürfen stalen Cache nutzen.
   workbox.routing.registerRoute(
     ({ request, url }) =>
       url.origin !== self.location.origin &&
@@ -123,7 +108,6 @@ if (workbox) {
     })
   );
 
-  // Offline-Fallback
   workbox.routing.setCatchHandler(({ event }) => {
     if (event.request.destination === 'document') {
       return caches.match(event.request).then(response => {
@@ -134,23 +118,21 @@ if (workbox) {
     }
     return Response.error();
   });
-
 } else {
   console.error('❌ Workbox konnte nicht geladen werden!');
 }
 
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(STATIC_CACHE_NAME).then(cache =>
-      cache.addAll(APP_SHELL_FILES.map(file => new URL(file, self.registration.scope).href))
-    )
+  const cacheShell = caches.open(STATIC_CACHE_NAME).then(cache =>
+    cache.addAll(APP_SHELL_FILES.map(file => new URL(file, self.registration.scope).href))
   );
+  event.waitUntil(cacheShell);
+  if (typeof self.skipWaiting === 'function') self.skipWaiting();
 });
 
-// Remove obsolete app caches, including the old fixed-revision precache.
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(cacheNames =>
+  const cleanup = caches.keys()
+    .then(cacheNames =>
       Promise.all(cacheNames
         .filter(cacheName =>
           cacheName === 'static-assets' ||
@@ -160,8 +142,14 @@ self.addEventListener('activate', event => {
         )
         .map(cacheName => caches.delete(cacheName))
       )
-    ).then(() => console.log('✅ Alte App-Caches gelöscht – neuer SW aktiv'))
-  );
+    )
+    .then(() => console.log('✅ Alte App-Caches gelöscht – neuer SW aktiv'));
+
+  const tasks = [cleanup];
+  if (self.clients && typeof self.clients.claim === 'function') {
+    tasks.push(self.clients.claim());
+  }
+  event.waitUntil(Promise.all(tasks));
 });
 
-console.log(`🚀 Workbox SW ${CACHE_VERSION} aktiv – App-Dateien werden online revalidiert`);
+console.log(`🚀 Workbox SW ${CACHE_VERSION} aktiv – App-Dateien werden online immer frisch geladen`);

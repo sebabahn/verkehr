@@ -8,11 +8,13 @@ const toggleBtn = document.getElementById('theme-toggle');
 const THEME_CONFIG = {
   dark: {
     class: 'dark',
-    buttonText: '☀️ Light Mode'
+    buttonText: '☀️ Light Mode',
+    mapLayer: 'dark'
   },
   light: {
     class: 'light',
-    buttonText: '🌙 Dark Mode'
+    buttonText: '🌙 Dark Mode',
+    mapLayer: 'light'
   }
 };
 
@@ -61,11 +63,8 @@ function applyTheme(theme) {
     toggleBtn.textContent = config.buttonText;
   }
 
-  try {
-    localStorage.setItem('theme', theme);
-  } catch (error) {
-    console.warn('Theme konnte nicht gespeichert werden:', error);
-  }
+  updateMapTheme(config.mapLayer);
+  localStorage.setItem('theme', theme);
 
   console.log(`✅ Theme gewechselt zu: ${theme}`);
 }
@@ -86,12 +85,7 @@ function setupThemeToggle() {
 // Initialisierung
 // ================================================
 export function initTheme() {
-  let savedTheme;
-  try {
-    savedTheme = localStorage.getItem('theme');
-  } catch (error) {
-    console.warn('Theme konnte nicht aus dem Speicher gelesen werden:', error);
-  }
+  let savedTheme = localStorage.getItem('theme');
   if (!savedTheme) {
     savedTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }

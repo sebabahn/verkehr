@@ -1,7 +1,11 @@
 // map.js – Leaflet-Karteninitialisierung mit sicherer DOM-Prüfung
+
 "use strict";
 
-const L = window.L;
+// Import für Abschnittslinien und Geometrie‑Hilfen
+import { rawCategories } from './data.js';
+import { parseWKT } from './geometry.js';
+import { COLOR_PALETTE } from './editor-core.js';
 
 document.addEventListener('DOMContentLoaded', function initMap() {
     const container = document.getElementById('map-container');
@@ -15,34 +19,99 @@ document.addEventListener('DOMContentLoaded', function initMap() {
         attributionControl: true
     }).setView([49.83, 9.50], 12);
 
-    const mapTileLayer = L.tileLayer('./tile.php?z={z}&x={x}&y={y}', {
+    // Light Layer: Direct OSM tiles (kein API-Key nötig)
+    const lightLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        maxZoom: 19
+        maxZoom: 19,
+        subdomains: 'abc'
     });
 
-    const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    // Dark Layer: CartoDB Dark Matter (kostenlos, kein API-Key nötig)
+    const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
         maxZoom: 19,
         subdomains: 'abcd'
     });
 
-    window.lightTileLayer = mapTileLayer;
+    window.lightTileLayer = lightLayer;
     window.darkTileLayer = darkLayer;
 
-    const lightLayer = mapTileLayer;
+    // LayerGroup für Abschnittslinien (ein-/ausschaltbar)
+    const sectionLinesGroup = L.layerGroup();
+    window.sectionLinesGroup = sectionLinesGroup;
+
+    function addBaseSectionLines() {
+        rawCategories.forEach((category, index) => {
+            if (!category?.wkt) return;
+            const coords = parseWKT(category.wkt);
+            if (!coords || coords.length === 0) return;
+            const latLngs = coords.map(coord => [coord[1], coord[0]]);
+            const color = COLOR_PALETTE[index % COLOR_PALETTE.length];
+            const polyline = L.polyline(latLngs, {
+                color,
+                weight: 2,
+                opacity: 0.75
+            }).bindTooltip(category.name, { permanent: false, direction: 'top' });
+            sectionLinesGroup.addLayer(polyline);
+        });
+    }
+
+    // Die Karte zeigt ausschließlich die Konfiguration aus js/data.js.
+    // Editor-Entwürfe im localStorage werden erst nach Export in data.js übernommen.
+    addBaseSectionLines();
+    sectionLinesGroup.addTo(map);
+
+    // UI-Leiste auf der Karte: Sichtbarkeit der Abschnittslinien + zentraler Einstieg in den Karten-Editor
+    const toggleContainer = document.createElement('div');
+    toggleContainer.style.position = 'absolute';
+    toggleContainer.style.top = '10px';
+    toggleContainer.style.right = '10px';
+    toggleContainer.style.background = 'rgba(255,255,255,0.9)';
+    toggleContainer.style.padding = '6px 10px';
+    toggleContainer.style.borderRadius = '6px';
+    toggleContainer.style.zIndex = 1000;
+    toggleContainer.style.display = 'flex';
+    toggleContainer.style.alignItems = 'center';
+    toggleContainer.style.gap = '10px';
+
+    const linesCheckbox = document.createElement('input');
+    linesCheckbox.type = 'checkbox';
+    linesCheckbox.id = 'toggle-section-lines';
+    linesCheckbox.checked = true;
+
+    const linesLabel = document.createElement('label');
+    linesLabel.htmlFor = 'toggle-section-lines';
+    linesLabel.textContent = 'Abschnittslinien';
+    linesLabel.style.margin = '0';
+    toggleContainer.appendChild(linesCheckbox);
+    toggleContainer.appendChild(linesLabel);
+
+    const editLink = document.createElement('a');
+    editLink.id = 'open-editor-from-map';
+    editLink.href = 'editor.html';
+    editLink.textContent = '✏️ Karten-Editor';
+    editLink.title = 'Abschnittslinien im Karten-Editor bearbeiten';
+    editLink.style.color = '#1f7ae0';
+    editLink.style.fontWeight = '600';
+    editLink.style.textDecoration = 'none';
+    toggleContainer.appendChild(editLink);
+
+    container.parentNode.appendChild(toggleContainer);
+
+    linesCheckbox.addEventListener('change', () => {
+        if (linesCheckbox.checked) {
+            sectionLinesGroup.addTo(map);
+        } else {
+            map.removeLayer(sectionLinesGroup);
+        }
+    });
+
     (document.documentElement.classList.contains('dark') ? darkLayer : lightLayer).addTo(map);
 
     // Globale Referenzen für andere Skripte
     window.leafletMap = map;
-    window.mapTileLayer = mapTileLayer;
-
-    const refreshMapSize = () => map.invalidateSize({ pan: false });
-    requestAnimationFrame(refreshMapSize);
-    window.addEventListener('resize', refreshMapSize);
-    if (typeof ResizeObserver === 'function') {
-        const mapResizeObserver = new ResizeObserver(refreshMapSize);
-        mapResizeObserver.observe(container);
-    }
+    window.lightTileLayer = lightLayer;
+    window.darkTileLayer = darkLayer;
 
     // Icons
     const iconConfig = {
@@ -59,9 +128,9 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     };
 
     const defaultAlertIcon = L.icon({
-        iconUrl: 'vendor/leaflet/images/marker-icon.png',
-        iconRetinaUrl: 'vendor/leaflet/images/marker-icon-2x.png',
-        shadowUrl: 'vendor/leaflet/images/marker-shadow.png',
+        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+        iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
         iconSize: [25, 41],
         iconAnchor: [12, 41],
         popupAnchor: [1, -34],
@@ -71,7 +140,7 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     window.alertIcons = icons;
     window.defaultAlertIcon = defaultAlertIcon;
 
-    console.log("✅ Leaflet Map erfolgreich initialisiert");
+    console.log("✅ Leaflet Map erfolgreich initialisiert – Abschnittslinien bereit");
 
     // WICHTIG: Starte main.js erst, wenn die Karte fertig ist
     if (typeof window.startMain === 'function') {

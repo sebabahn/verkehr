@@ -1,79 +1,630 @@
-# Verkehrsüberwachung mit Waze
+# 🚦 Verkehrsdashboard für Feuerwehr Oberndorf
 
-## Lokale Entwicklung und Bereitstellung
+Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen und Verkehrsstörungen in Oberndorf und Umgebung basierend auf Waze-Daten.
 
-Für die Anwendung wird PHP mit HTTPS-Unterstützung benötigt, aber kein Node.js,
-npm oder Build-Schritt. JavaScript und CSS liegen browserfähig im Repository;
-Leaflet, MarkerCluster und Turf werden lokal aus `vendor/` geladen.
+[![ Lizenz](https://img.shields.io/github/license/sebabahn/verkehr?color=informational)](LICENSE)
+[![ Version](https://img.shields.io/github/package-json/v/sebabahn/verkehr)](package.json)
+[![ Node.js](https://img.shields.io/badge/Node.js-%3E=20.0.0-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![ Waze](https://img.shields.io/badge/Waze-API-blue?logo=waze&logoColor=white)](https://www.waze.com/)
 
+---
+
+## 📋 Inhalt
+
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Installation](#installation)
+- [Konfiguration](#konfiguration)
+- [Projektstruktur](#projektstruktur)
+- [Verwendung](#verwendung)
+- [API/Integration](#apiintegration)
+- [Deployment](#deployment)
+- [Entwicklung](#entwicklung)
+- [Häufige Fragen](#häufige-fragen)
+- [Lizenz](#lizenz)
+
+---
+
+## ✨ Features
+
+### 🚨 Echtzeit-Informationen
+- **Aktuelle Staulagen** mit Live-Updates alle 15-300 Sekunden
+- **Unfälle, Sperrungen & Gefahren** in Echtzeit
+- **Verkehrsstörungen** (Baustellen, Fahrzeuge, Witterung)
+- Zoom-basierte automatische Aktualisierung
+
+### 🗺️ Interaktive Karte
+- OpenStreetMap Integration mit Leaflet.js
+- **Marker-Cluster** für bessere Übersicht
+- Polygon-basierte Kategorisierung von Verkehrsmeldungen
+- **Routenfarben** basierend auf Stau-Level:
+  - 🟡 Zähfließend (Level 1)
+  - 🟠 Mäßiger Stau (Level 2)
+  - 🔴 Starker Stau (Level 3)
+  - 🔴 Dark Rot (Level 4)
+  - ⚫ Sperrung (Level 5)
+
+### 🔔 Alarm-System
+- **Akustischer Alarm** (3x Piep-Signal)
+- **Visueller Alarm** (roter Bildschirm-Blitz + Popup-Puls)
+- **Desktop-Benachrichtigungen** (Browser-Berechtigung)
+- **Warnmatrix über UI einstellbar** (⚙️ Warnungen): pro Bereich (inkl. „Außerhalb der Bereiche“) individuell ankreuzen, welche Meldungen (Unfall, Sperrung, Stau-Meldung, Baustelle, Gefahr), schlechtes Wetter und Stau-Level 1–5 alarmieren; Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop) global
+- Einstellungen werden in `localStorage` (`warningSettings`) gespeichert
+- **Export:** Warnparameter als direkt einfügbaren `DEFAULT_WARNING_SETTINGS`-Codeblock in die Zwischenablage kopieren (ohne Server, ohne Anmeldung)
+
+### 📱 Responsive Design
+- **Mobile-first** Ansatz
+- Karten- und Listenansicht wechseln (Drag & Touch)
+- Dunkler Modus für Nacht-Einsätze
+- Optimiert für Touch-Interaktionen (48px Touch-Ziele)
+
+### 🎯 Kategorien-System
+Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen:
+- A3 RettZufahrt → RA Spessart Nord
+- A3 RA Kohlsberg Nord → RettZufahrt
+- A3 AS Marktheidenfeld → RA Kohlsberg Nord
+- A3 RA Kohlsberg Süd → AS Marktheidenfeld
+- A3 RA Spessart Nord → Rohrbrunn
+- A3 AS Rohrbrunn → RA Spessart Süd
+- St 2312
+- Bischbrunn
+- Andere (Fallback)
+
+### ✏️ Grafischer Karten-Editor
+
+- Aufruf über `editor.html`, die Schaltfläche „Karten-Editor“ in der Kopfzeile oder „✏️ Karten-Editor“ direkt auf der Karte; der frühere separate „Editieren“-Modus auf der Karte ist darin aufgegangen
+- Übersichtliche Sidebar: Breite zwischen Liste und Karte frei ziehbar (Doppelklick setzt zurück), Liste nach Name und Typ filterbar (Tastenkürzel `/`), Hilfe einklappbar
+- Die bestehenden Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind direkt im Editor bearbeitbar; die Verkehrskarte zeigt ausschließlich die Konfiguration aus `js/data.js`
+- Linien und Polygone im Browser anlegen, über ziehbare Knoten bearbeiten und löschen
+- **Straßen-Snap**: Punkte rasten auf OSM-Straßen ein; Linien folgen zwischen Klickpunkten dem Straßenverlauf
+- Jedes Element besitzt einen editierbaren Namen und eine eigene, gut unterscheidbare Farbe
+- **Alphabetische Sortierung & Duplikat-Warnung:** Die Elementliste ist alphabetisch sortiert (deutsche Sortierung, numerisch); Elemente mit doppelter Bezeichnung werden mit gelbem Rahmen/Hintergrund und dem Badge **„⚠️ Doppelt“** hervorgehoben
+- Automatische Speicherung in `localStorage`; Import und Export als JSON, GeoJSON oder WKT
+- **rawCategories-Export:** erzeugt direkt den Codeblock `export const rawCategories = [...]` (inkl. `Andere`) zum Ersetzen in `js/data.js`; bestehende Warnparameter bleiben erhalten
+- „Bestand laden“ setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `js/data.js` zurück
+
+### ⚙️ Erweiterte Funktionen
+- Testalarm-Button für Schulungszwecke
+- Manuelle Aktualisierung
+- Konfigurierbares Refresh-Intervall
+- Speicherung von Einstellungen (localStorage)
+- PWA-Unterstützung mit Service Worker
+- Fullscreen-Modus für Monitore
+
+---
+
+## 🛠️ Tech Stack
+
+### Frontend
+- **HTML5** - Semantische Struktur
+- **CSS3** - Responsive Styling mit Dark Mode
+- **Vanilla JavaScript (ES Modules)** - Kein Framework-Overhead
+- **Leaflet.js 1.9.4** - Interaktive Karten
+- **Turf.js 7.5.1** - Geospatial Analysis (Polygon-Zuordnung)
+- **Leaflet.markercluster 1.5.3** - Marker-Clusterung
+
+### Backend
+- **PHP** - Server-seitiger Proxy zum Waze API
+- **CORS-Handling** für Cross-Origin-Anfragen
+- **ETag/Caching-Header** für Optimierung
+
+### DevOps
+- **ESLint** - Code-Qualität
+- **Prettier** - Code-Formatierung
+- **Service Worker** - Offline-Unterstützung
+- **PWA Manifest** - Installierbare App
+
+---
+
+## 📥 Installation
+
+### Voraussetzungen
+- Node.js >= 20.0.0
+- Web-Server mit PHP-Unterstützung (Apache/Nginx)
+- Git (für clone)
+
+### Schritt 1: Repository klonen
 ```bash
-php -S 127.0.0.1:8000
+git clone https://github.com/sebabahn/verkehr.git
+cd verkehr
 ```
 
-Die Anwendung ist dann unter `http://127.0.0.1:8000/` erreichbar. Der Server
-muss für Verkehrsdaten und Kartenkacheln die jeweiligen externen Dienste über
-HTTPS erreichen können.
+### Schritt 2: Abhängigkeiten installieren
+```bash
+npm install
+```
 
-Bei Plesk-Git-Deployment das Repository in das PHP-fähige DocumentRoot der
-Testdomain deployen; `index.html`, `js/`, `vendor/`, `assets/`, `sw.js`,
-`manifest.json`, `proxy.php` und `tile.php` müssen dort erreichbar sein.
-Den früher eingerichteten Deployment-Befehl `npm ci && npm run build` entfernen
-und den DocumentRoot nicht auf `dist/` setzen. Vor der Umstellung den Zustand
-des abgebrochenen Plesk-Vorgangs und die vorhandenen Dateien prüfen.
-Die vendorten Bibliotheksversionen entsprechen der `package-lock.json`; ihre
-Lizenzdateien befinden sich in den jeweiligen `vendor/`-Verzeichnissen. Das
-Turf-Modul enthält nur die verwendeten Funktionen und deren Abhängigkeiten;
-es ist als fertiges Browsermodul eingecheckt.
-Node.js wird nur für die optionalen CI- und Workflow-Tests verwendet.
+### Schritt 3: Konfiguration prüfen
+In `proxy.php` die Waze-Feed-URL überprüfen:
+```php
+$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64';
+```
 
-Hinweise zur Einrichtung und zum Betrieb der Copilot-Issue-Workflows stehen in
-[`docs/copilot-workflows.md`](docs/copilot-workflows.md).
+### Schritt 4: Web-Server konfigurieren
 
-## Locale & Datumsformat
+#### Apache
+```apache
+<VirtualHost *:80>
+    ServerName verkehr.example.com
+    DocumentRoot /path/to/verkehr
+    <Directory /path/to/verkehr>
+        Options Indexes FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+</VirtualHost>
+```
 
-Die zentrale Locale- und Datumsformatierung bündelt das Modul
-[`js/locale.js`](js/locale.js) – alle Zeitstempel-Anzeigen (z. B. „Zeitstempel"
-in den Meldungsübersichten und „Aktueller Stand") laufen über einen
-gemeinsamen Formatter.
+#### Nginx
+```nginx
+server {
+    listen 80;
+    server_name verkehr.example.com;
+    root /path/to/verkehr;
+    index index.html;
 
-- **Erkennung:** Die Locale wird automatisch über `navigator.language`
-  ermittelt.
-- **Override:** Eine abweichende Locale lässt sich dauerhaft per
-  `localStorage`-Schlüssel `userLocale` setzen, z. B. per
-  `setLocale('en-US')` aus der Konsole.
-- **Fallback:** Ist weder ein gespeicherter Wert noch
-  `navigator.language` verfügbar, wird `de-DE` verwendet.
+    location / {
+        try_files $uri $uri/ =404;
+    }
 
-## Automatische Aktualisierung
+    location ~ \.php$ {
+        fastcgi_pass unix:/var/run/php/php-fpm.sock;
+        fastcgi_index index.php;
+        include fastcgi_params;
+    }
+}
+```
 
-Das Verkehrs-Dashboard aktualisiert die Daten standardmässig alle 30 Sekunden.
-Die Intervalldauer kann über die Auswahl „Automatische Aktualisierung“ in der Kopfzeile geändert werden.
+### Schritt 5: Start
+```bash
+# Entwicklungsserver (optional)
+npx http-server -p 8080
+```
 
-Verfügbare Intervalle sind 15, 30, 60, 120 und 300 Sekunden. Die Auswahl wird unter dem
-Local-Storage-Schlüssel `refreshInterval` gespeichert. Ungültige oder nicht unterstützte Werte
-werden auf den Standardwert von 30 Sekunden zurückgesetzt.
+---
 
-## Kartenquelle
+## ⚙️ Konfiguration
 
-Die Karte verwendet ausschließlich OpenStreetMap-Tiles über
-`https://tile.openstreetmap.org` und einen serverseitigen Fallback über
-`https://tile.openstreetmap.de`. Der Browser ruft diese Dienste nicht direkt auf,
-sondern lädt Kachelbilder über `tile.php`. Das Theme (Light oder Dark) betrifft nur
-die Oberfläche des Dashboards; der Kartendienst bleibt für beide Themes gleich.
+### Waze API Integration
 
-## Browser-Cache
+Die Waze-Partnerhub-API erfordert:
+1. Registrierung als Waze Partner
+2. Erhalt eines API-Tokens
+3. Konfiguration der CORS-Whitelist in `proxy.php`
 
-Der Service Worker lädt HTML und App-Dateien bei Online-Aufrufen zuerst vom
-Server und verwendet den Cache nur als Offline-Fallback. Bei der Installation
-legt er außerdem den lokalen App-Shell einschließlich HTML, Skripten und Styles
-im Cache ab, damit der Einstieg nach einem bereits erfolgten Online-Aufruf
-offline geöffnet werden kann. Die Shell-Dateien werden relativ zum
-Service-Worker-Scope gecacht, einschließlich bei Bereitstellung in einem
-Unterverzeichnis. `proxy.php` wird nie gecacht. Nach einem Update
-kann ein bereits geöffneter Tab noch den alten Service Worker verwenden; lade
-die Seite dann einmal neu.
+```javascript
+// proxy.php - CORS erlauben
+$allowedOrigins = [
+    'https://sebabahn.at',
+    'https://www.sebabahn.at',
+    'https://sebabahn.github.io',
+    'http://localhost:8080',
+    'http://localhost:3000',
+];
+```
 
-Bei Änderungen an Cache-Aufbau oder Versionierung ist der gemeinsame Wert
-`CACHE_VERSION` in `sw.js` zu erhöhen. Workbox- und eigene Cache-Namen bleiben
-dadurch synchron, und der Activation-Cleanup entfernt nur veraltete
-`feuerwehr-verkehr-`-Caches. Die Cache-Tests verwenden diese Version automatisch.
+### Polygon- und Linien-Koordinaten anpassen
+
+Koordinaten in `js/data.js` anpassen. Abschnitte können als Polygon oder als Linie
+(`LINESTRING(...)`) definiert werden; für die Zuordnung von Meldungen werden bei Linien
+Punkte/Strecken im Umkreis von 100 m berücksichtigt:
+
+```javascript
+export const rawCategories = [{
+    name: "A3 RettZufahrt -> RA Spessart Nord (F)",
+    wkt: "POLYGON((lng1 lat1, lng2 lat2, lng3 lat3, lng1 lat1))"
+}, {
+    name: "Neue Straßenlinie",
+    wkt: "LINESTRING(lng1 lat1, lng2 lat2, lng3 lat3)"
+}];
+```
+
+Alternativ erzeugt der Karten-Editor über **„📋 rawCategories“** den passenden
+`export const rawCategories`-Block direkt aus den bearbeiteten Elementen.
+
+### Warnparameter anpassen (Warnmatrix)
+
+Die Warnparameter werden pro Bereich als **Matrix** (Tabelle mit Kästchen) über den Button
+**„⚙️ Warnungen“** im Dashboard eingestellt und in `localStorage` unter dem Key `warningSettings`
+gespeichert. Zeilen sind alle Bereiche aus `js/data.js` (`rawCategories`) plus **„Außerhalb der
+Bereiche“** (`Andere`); Spalten sind Unfall, Sperrung, Stau-Meldung, Baustelle, Gefahr (sonstige),
+Schlechtes Wetter sowie Stau-Level 1–5. Die Benachrichtigungswege (Ton, visueller Alarm, Popup,
+Desktop) gelten global. Die Logik liegt in `js/settings.js` (Defaults pro Bereich, Validierung,
+Migration alter globaler Einstellungen) und `js/settings-ui.js` (Dialog).
+
+Bereichsnamen werden dedupliziert; gespeicherte Warnparameter bleiben auch bei umbenannten Bereichen (Schreibweise/Reihenfolge) erhalten und werden bei Änderungen an `data.js` nicht durch Standardwerte überschrieben.
+
+Der Warnmatrix-Dialog ist standardmäßig breit (bis 1400 px) und lässt sich über die Griffe am rechten Rand, unteren Rand oder der Ecke frei in Breite und Höhe ziehen. Ein Doppelklick auf die Ecke setzt die Größe zurück; die gewählte Größe wird im Browser gespeichert. Die Zeilen der Warnmatrix sind alphabetisch sortiert; „Außerhalb der Bereiche“ steht am Ende.
+
+Standardwerte sind pro Bereich in `DEFAULT_WARNING_SETTINGS` (`js/settings.js`) hinterlegt.
+Allgemeiner Standard (auch für neu hinzugekommene Bereiche, die noch nicht in
+`DEFAULT_WARNING_SETTINGS` stehen):
+- Meldungen: Unfall (`ACCIDENT`), Sperrung (`ROAD_CLOSED`), Stau-Meldung (`JAM`), Gefahr (`HAZARD`)
+- Schlechtes Wetter: an (`HAZARD_WEATHER*` und `HAZARD_ON_ROAD_ICE`)
+- Stau-Level: 3, 4 und 5
+- Benachrichtigungswege: Ton, visueller Alarm, Popup und Desktop-Benachrichtigung aktiv
+
+„Außerhalb der Bereiche“ (`Andere`) ist standardmäßig auf Unfall (`ACCIDENT`) beschränkt.
+Bereichsnamen werden beim Laden dedupliziert, sodass doppelte Einträge in `rawCategories` weder
+Matrix noch Export beeinflussen.
+
+### Warnparameter exportieren
+
+Im Abschnitt **„Export“** des Dialogs kopiert **„📋 DEFAULT_WARNING_SETTINGS kopieren“** die aktuell
+gewählte Warnmatrix als fertigen Codeblock `export const DEFAULT_WARNING_SETTINGS = Object.freeze({...});`
+mit einem `areas`-Objekt pro Bereich in die Zwischenablage. Der Block kann direkt in `js/settings.js`
+anstelle des bestehenden `DEFAULT_WARNING_SETTINGS`-Objekts eingefügt werden. Das funktioniert lokal
+über die Clipboard-API (mit Textarea-Fallback) – ohne Server-Speicherung und ohne Anmeldung.
+
+### Refresh-Intervall konfigurieren
+
+Standard: 30 Sekunden
+
+In `js/main.js` anpassen:
+```javascript
+const REFRESH_INTERVAL_DEFAULT = 30;
+const REFRESH_INTERVAL_OPTIONS = [15, 30, 60, 120, 300];
+```
+
+### Dark Mode Standard
+
+Standardmäßig hell. In `js/theme.js` ändern:
+```javascript
+export function isDarkMode() {
+  return false; // true für dunklen Modus als Standard
+}
+```
+
+---
+
+## 📁 Projektstruktur
+
+```
+verkehr/
+├── assets/                 # Icons und Bilder
+│   ├── AS.png             # Autobahn-Symbol
+│   ├── B10.png            # St 2312 Symbol
+│   ├── accident.png       # Unfall-Icon
+│   ├── hazard.png         # Gefahr-Icon
+│   ├── sperrung.png       # Sperrung-Icon
+│   ├── stau.png           # Stau-Icon
+│   └── favicon.*          # Favicon-Dateien
+├── css/
+│   ├── design.css         # Haupt-CSS mit Dark Mode
+│   └── editor.css         # Styles für den Karten-Editor
+├── js/
+│   ├── app.js             # Hauptmodule-Import
+│   ├── main.js            # Core-Logik, Data-Fetching
+│   ├── data.js            # WKT-Polygone, Konstanten
+│   ├── map.js             # Leaflet-Initialisierung
+│   ├── ui.js              # UI-Rendering, Benachrichtigungen
+│   ├── settings.js        # Warnparameter (Defaults, Validierung, localStorage, Export)
+│   ├── settings-ui.js     # Einstellungsdialog inkl. Zwischenablage-Export
+│   ├── geometry.js        # Turf.js Polygon-Logik
+│   ├── editor.js          # Grafischer Karten-Editor (UI, Leaflet, Straßen-Snap)
+│   ├── editor-core.js     # Editor-Geometrie (Snap, Routing, GeoJSON/WKT)
+│   ├── locale.js          # Lokalisierung, Datumsformat
+│   ├── theme.js           # Dark Mode Toggle
+│   ├── utils.js           # Helper-Funktionen
+│   └── test/              # Tests (nur dev)
+├── vendor/                # Externe Bibliotheken
+│   ├── leaflet/           # Leaflet.js
+│   ├── markercluster/     # Leaflet.markercluster
+│   └── turf/              # Turf.js
+├── sw.js                  # Service Worker (PWA)
+├── manifest.json          # PWA Manifest
+├── proxy.php              # Waze API Proxy
+├── roads.php              # Overpass-Proxy für Straßen-Snap
+├── index.html             # Haupt-HTML
+├── editor.html            # Grafischer Karten-Editor
+├── package.json           # Dependencies & Scripts
+├── README.md              # Diese Datei
+└── docs/                  # Erweiterte Dokumentation
+    ├── ARCHITECTURE.md
+    ├── USER_GUIDE.md
+    ├── DEPLOYMENT.md
+    └── API.md
+```
+
+---
+
+## 🚀 Verwendung
+
+### Für Einsatzkräfte
+
+1. **Dashboard öffnen**: `https://verkehr.example.com`
+2. **Kategorie prüfen**: Wählen Sie die relevante Route
+3. **Einsatz entdecken**: Meldungen werden farblich markiert
+4. **Alarm auslösen**: Bei wichtigen Meldungen (optional)
+
+### Warnungen einstellen
+
+Klicken Sie auf **"⚙️ Warnungen"** und kreuzen Sie in der Warnmatrix pro Bereich (inkl. „Außerhalb
+der Bereiche“) an, welche Meldungen, schlechtes Wetter und Stau-Level alarmieren. Die
+Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop-Benachrichtigung) gelten global.
+Bestätigen Sie mit **"Speichern"**; mit **"Standard wiederherstellen"** lassen sich die
+Standardwerte zurücksetzen.
+
+### Testalarm
+
+Klicken Sie auf den **"🔔 Testalarm"** Button, um das Alarm-System zu testen. Der Testalarm
+verwendet die aktuell eingestellten Benachrichtigungswege.
+
+### Kartenansicht maximieren
+
+Klicken Sie auf **"📱 Karte vergrößern"** für den Fullscreen-Modus.
+
+### Dark Mode aktivieren
+
+Klicken Sie auf **"🌙 Dark Mode"** um zwischen Hell/Dunkel zu wechseln.
+
+### Karten-Editor verwenden
+
+Öffnen Sie den Editor über **"✏️ Karten-Editor"** in der Kopfzeile, über die Schaltfläche
+**"✏️ Karten-Editor"** direkt auf der Karte oder unter `editor.html`. Der frühere separate
+Schalter „Editieren“ auf der Karte ist in diesem Editor aufgegangen. Die bestehenden
+Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind
+direkt bearbeitbar. Die Verkehrskarte zeigt ausschließlich die Konfiguration aus
+`js/data.js`; bearbeitete Elemente übernimmst du über **„📋 rawCategories“** in `data.js`
+und ein anschließendes Deployment. Dort
+können Sie Linien und Polygone zeichnen, über ziehbare Knoten bearbeiten, umbenennen,
+umfärben und löschen:
+
+- **Linie zeichnen:** Klicken setzt Punkte, die bei aktivem **Straßen-Snap** auf den
+  nächstgelegenen Straßenknoten einrasten. Zwischen zwei Klicks folgt die Linie dem
+  Straßenverlauf (kürzester Weg im OSM-Straßennetz). Doppelklick oder `Enter` schließt
+  die Linie ab, `Esc` bricht ab, `Rücktaste` entfernt den letzten Punkt.
+- **Polygon zeichnen:** Klicken setzt die Eckpunkte, Doppelklick oder `Enter` schließt ab.
+- **Bearbeiten:** Element anklicken und Eckpunkte ziehen (Anfang, Ende und Zwischenknoten).
+  Doppelklick auf eine Kante fügt einen Knoten ein, Rechtsklick auf einen Knoten löscht ihn.
+  `Entf` löscht das ausgewählte Element. Mit `Strg+Z` / `Cmd+Z` wird eine Änderung rückgängig gemacht.
+- **Name und Farbe:** In der Seitenleiste links lassen sich Name und Farbe jedes Elements
+  direkt ändern; neue Elemente erhalten automatisch eine noch wenig verwendete Farbe.
+- **Übersicht & Filter:** Die linke Navigation lässt sich am Griff zwischen Liste und Karte
+  frei in der Breite anpassen (Doppelklick setzt auf die Standardbreite zurück). Das
+  Filterfeld durchsucht Namen (Tastenkürzel `/`), die Chips filtern nach Linien/Polygonen;
+  die Zähleranzeige zeigt bei aktivem Filter „sichtbar / gesamt“. Die Liste ist
+  alphabetisch sortiert; mehrfach vergebene Namen (unabhängig von Groß-/Kleinschreibung und
+  Leerzeichen) werden visuell mit gelbem Rahmen und dem Badge **„⚠️ Doppelt“** markiert.
+- **Sichern/Export:** Die Elemente werden automatisch im Browser gespeichert. Über die
+  Kopfzeile lassen sich JSON, GeoJSON und WKT exportieren und JSON/GeoJSON importieren.
+  **„📋 rawCategories“** kopiert direkt den Codeblock `export const rawCategories = [...]`
+  in die Zwischenablage, der den bestehenden Block in `js/data.js` ersetzen kann. Vorhandene
+  `notifications` werden anhand der Bestands-ID bzw. des Namens übernommen, neue Elemente
+  erhalten die Standard-Warnparameter; die Kategorie „Andere“ wird automatisch angehängt.
+  Linien werden dabei als `LINESTRING(...)` exportiert und vom Dashboard ausgewertet.
+  **„Bestand laden“** setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `js/data.js` zurück. Ändert sich `data.js` (Deployment), werden lokale Editor-Entwürfe verworfen und der Editor startet mit genau der Konfiguration – so entstehen keine zusätzlichen Linien oder Polygone.
+
+Die Straßendaten für den Snap werden über `roads.php` aus OpenStreetMap geladen und
+serverseitig zwischengespeichert. Primär nutzt `roads.php` die offizielle OSM-API
+(`/api/0.6/map.json`), die Straßenknoten und -wege zuverlässig als JSON liefert; schlägt
+dies fehl, werden mehrere Overpass-Spiegel parallel abgefragt. Leere oder fehlerhafte
+Antworten werden verworfen und nicht gecacht; Bounding-Boxes werden auf ein
+0,01°-Raster ausgerichtet, damit der Cache beim Verschieben der Karte greift. Der Browser
+versucht bei Proxy-Problemen zusätzlich die Overpass-Spiegel direkt. Der Snap ist ab
+Zoomstufe 12 aktiv und lässt sich über **„↻ Straßen“** jederzeit neu laden. Der
+PHP-Server benötigt dafür wie bei `tile.php` und `proxy.php` ausgehende
+HTTPS-Verbindungen; ist kein Dienst erreichbar, bleibt freies Zeichnen ohne Snap
+möglich.
+
+---
+
+## 🔌 API/Integration
+
+### Waze API Proxy
+
+Das Dashboard nutzt eine PHP-basierte Proxy-Schicht für die Waze API:
+
+```php
+// proxy.php
+$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64';
+```
+
+#### API-Endpunkte
+- `proxy.php` - AJAX-Endpunkt für alle Verkehrsmeldungen
+- Antwortformat: JSON mit `alerts`, `jams`, `irregularities`
+
+### Frontend Integration
+
+```javascript
+import { refreshTrafficData } from './js/main.js';
+
+// Manuelales Refresh
+refreshTrafficData();
+
+// Daten als Promise
+refreshTrafficData().then(() => {
+  console.log('Daten aktualisiert');
+});
+```
+
+### Event Hooks
+
+```javascript
+// WENN Daten geladen sind
+document.addEventListener('traffic-data-loaded', (e) => {
+  console.log('Neue Daten:', e.detail);
+});
+
+// Beim Alarm
+document.addEventListener('alarm-triggered', (e) => {
+  console.log('Alarm:', e.detail);
+});
+```
+
+---
+
+## 🚢 Deployment
+
+### Vorbereitung
+
+1. **Assets komprimieren**: https://sebabahn.github.io/verkehr/assets
+2. **Service Worker hinzufügen**: `sw.js` bereitstellen
+3. **manifest.json konfigurieren**: App-Name und Icons anpassen
+
+### Production Setup
+
+```bash
+# Production-Build (optional)
+npm run lint
+npm run format
+
+# Dateien auf Server kopieren
+scp -r * user@server:/path/to/verkehr/
+
+# Berechtigungen setzen
+chmod -R 755 /path/to/verkehr
+chown -R www-data:www-data /path/to/verkehr
+```
+
+### HTTPS empfohlen
+
+For push notifications und PWA:
+```
+https://verkehr.example.com
+```
+
+ACME/Let's Encrypt Setup:
+```bash
+certbot --apache -d verkehr.example.com
+```
+
+---
+
+## 🧑‍💻 Entwicklung
+
+### Dependencies verwalten
+
+```bash
+# Abhängigkeiten aktualisieren
+npm update
+
+# Dev-Dependencies aktualisieren
+npm install -D eslint@latest prettier@latest
+
+# Dependencies hinzufügen
+npm install new-package
+```
+
+### Linting & Formatierung
+
+```bash
+# Code linten
+npm run lint
+
+# Code formatieren
+npm run format
+
+# Beides together
+npm run lint && npm run format
+```
+
+### Lokaler Entwicklungsserver
+
+```bash
+# Mit http-server
+npx http-server -p 8080
+
+# Mit Python HTTP Server
+python -m http.server 8080
+```
+
+### Service Worker Test
+
+```bash
+# In Chrome DevTools:
+# Application > Service Workers > Update on reload
+```
+
+### Debugging
+
+```javascript
+// In main.js
+console.log('Aktuelle Kategorien:', appState.categories);
+
+// WKT-Polygon validieren
+console.log('Polygon:', parseWKT(wktString));
+
+// Alarm testen
+triggerTestAlarm();
+```
+
+---
+
+## ❓ Häufige Fragen
+
+### Warum zeigt das Dashboard keine Daten an?
+
+1. Prüfen Sie die Browser-Konsole auf CORS-Fehler
+2. Stellen Sie sicher, dass `proxy.php` erreichbar ist
+3. Waze API Token ist gültig
+4. CORS-Whitelist enthält Ihre Domain
+
+### Wie passe ich die Kartenansicht an?
+
+In `css/design.css` die `#map-container` height anpassen:
+```css
+#map-container {
+  height: 60%; /* Anpassen */
+}
+```
+
+### Warum stürzt der Service Worker ab?
+
+1. Entfernen Sie den Service Worker im Browser
+2. Neu registrieren: `sw.js` existiert
+3. Cache leeren
+
+### Wie deaktiviere ich Dark Mode?
+
+In `js/theme.js`:
+```javascript
+export function toggleDarkMode() {
+  // return; // Deaktivieren
+  // ... rest
+}
+```
+
+### Warum funktioniert der Alarm nicht?
+
+1. Browser-Berechtigung erteilen (Klick erforderlich)
+2. Audio-Context initialisieren
+3. `appState.userHasInteracted = true` setzen
+
+---
+
+## 📄 Lizenz
+
+MIT License - siehe [LICENSE](LICENSE) Datei für Details.
+
+---
+
+## 👥 Contributors
+
+- Feuerwehr Oberndorf
+- GitHub Copilot
+
+---
+
+## 🐛 Known Issues
+
+1. ⚠️ PWA-Offline-Cache muss manuell geleert werden
+2. ⚠️ Bei schnellen Zoom-Wechseln kann es zu Doppel-Ladungen kommen
+3. ⚠️ Dark Mode nicht in allen Browsern unterstützt
+
+---
+
+## 📬 Feedback & Support
+
+GitHub Issues: https://github.com/sebabahn/verkehr/issues
+
+---
+
+## 🔗 Verwandte Projekte
+
+- [sebabahn.at](https://sebabahn.at) - Haupt-Website
+- [Verkehrslagebadge](https://github.com/sebabahn/verkehr-badge) - GitHub Badge
+
+---
+
+**Built with ❤️ for Feuerwehr Oberndorf**
