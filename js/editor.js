@@ -49,6 +49,10 @@ const OVERPASS_ENDPOINTS = [
   'https://overpass.private.coffee/api/interpreter'
 ];
 const HIGHWAY_FILTER = '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|road|track)(_link)?$';
+const SIDEBAR_WIDTH_STORAGE_KEY = 'verkehrEditorSidebarWidth';
+const SIDEBAR_WIDTH_DEFAULT = 330;
+const SIDEBAR_WIDTH_MIN = 240;
+const SIDEBAR_WIDTH_MAX = 640;
 
 const state = {
   features: [],
@@ -56,7 +60,9 @@ const state = {
   mode: 'edit',
   snapEnabled: true,
   draft: null,
-  history: []
+  history: [],
+  filterText: '',
+  typeFilter: 'all'
 };
 
 const roadState = {
@@ -601,11 +607,60 @@ function updateDuplicateIndicators(container = document.getElementById('feature-
   });
 }
 
+function normalizeFilterText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function isFeatureFilterActive() {
+  return state.filterText.trim() !== '' || state.typeFilter !== 'all';
+}
+
+function getFilteredFeatures() {
+  const sortedFeatures = sortFeaturesAlphabetically(state.features);
+  const query = normalizeFilterText(state.filterText);
+  return sortedFeatures.filter(feature => {
+    if (state.typeFilter !== 'all' && feature.type !== state.typeFilter) return false;
+    if (!query) return true;
+    return normalizeFilterText(feature.name).includes(query);
+  });
+}
+
+function resetFeatureFilter() {
+  state.filterText = '';
+  state.typeFilter = 'all';
+  const input = document.getElementById('feature-filter');
+  if (input) input.value = '';
+  renderFeatureList();
+}
+
+function syncFilterControls(visibleCount, totalCount) {
+  const input = document.getElementById('feature-filter');
+  if (input && input.value !== state.filterText) input.value = state.filterText;
+  const clearBtn = document.getElementById('feature-filter-clear');
+  const active = isFeatureFilterActive();
+  if (clearBtn) clearBtn.hidden = !active;
+  document.querySelectorAll('[data-type-filter]').forEach(button => {
+    const isActive = button.dataset.typeFilter === state.typeFilter;
+    button.classList.toggle('is-active', isActive);
+    button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+  });
+  const count = document.getElementById('feature-count');
+  if (count) {
+    count.textContent = active ? `${visibleCount} / ${totalCount}` : String(totalCount);
+    count.classList.toggle('is-filtered', active);
+    count.title = active ? `${visibleCount} von ${totalCount} Elementen sichtbar` : `${totalCount} Elemente`;
+  }
+}
+
 function renderFeatureList() {
   const container = document.getElementById('feature-list');
-  const count = document.getElementById('feature-count');
   if (!container) return;
-  if (count) count.textContent = String(state.features.length);
+  const filteredFeatures = getFilteredFeatures();
+  syncFilterControls(filteredFeatures.length, state.features.length);
   container.textContent = '';
 
   if (state.features.length === 0) {
@@ -616,8 +671,22 @@ function renderFeatureList() {
     return;
   }
 
-  const sortedFeatures = sortFeaturesAlphabetically(state.features);
-  for (const feature of sortedFeatures) {
+  if (filteredFeatures.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'feature-list-empty';
+    const text = document.createElement('span');
+    text.textContent = 'Keine Elemente passen zum Filter.';
+    const resetButton = document.createElement('button');
+    resetButton.type = 'button';
+    resetButton.className = 'feature-empty-action';
+    resetButton.textContent = 'Filter zurücksetzen';
+    resetButton.addEventListener('click', resetFeatureFilter);
+    empty.append(text, resetButton);
+    container.appendChild(empty);
+    return;
+  }
+
+  for (const feature of filteredFeatures) {
     const item = document.createElement('div');
     item.className = 'feature-item';
     item.dataset.id = feature.id;
@@ -648,7 +717,7 @@ function renderFeatureList() {
     const meta = document.createElement('div');
     meta.className = 'feature-meta';
     const badge = document.createElement('span');
-    badge.className = 'feature-type-badge';
+    badge.className = `feature-type-badge ${feature.type === 'polygon' ? 'is-polygon' : 'is-line'}`;
     badge.textContent = feature.type === 'polygon' ? 'Polygon' : 'Linie';
     const pointCount = document.createElement('span');
     pointCount.textContent = `${feature.points.length} Knoten`;
@@ -1190,6 +1259,143 @@ function loadExistingCategories() {
   setMessage(`${base.length} Bestandselemente aus data.js geladen (${lineCount} Linien, ${polygonCount} Polygone).`);
 }
 
+function initFeatureFilter() {
+  const input = document.getElementById('feature-filter');
+  const clearBtn = document.getElementById('feature-filter-clear');
+
+  if (input) {
+    input.addEventListener('input', () => {
+      state.filterText = input.value;
+      renderFeatureList();
+    });
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        state.filterText = '';
+        input.value = '';
+        renderFeatureList();
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        const firstItem = document.querySelector('#feature-list .feature-name');
+        if (firstItem) firstItem.focus();
+      }
+    });
+  }
+
+  if (clearBtn) clearBtn.addEventListener('click', resetFeatureFilter);
+
+  document.querySelectorAll('[data-type-filter]').forEach(button => {
+    button.addEventListener('click', () => {
+      state.typeFilter = button.dataset.typeFilter;
+      renderFeatureList();
+    });
+  });
+}
+
+function clampSidebarWidth(width) {
+  const viewportMax = Math.max(SIDEBAR_WIDTH_MIN, Math.min(SIDEBAR_WIDTH_MAX, window.innerWidth * 0.55));
+  return Math.round(clamp(width, SIDEBAR_WIDTH_MIN, viewportMax));
+}
+
+function applySidebarWidth(width, { persist = false } = {}) {
+  const workspace = document.getElementById('editor-workspace');
+  if (!workspace) return;
+  const clamped = clampSidebarWidth(width);
+  workspace.style.setProperty('--sidebar-width', `${clamped}px`);
+  if (persist) {
+    try {
+      localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(clamped));
+    } catch (error) {
+      console.warn('Sidebar-Breite konnte nicht gespeichert werden:', error);
+    }
+  }
+}
+
+function initSidebarResizer() {
+  const resizer = document.getElementById('sidebar-resizer');
+  const workspace = document.getElementById('editor-workspace');
+  const sidebar = document.getElementById('editor-sidebar');
+  if (!resizer || !workspace || !sidebar) return;
+
+  let savedWidth = null;
+  try {
+    savedWidth = Number(localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY));
+  } catch {
+    savedWidth = null;
+  }
+  if (Number.isFinite(savedWidth) && savedWidth >= SIDEBAR_WIDTH_MIN) {
+    applySidebarWidth(savedWidth);
+  }
+
+  let dragState = null;
+
+  const onPointerMove = event => {
+    if (!dragState) return;
+    const width = dragState.startWidth + (event.clientX - dragState.startX);
+    applySidebarWidth(width);
+  };
+
+  const stopDrag = event => {
+    if (!dragState) return;
+    const finalWidth = sidebar.getBoundingClientRect().width;
+    dragState = null;
+    document.body.classList.remove('is-resizing-sidebar');
+    try {
+      resizer.releasePointerCapture?.(event.pointerId);
+    } catch {
+      // Pointer-Capture ist optional
+    }
+    applySidebarWidth(finalWidth, { persist: true });
+    if (map) map.invalidateSize({ pan: false });
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', stopDrag);
+    window.removeEventListener('pointercancel', stopDrag);
+  };
+
+  resizer.addEventListener('pointerdown', event => {
+    if (window.innerWidth <= 900) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    event.preventDefault();
+    dragState = {
+      startX: event.clientX,
+      startWidth: sidebar.getBoundingClientRect().width
+    };
+    document.body.classList.add('is-resizing-sidebar');
+    try {
+      resizer.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Pointer-Capture ist optional
+    }
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', stopDrag);
+    window.addEventListener('pointercancel', stopDrag);
+  });
+
+  resizer.addEventListener('dblclick', () => {
+    applySidebarWidth(SIDEBAR_WIDTH_DEFAULT, { persist: true });
+    if (map) map.invalidateSize({ pan: false });
+  });
+
+  resizer.addEventListener('keydown', event => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      const delta = event.key === 'ArrowRight' ? 20 : -20;
+      applySidebarWidth(sidebar.getBoundingClientRect().width + delta, { persist: true });
+      if (map) map.invalidateSize({ pan: false });
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      applySidebarWidth(SIDEBAR_WIDTH_DEFAULT, { persist: true });
+      if (map) map.invalidateSize({ pan: false });
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    applySidebarWidth(sidebar.getBoundingClientRect().width);
+    if (map) map.invalidateSize({ pan: false });
+  });
+}
+
 // ================================================
 // Initialisierung
 // ================================================
@@ -1216,6 +1422,9 @@ function initEditor() {
 
   state.features = loadStoredFeatures();
   const baseSync = syncBaseFeatures();
+
+  initFeatureFilter();
+  initSidebarResizer();
 
   document.querySelectorAll('[data-mode]').forEach(button => {
     button.addEventListener('click', () => setMode(button.dataset.mode));
@@ -1302,6 +1511,16 @@ function initEditor() {
       return;
     }
     if (isTyping) return;
+
+    if (event.key === '/' && !state.draft && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      const filterInput = document.getElementById('feature-filter');
+      if (filterInput) {
+        filterInput.focus();
+        filterInput.select?.();
+      }
+      return;
+    }
 
     if (event.key === 'Enter' && state.draft) {
       event.preventDefault();

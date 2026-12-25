@@ -184,6 +184,117 @@ export function readWarningSettingsFromForm(form) {
   return normalizeWarningSettings({ areas, methods });
 }
 
+const DIALOG_SIZE_STORAGE_KEY = 'warningSettingsDialogSize';
+const DIALOG_MIN_WIDTH = 420;
+const DIALOG_MIN_HEIGHT = 320;
+
+function setupSettingsDialogResize(dialog) {
+  if (!dialog || typeof dialog.querySelectorAll !== 'function' || typeof window === 'undefined') return;
+  const handles = dialog.querySelectorAll('[data-resize-handle]');
+  if (!handles || handles.length === 0) return;
+
+  const clampSize = (width, height) => {
+    const maxWidth = Math.max(DIALOG_MIN_WIDTH, Math.min(1800, window.innerWidth - 24));
+    const maxHeight = Math.max(DIALOG_MIN_HEIGHT, window.innerHeight - 24);
+    return {
+      width: Math.round(Math.min(Math.max(width, Math.min(DIALOG_MIN_WIDTH, maxWidth)), maxWidth)),
+      height: Math.round(Math.min(Math.max(height, DIALOG_MIN_HEIGHT), maxHeight))
+    };
+  };
+
+  const applySize = size => {
+    if (!size) {
+      dialog.style.width = '';
+      dialog.style.height = '';
+      return;
+    }
+    const clamped = clampSize(size.width, size.height);
+    dialog.style.width = `${clamped.width}px`;
+    dialog.style.height = `${clamped.height}px`;
+  };
+
+  try {
+    const stored = localStorage.getItem(DIALOG_SIZE_STORAGE_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (Number.isFinite(parsed?.width) && Number.isFinite(parsed?.height)) {
+        applySize(parsed);
+      }
+    }
+  } catch (error) {
+    console.warn('Dialoggröße konnte nicht gelesen werden:', error);
+  }
+
+  const persistSize = () => {
+    if (!dialog.style.width || !dialog.style.height) return;
+    const rect = dialog.getBoundingClientRect();
+    try {
+      localStorage.setItem(DIALOG_SIZE_STORAGE_KEY, JSON.stringify({
+        width: Math.round(rect.width),
+        height: Math.round(rect.height)
+      }));
+    } catch (error) {
+      console.warn('Dialoggröße konnte nicht gespeichert werden:', error);
+    }
+  };
+
+  handles.forEach(handle => {
+    handle.addEventListener('pointerdown', event => {
+      if (window.innerWidth <= 600) return;
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      const mode = handle.dataset.resizeHandle || 'corner';
+      const rect = dialog.getBoundingClientRect();
+      const start = { x: event.clientX, y: event.clientY, width: rect.width, height: rect.height };
+
+      const onMove = moveEvent => {
+        let width = start.width;
+        let height = start.height;
+        // Dialog ist zentriert: Größenänderung wirkt symmetrisch, daher doppelter Zeigerweg.
+        if (mode === 'right' || mode === 'corner') {
+          width = start.width + (moveEvent.clientX - start.x) * 2;
+        }
+        if (mode === 'bottom' || mode === 'corner') {
+          height = start.height + (moveEvent.clientY - start.y) * 2;
+        }
+        applySize({ width, height });
+      };
+
+      const stop = stopEvent => {
+        document.body.classList.remove('is-resizing-settings');
+        try {
+          handle.releasePointerCapture?.(stopEvent.pointerId);
+        } catch {
+          // Pointer-Capture ist optional
+        }
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', stop);
+        window.removeEventListener('pointercancel', stop);
+        persistSize();
+      };
+
+      document.body.classList.add('is-resizing-settings');
+      try {
+        handle.setPointerCapture?.(event.pointerId);
+      } catch {
+        // Pointer-Capture ist optional
+      }
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+    });
+
+    handle.addEventListener('dblclick', () => {
+      applySize(null);
+      try {
+        localStorage.removeItem(DIALOG_SIZE_STORAGE_KEY);
+      } catch (error) {
+        console.warn('Dialoggröße konnte nicht zurückgesetzt werden:', error);
+      }
+    });
+  });
+}
+
 export function initWarningSettingsUI({ onChange } = {}) {
   const openBtn = document.getElementById('warning-settings');
   const modal = document.getElementById('settings-modal');
@@ -199,6 +310,8 @@ export function initWarningSettingsUI({ onChange } = {}) {
   if (optionsContainer && optionsContainer.children.length === 0) {
     optionsContainer.innerHTML = buildWarningSettingsMarkup();
   }
+
+  setupSettingsDialogResize(modal);
 
   const copyBtn = document.getElementById('settings-copy-clipboard');
   const exportStatus = document.getElementById('settings-export-status');

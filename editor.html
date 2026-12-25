@@ -60,21 +60,42 @@
     <div id="editor-workspace">
       <aside id="editor-sidebar" aria-label="Elemente">
         <div class="sidebar-header">
-          <h1>Elemente</h1>
-          <span id="feature-count" class="feature-count">0</span>
+          <div class="sidebar-title">
+            <h1>Elemente</h1>
+            <span class="sidebar-subtitle">alphabetisch sortiert</span>
+          </div>
+          <span id="feature-count" class="feature-count" title="Sichtbare / gesamte Elemente">0</span>
         </div>
-        <p class="sidebar-hint">Die bestehenden Abschnittslinien aus dem Verkehrsdashboard werden automatisch geladen und sind direkt bearbeitbar. Jedes Element hat einen Namen und eine eigene Farbe; beides lässt sich hier direkt ändern. Die Liste ist alphabetisch sortiert; mehrfach vergebene Namen sind mit „⚠️ Doppelt“ markiert.</p>
+        <p class="sidebar-hint">Bestehende Abschnitte werden automatisch geladen. Namen und Farben sind direkt editierbar; „⚠️ Doppelt“ markiert mehrfach vergebene Namen.</p>
+
+        <div class="sidebar-controls">
+          <div class="filter-field">
+            <span class="filter-icon" aria-hidden="true">🔍</span>
+            <input type="search" id="feature-filter" placeholder="Nach Name filtern … (/)" autocomplete="off" aria-label="Elemente nach Namen filtern" />
+            <button type="button" id="feature-filter-clear" class="filter-clear" title="Filter zurücksetzen" aria-label="Filter zurücksetzen" hidden>×</button>
+          </div>
+          <div class="filter-chips" role="group" aria-label="Nach Elementtyp filtern">
+            <button type="button" class="filter-chip is-active" data-type-filter="all" aria-pressed="true">Alle</button>
+            <button type="button" class="filter-chip" data-type-filter="line" aria-pressed="false">Linien</button>
+            <button type="button" class="filter-chip" data-type-filter="polygon" aria-pressed="false">Polygone</button>
+          </div>
+        </div>
+
         <div id="feature-list" class="feature-list"></div>
-        <div class="sidebar-help">
-          <h2>Bedienung</h2>
+
+        <details class="sidebar-help">
+          <summary>Bedienung &amp; Hilfe</summary>
           <ul>
             <li><strong>Bearbeiten:</strong> Element anklicken und Eckpunkte ziehen. Doppelklick auf eine Linie/Kante fügt einen Knoten ein. Rechtsklick auf einen Knoten löscht ihn. <kbd>Entf</kbd> löscht das ausgewählte Element.</li>
             <li><strong>Linie zeichnen:</strong> Klicken setzt Punkte, die auf Straßen einrasten und dem Straßenverlauf folgen. Doppelklick oder <kbd>Enter</kbd> schließt ab, <kbd>Esc</kbd> bricht ab, <kbd>Rücktaste</kbd> entfernt den letzten Punkt.</li>
             <li><strong>Polygon zeichnen:</strong> Klicken setzt die Eckpunkte (Snap optional), Doppelklick beendet das Polygon.</li>
             <li>Die Elemente werden automatisch im Browser gespeichert und können als JSON, GeoJSON oder WKT exportiert werden. <strong>📋 rawCategories</strong> kopiert direkt den <code>export const rawCategories</code>-Block zum Ersetzen in <code>js/data.js</code>.</li>
+            <li><strong>Tipp:</strong> Mit <kbd>/</kbd> springst du in das Filterfeld. Die Breite der linken Navigation lässt sich am Griff zwischen Liste und Karte ziehen (Doppelklick setzt sie zurück).</li>
           </ul>
-        </div>
+        </details>
       </aside>
+
+      <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Breite der Navigation anpassen" title="Breite ziehen – Doppelklick zum Zurücksetzen" tabindex="0"></div>
 
       <div id="map-wrapper">
         <div id="editor-map"></div>

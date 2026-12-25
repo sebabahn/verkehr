@@ -73,6 +73,7 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen:
 ### ✏️ Grafischer Karten-Editor
 
 - Aufruf über `editor.html`, die Schaltfläche „Karten-Editor“ in der Kopfzeile oder „✏️ Karten-Editor“ direkt auf der Karte; der frühere separate „Editieren“-Modus auf der Karte ist darin aufgegangen
+- Übersichtliche Sidebar: Breite zwischen Liste und Karte frei ziehbar (Doppelklick setzt zurück), Liste nach Name und Typ filterbar (Tastenkürzel `/`), Hilfe einklappbar
 - Die bestehenden Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind direkt im Editor bearbeitbar; die Verkehrskarte zeigt ausschließlich die Konfiguration aus `js/data.js`
 - Linien und Polygone im Browser anlegen, über ziehbare Knoten bearbeiten und löschen
 - **Straßen-Snap**: Punkte rasten auf OSM-Straßen ein; Linien folgen zwischen Klickpunkten dem Straßenverlauf
@@ -233,6 +234,8 @@ Migration alter globaler Einstellungen) und `js/settings-ui.js` (Dialog).
 
 Bereichsnamen werden dedupliziert; gespeicherte Warnparameter bleiben auch bei umbenannten Bereichen (Schreibweise/Reihenfolge) erhalten und werden bei Änderungen an `data.js` nicht durch Standardwerte überschrieben.
 
+Der Warnmatrix-Dialog ist standardmäßig breit (bis 1400 px) und lässt sich über die Griffe am rechten Rand, unteren Rand oder der Ecke frei in Breite und Höhe ziehen. Ein Doppelklick auf die Ecke setzt die Größe zurück; die gewählte Größe wird im Browser gespeichert.
+
 Standardwerte sind pro Bereich in `DEFAULT_WARNING_SETTINGS` (`js/settings.js`) hinterlegt.
 Allgemeiner Standard (auch für neu hinzugekommene Bereiche, die noch nicht in
 `DEFAULT_WARNING_SETTINGS` stehen):
@@ -376,7 +379,11 @@ umfärben und löschen:
   Doppelklick auf eine Kante fügt einen Knoten ein, Rechtsklick auf einen Knoten löscht ihn.
   `Entf` löscht das ausgewählte Element. Mit `Strg+Z` / `Cmd+Z` wird eine Änderung rückgängig gemacht.
 - **Name und Farbe:** In der Seitenleiste links lassen sich Name und Farbe jedes Elements
-  direkt ändern; neue Elemente erhalten automatisch eine noch wenig verwendete Farbe. Die Liste ist
+  direkt ändern; neue Elemente erhalten automatisch eine noch wenig verwendete Farbe.
+- **Übersicht & Filter:** Die linke Navigation lässt sich am Griff zwischen Liste und Karte
+  frei in der Breite anpassen (Doppelklick setzt auf die Standardbreite zurück). Das
+  Filterfeld durchsucht Namen (Tastenkürzel `/`), die Chips filtern nach Linien/Polygonen;
+  die Zähleranzeige zeigt bei aktivem Filter „sichtbar / gesamt“. Die Liste ist
   alphabetisch sortiert; mehrfach vergebene Namen (unabhängig von Groß-/Kleinschreibung und
   Leerzeichen) werden visuell mit gelbem Rahmen und dem Badge **„⚠️ Doppelt“** markiert.
 - **Sichern/Export:** Die Elemente werden automatisch im Browser gespeichert. Über die
