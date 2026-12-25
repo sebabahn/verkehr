@@ -1,5 +1,5 @@
 // main.js – Komplette überarbeitete Version mit aggressivem No-Cache für proxy.php
-// Version: 2026-04-04 – optimiert für Workbox + striktes No-Cache-Verhalten
+// Version: 2026-12-25 – UI Modernisierung mit Refresh-Intervall
 
 "use strict";
 
@@ -12,10 +12,7 @@ import {
 import { renderUI, assignToCategory, getJamMapColor, buildAlertContent, buildJamContent, buildIrregularityContent, shouldTriggerNotification } from './ui.js';
 import { parseWKT } from './geometry.js';
 import { alertTypesTrans } from './data.js';
-import { debounce } from './utils.js'; 
-import { formatDateTime } from './locale.js';
-
-const L = window.L;
+import { debounce } from './utils.js';
 
 const REFRESH_INTERVAL_DEFAULT = 30;
 const REFRESH_INTERVAL_OPTIONS = [15, 30, 60, 120, 300];
@@ -35,7 +32,7 @@ function getRefreshInterval() {
   return REFRESH_INTERVAL_DEFAULT;
 }
 
-const refreshInterval = getRefreshInterval();
+const refreshInterval = getRefreshInterval(); 
 
 let appState = {
   map: null,
@@ -340,6 +337,7 @@ export async function refreshData() {
   const statusEl = document.getElementById('status');
   if (statusEl) {
     statusEl.style.display = 'block';
+    statusEl.className = 'loading';
     statusEl.textContent = 'Daten werden frisch vom Proxy geladen...';
   }
 
@@ -363,7 +361,7 @@ export async function refreshData() {
 
     if (statusEl) statusEl.style.display = 'none';
     document.getElementById('last-updated').textContent = 
-      `Aktueller Stand: ${formatDateTime(Date.now())} Uhr`;
+      `Aktueller Stand: ${new Date().toLocaleString('de-DE')} Uhr`;
 
     // Kategorien zurücksetzen
     appState.categories.forEach(cat => {
@@ -435,7 +433,10 @@ export async function refreshData() {
   } catch (err) {
     console.error("❌ Daten-Ladefehler:", err);
     const statusEl = document.getElementById('status');
-    if (statusEl) statusEl.textContent = `Fehler beim Laden: ${err.message}`;
+    if (statusEl) {
+      statusEl.className = 'error';
+      statusEl.textContent = `Fehler beim Laden: ${err.message}`;
+    }
   } finally {
     appState.isLoading = false;
     startCountdown();
@@ -460,6 +461,24 @@ function startCountdown() {
   }, 1000);
 }
 
+function setupRefreshIntervalControl() {
+  const select = document.getElementById('refresh-interval');
+  if (!select) return;
+
+  select.value = String(refreshInterval);
+  select.addEventListener('change', () => {
+    const selectedInterval = Number.parseInt(select.value, 10);
+    if (!REFRESH_INTERVAL_OPTIONS.includes(selectedInterval)) return;
+
+    try {
+      localStorage.setItem(REFRESH_INTERVAL_STORAGE_KEY, String(selectedInterval));
+      window.location.reload();
+    } catch (error) {
+      console.error("Refresh-Intervall konnte nicht gespeichert werden:", error);
+    }
+  });
+}
+
 // Button-Setup
 function setupManualRefresh() {
   const btn = document.getElementById('manual-refresh');
@@ -470,6 +489,12 @@ function setupManualRefresh() {
     btn.disabled = true;
     btn.classList.add('loading');
     btn.textContent = 'Lädt...';
+
+    const statusEl = document.getElementById('status');
+    if (statusEl) {
+      statusEl.className = 'loading';
+      statusEl.textContent = 'Daten werden frisch vom Proxy geladen...';
+    }
 
     try {
       await refreshData();
@@ -489,24 +514,6 @@ function setupTestAlarmButton() {
     testBtn.addEventListener('click', triggerTestAlarm);
     console.log("✅ Testalarm-Button erfolgreich registriert");
   }
-}
-
-function setupRefreshIntervalControl() {
-  const select = document.getElementById('refresh-interval');
-  if (!select) return;
-
-  select.value = String(refreshInterval);
-  select.addEventListener('change', () => {
-    const selectedInterval = Number.parseInt(select.value, 10);
-    if (!REFRESH_INTERVAL_OPTIONS.includes(selectedInterval)) return;
-
-    try {
-      localStorage.setItem(REFRESH_INTERVAL_STORAGE_KEY, String(selectedInterval));
-      window.location.reload();
-    } catch (error) {
-      console.error("Refresh-Intervall konnte nicht gespeichert werden:", error);
-    }
-  });
 }
 
 // Initialisierung
@@ -561,12 +568,12 @@ function initApp() {
   // Buttons registrieren
   document.getElementById('toggle-view')?.addEventListener('click', toggleView);
   document.getElementById('test-alarm')?.addEventListener('click', triggerTestAlarm);
+  setupRefreshIntervalControl();
 
   refreshData();
   startCountdown();
   setupManualRefresh();
   setupTestAlarmButton();
-  setupRefreshIntervalControl();
 }
 
 // Start
