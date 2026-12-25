@@ -70,6 +70,15 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen:
 - Bischbrunn
 - Andere (Fallback)
 
+### ✏️ Grafischer Karten-Editor
+
+- Aufruf über `editor.html` oder die Schaltfläche „Karten-Editor“ in der Kopfzeile
+- Linien und Polygone im Browser anlegen, über ziehbare Knoten bearbeiten und löschen
+- **Straßen-Snap**: Punkte rasten auf OSM-Straßen ein; Linien folgen zwischen Klickpunkten dem Straßenverlauf
+- Jedes Element besitzt einen editierbaren Namen und eine eigene, gut unterscheidbare Farbe
+- Automatische Speicherung in `localStorage`; Import und Export als JSON, GeoJSON oder WKT
+- „Bestand laden“ übernimmt die bestehenden Abschnittspolygone aus `js/data.js`
+
 ### ⚙️ Erweiterte Funktionen
 - Testalarm-Button für Schulungszwecke
 - Manuelle Aktualisierung
@@ -256,7 +265,8 @@ verkehr/
 │   ├── stau.png           # Stau-Icon
 │   └── favicon.*          # Favicon-Dateien
 ├── css/
-│   └── design.css         # Haupt-CSS mit Dark Mode
+│   ├── design.css         # Haupt-CSS mit Dark Mode
+│   └── editor.css         # Styles für den Karten-Editor
 ├── js/
 │   ├── app.js             # Hauptmodule-Import
 │   ├── main.js            # Core-Logik, Data-Fetching
@@ -266,6 +276,8 @@ verkehr/
 │   ├── settings.js        # Warnparameter (Defaults, Validierung, localStorage, Export)
 │   ├── settings-ui.js     # Einstellungsdialog inkl. Zwischenablage-Export
 │   ├── geometry.js        # Turf.js Polygon-Logik
+│   ├── editor.js          # Grafischer Karten-Editor (UI, Leaflet, Straßen-Snap)
+│   ├── editor-core.js     # Editor-Geometrie (Snap, Routing, GeoJSON/WKT)
 │   ├── locale.js          # Lokalisierung, Datumsformat
 │   ├── theme.js           # Dark Mode Toggle
 │   ├── utils.js           # Helper-Funktionen
@@ -277,7 +289,9 @@ verkehr/
 ├── sw.js                  # Service Worker (PWA)
 ├── manifest.json          # PWA Manifest
 ├── proxy.php              # Waze API Proxy
+├── roads.php              # Overpass-Proxy für Straßen-Snap
 ├── index.html             # Haupt-HTML
+├── editor.html            # Grafischer Karten-Editor
 ├── package.json           # Dependencies & Scripts
 ├── README.md              # Diese Datei
 └── docs/                  # Erweiterte Dokumentation
@@ -317,6 +331,31 @@ Klicken Sie auf **"📱 Karte vergrößern"** für den Fullscreen-Modus.
 ### Dark Mode aktivieren
 
 Klicken Sie auf **"🌙 Dark Mode"** um zwischen Hell/Dunkel zu wechseln.
+
+### Karten-Editor verwenden
+
+Öffnen Sie den Editor über **"✏️ Karten-Editor"** in der Kopfzeile oder direkt unter
+`editor.html`. Dort können Sie Linien und Polygone zeichnen, über ziehbare Knoten
+bearbeiten, umbenennen, umfärben und löschen:
+
+- **Linie zeichnen:** Klicken setzt Punkte, die bei aktivem **Straßen-Snap** auf den
+  nächstgelegenen Straßenknoten einrasten. Zwischen zwei Klicks folgt die Linie dem
+  Straßenverlauf (kürzester Weg im OSM-Straßennetz). Doppelklick oder `Enter` schließt
+  die Linie ab, `Esc` bricht ab, `Rücktaste` entfernt den letzten Punkt.
+- **Polygon zeichnen:** Klicken setzt die Eckpunkte, Doppelklick oder `Enter` schließt ab.
+- **Bearbeiten:** Element anklicken und Eckpunkte ziehen (Anfang, Ende und Zwischenknoten).
+  Doppelklick auf eine Kante fügt einen Knoten ein, Rechtsklick auf einen Knoten löscht ihn.
+  `Entf` löscht das ausgewählte Element. Mit `Strg+Z` / `Cmd+Z` wird eine Änderung rückgängig gemacht.
+- **Name und Farbe:** In der Seitenleiste links lassen sich Name und Farbe jedes Elements
+  direkt ändern; neue Elemente erhalten automatisch eine noch wenig verwendete Farbe.
+- **Sichern/Export:** Die Elemente werden automatisch im Browser gespeichert. Über die
+  Kopfzeile lassen sich JSON, GeoJSON und WKT exportieren und JSON/GeoJSON importieren.
+  **„Bestand laden“** übernimmt die bestehenden Abschnittspolygone aus `js/data.js`.
+
+Die Straßendaten für den Snap werden über `roads.php` von OpenStreetMap (Overpass)
+geladen und serverseitig zwischengespeichert. Der PHP-Server benötigt dafür wie bei
+`tile.php` und `proxy.php` ausgehende HTTPS-Verbindungen; ist Overpass nicht erreichbar,
+bleibt freies Zeichnen ohne Snap möglich.
 
 ---
 

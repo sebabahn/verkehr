@@ -18,9 +18,13 @@ if (workbox) {
   // ================================================
   workbox.precaching.precacheAndRoute([
     { url: './', revision: '20261225' },
-    { url: 'index.html', revision: '20261225-3' },
+    { url: 'index.html', revision: '20261225-5' },
+    { url: 'editor.html', revision: '20261225-1' },
     { url: 'manifest.json', revision: '20261225' },
-    { url: 'css/design.css', revision: '20261225-4' },
+    { url: 'css/design.css', revision: '20261225-5' },
+    { url: 'css/editor.css', revision: '20261225-1' },
+    { url: 'js/editor.js', revision: '20261225-1' },
+    { url: 'js/editor-core.js', revision: '20261225-1' },
     { url: 'js/map.js', revision: '20261225-2' },
     { url: 'js/main.js', revision: '20261225-3' },
     { url: 'js/ui.js', revision: '20261225-2' },

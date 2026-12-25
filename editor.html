@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Grafischer Editor für Abschnittslinien und Polygone auf der Verkehrskarte" />
+  <title>Karten-Editor</title>
+  <link rel="icon" type="image/png" href="assets/favicon-96x96.png" sizes="96x96" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="shortcut icon" href="favicon.ico" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="css/editor.css" />
+</head>
+
+<body class="editor-body">
+  <div id="editor-app">
+    <header id="editor-toolbar">
+      <div class="toolbar-brand">
+        <span class="brand-icon" aria-hidden="true">✏️</span>
+        <span>Karten-Editor</span>
+      </div>
+
+      <div class="toolbar-group" role="group" aria-label="Werkzeug">
+        <button type="button" class="tool-btn is-active" data-mode="edit" id="mode-edit">Bearbeiten</button>
+        <button type="button" class="tool-btn" data-mode="line" id="mode-line">Linie zeichnen</button>
+        <button type="button" class="tool-btn" data-mode="polygon" id="mode-polygon">Polygon zeichnen</button>
+      </div>
+
+      <div class="toolbar-group drawing-actions" id="drawing-actions" hidden>
+        <button type="button" class="tool-btn primary" id="finish-drawing">Fertig (Enter)</button>
+        <button type="button" class="tool-btn" id="cancel-drawing">Abbrechen (Esc)</button>
+      </div>
+
+      <div class="toolbar-group">
+        <label class="toolbar-toggle" for="snap-toggle" title="Klickpunkte rasten auf Straßen ein">
+          <input type="checkbox" id="snap-toggle" checked />
+          <span>Straßen-Snap</span>
+        </label>
+        <button type="button" class="tool-btn" id="undo-btn" title="Rückgängig (Strg+Z)">↶ Rückgängig</button>
+      </div>
+
+      <div class="toolbar-group">
+        <button type="button" class="tool-btn" id="load-existing" title="Bestehende Abschnittspolygone aus data.js übernehmen">Bestand laden</button>
+        <button type="button" class="tool-btn" id="import-btn">Import</button>
+        <input type="file" id="import-input" accept=".json,.geojson,application/json" hidden />
+        <button type="button" class="tool-btn" id="export-json">Export JSON</button>
+        <button type="button" class="tool-btn" id="export-geojson">Export GeoJSON</button>
+        <button type="button" class="tool-btn" id="export-wkt">Export WKT</button>
+      </div>
+
+      <div class="toolbar-spacer"></div>
+
+      <a class="toolbar-link" href="index.html">← Zur Verkehrskarte</a>
+    </header>
+
+    <div id="editor-workspace">
+      <aside id="editor-sidebar" aria-label="Elemente">
+        <div class="sidebar-header">
+          <h1>Elemente</h1>
+          <span id="feature-count" class="feature-count">0</span>
+        </div>
+        <p class="sidebar-hint">Jedes Element hat einen Namen und eine eigene Farbe. Namen und Farben lassen sich hier direkt ändern.</p>
+        <div id="feature-list" class="feature-list"></div>
+        <div class="sidebar-help">
+          <h2>Bedienung</h2>
+          <ul>
+            <li><strong>Bearbeiten:</strong> Element anklicken und Eckpunkte ziehen. Doppelklick auf eine Linie/Kante fügt einen Knoten ein. Rechtsklick auf einen Knoten löscht ihn. <kbd>Entf</kbd> löscht das ausgewählte Element.</li>
+            <li><strong>Linie zeichnen:</strong> Klicken setzt Punkte, die auf Straßen einrasten und dem Straßenverlauf folgen. Doppelklick oder <kbd>Enter</kbd> schließt ab, <kbd>Esc</kbd> bricht ab, <kbd>Rücktaste</kbd> entfernt den letzten Punkt.</li>
+            <li><strong>Polygon zeichnen:</strong> Klicken setzt die Eckpunkte (Snap optional), Doppelklick beendet das Polygon.</li>
+            <li>Die Elemente werden automatisch im Browser gespeichert und können als JSON, GeoJSON oder WKT exportiert werden.</li>
+          </ul>
+        </div>
+      </aside>
+
+      <div id="map-wrapper">
+        <div id="editor-map"></div>
+        <div id="road-status" class="map-badge" role="status" aria-live="polite">Straßendaten werden geladen …</div>
+        <div id="editor-message" class="map-message" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="js/editor.js"></script>
+</body>
+
+</html>
