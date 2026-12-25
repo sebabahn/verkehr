@@ -1411,9 +1411,10 @@ function initEditor() {
     doubleClickZoom: false
   }).setView([49.83, 9.50], 13);
 
-  L.tileLayer('./tile.php?z={z}&x={x}&y={y}', {
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    maxZoom: 19
+    maxZoom: 19,
+    subdomains: 'abc'
   }).addTo(map);
 
   featuresLayer = L.layerGroup().addTo(map);
