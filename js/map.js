@@ -73,7 +73,7 @@ document.addEventListener('DOMContentLoaded', function initMap() {
 
     function getStoredEditorFeatures() {
         try {
-            const seeded = localStorage.getItem(EDITOR_BASE_SEEDED_KEY) === '1';
+            const seeded = localStorage.getItem(EDITOR_BASE_SEEDED_KEY) !== null;
             const raw = localStorage.getItem(EDITOR_STORAGE_KEY);
             if (seeded && raw !== null) return fromGeoJSON(JSON.parse(raw));
         } catch (error) {

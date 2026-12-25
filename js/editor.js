@@ -27,7 +27,8 @@ import {
   toGeoJSON,
   fromGeoJSON,
   exportWKT,
-  serializeRawCategories
+  serializeRawCategories,
+  buildBaseFeaturesFromCategories
 } from './editor-core.js';
 
 const L = window.L;
@@ -1079,73 +1080,88 @@ function importFromFile(file) {
 }
 
 function buildBaseFeatures() {
-  const imported = [];
-  rawCategories.forEach((category, index) => {
-    if (!category?.wkt || category.name === 'Andere') return;
-    const wkt = String(category.wkt).trim();
-    const isLineWkt = /^LINESTRING\b/i.test(wkt);
-    const coords = parseWKT(category.wkt);
-    const minPoints = isLineWkt ? 2 : 3;
-    if (!coords || coords.length < minPoints) return;
-    let points = dedupePoints(coords.map(coord => ({ lat: coord[1], lng: coord[0] })), 0.1);
-    if (!isLineWkt && points.length > 1 && haversineDistance(points[0], points[points.length - 1]) < 0.5) {
-      points = points.slice(0, -1);
-    }
-    if (points.length < minPoints) return;
-    imported.push({
-      id: `bestand-${index + 1}`,
-      type: isLineWkt ? 'line' : 'polygon',
-      name: category.name,
-      color: COLOR_PALETTE[index % COLOR_PALETTE.length],
-      points
-    });
-  });
-  return imported;
+  return buildBaseFeaturesFromCategories(rawCategories, parseWKT, COLOR_PALETTE);
 }
 
-function markBaseSeeded() {
+function isBaseFeatureId(id) {
+  return /^bestand-/.test(String(id || ''));
+}
+
+function computeBaseSignature(baseFeatures) {
+  const content = baseFeatures
+    .map(feature => {
+      const first = feature.points[0];
+      const last = feature.points[feature.points.length - 1];
+      return `${feature.id}:${feature.type}:${feature.name}:${feature.points.length}:${first?.lat},${first?.lng}:${last?.lat},${last?.lng}`;
+    })
+    .join('|');
+  let hash = 2166136261;
+  for (let index = 0; index < content.length; index++) {
+    hash ^= content.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16);
+}
+
+function markBaseSeeded(signature) {
   try {
-    localStorage.setItem(EDITOR_BASE_SEEDED_KEY, '1');
+    localStorage.setItem(EDITOR_BASE_SEEDED_KEY, signature || '1');
   } catch (error) {
     console.warn('Seed-Status konnte nicht gespeichert werden:', error);
   }
 }
 
-function seedBaseFeaturesIfNeeded() {
-  let seeded = false;
-  try {
-    seeded = localStorage.getItem(EDITOR_BASE_SEEDED_KEY) === '1';
-  } catch {
-    seeded = false;
-  }
-  if (seeded) return false;
-
+function syncBaseFeatures() {
   const base = buildBaseFeatures();
-  if (base.length === 0) return false;
+  if (base.length === 0) return { updated: false, base: [], signature: null };
 
-  if (state.features.length === 0) {
-    state.features = base;
-  } else {
-    const existingIds = new Set(state.features.map(feature => feature.id));
-    const missingBase = base.filter(feature => !existingIds.has(feature.id));
-    state.features = [...missingBase, ...state.features];
+  const signature = computeBaseSignature(base);
+  let storedSignature = null;
+  try {
+    storedSignature = localStorage.getItem(EDITOR_BASE_SEEDED_KEY);
+  } catch {
+    storedSignature = null;
   }
-  markBaseSeeded();
+  if (storedSignature === signature) {
+    return { updated: false, base, signature };
+  }
+
+  const hadFeatures = state.features.length > 0;
+  const customFeatures = state.features.filter(feature => !isBaseFeatureId(feature.id));
+  state.features = [...base, ...customFeatures];
+  markBaseSeeded(signature);
   saveFeatures();
-  return true;
+  return { updated: true, base, signature, firstLoad: !hadFeatures };
+}
+
+function fitToFeatures() {
+  if (state.features.length === 0) return;
+  const bounds = featuresLayer.getBounds();
+  if (!bounds.isValid()) return;
+  map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+  if (map.getZoom() < ROAD_ZOOM_MIN) {
+    map.setView(bounds.getCenter(), ROAD_ZOOM_MIN, { animate: false });
+  }
 }
 
 function loadExistingCategories() {
-  const imported = buildBaseFeatures();
-  if (imported.length === 0) {
+  const base = buildBaseFeatures();
+  if (base.length === 0) {
     setMessage('Keine Bestandsdaten in data.js gefunden.');
     return;
   }
-  const replace = state.features.length === 0
-    ? true
-    : window.confirm('Vorhandene Elemente durch die Bestandsdaten aus data.js ersetzen?\nOK = ersetzen, Abbrechen = zusammenführen.');
-  mergeImported(imported, replace);
-  markBaseSeeded();
+  const customFeatures = state.features.filter(feature => !isBaseFeatureId(feature.id));
+  pushHistory();
+  state.features = [...base, ...customFeatures];
+  state.selectedId = null;
+  markBaseSeeded(computeBaseSignature(base));
+  renderAll();
+  saveFeatures();
+  fitToFeatures();
+  const lineCount = base.filter(feature => feature.type === 'line').length;
+  const polygonCount = base.length - lineCount;
+  const customInfo = customFeatures.length > 0 ? `, ${customFeatures.length} eigene Elemente beibehalten` : '';
+  setMessage(`${base.length} Bestandselemente geladen (${lineCount} Linien, ${polygonCount} Polygone${customInfo}).`);
 }
 
 // ================================================
@@ -1173,7 +1189,7 @@ function initEditor() {
   vertexLayer = L.layerGroup().addTo(map);
 
   state.features = loadStoredFeatures();
-  const seededBase = seedBaseFeaturesIfNeeded();
+  const baseSync = syncBaseFeatures();
 
   document.querySelectorAll('[data-mode]').forEach(button => {
     button.addEventListener('click', () => setMode(button.dataset.mode));
@@ -1284,17 +1300,11 @@ function initEditor() {
 
   renderAll();
   setMode('edit');
-  if (state.features.length > 0) {
-    const bounds = featuresLayer.getBounds();
-    if (bounds.isValid()) {
-      map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
-      if (map.getZoom() < ROAD_ZOOM_MIN) {
-        map.setView(bounds.getCenter(), ROAD_ZOOM_MIN, { animate: false });
-      }
-    }
-  }
-  if (seededBase) {
-    setMessage('Bestehende Abschnittslinien aus data.js geladen – direkt im Editor bearbeitbar.');
+  fitToFeatures();
+  if (baseSync.updated) {
+    const lineCount = baseSync.base.filter(feature => feature.type === 'line').length;
+    const polygonCount = baseSync.base.length - lineCount;
+    setMessage(`Abschnittslinien aus data.js geladen (${lineCount} Linien, ${polygonCount} Polygone) – direkt im Editor bearbeitbar.`);
   } else if (state.features.length === 0) {
     setMessage('Noch keine Elemente – starte mit „Linie zeichnen“ oder lade den Bestand.');
   }

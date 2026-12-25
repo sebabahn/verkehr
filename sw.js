@@ -19,19 +19,19 @@ if (workbox) {
   workbox.precaching.precacheAndRoute([
     { url: './', revision: '20261225' },
     { url: 'index.html', revision: '20261225-5' },
-    { url: 'editor.html', revision: '20261225-5' },
+    { url: 'editor.html', revision: '20261225-6' },
     { url: 'manifest.json', revision: '20261225' },
     { url: 'css/design.css', revision: '20261225-5' },
     { url: 'css/editor.css', revision: '20261225-1' },
-    { url: 'js/editor.js', revision: '20261225-5' },
-    { url: 'js/editor-core.js', revision: '20261225-3' },
-    { url: 'js/map.js', revision: '20261225-3' },
+    { url: 'js/editor.js', revision: '20261225-7' },
+    { url: 'js/editor-core.js', revision: '20261225-4' },
+    { url: 'js/map.js', revision: '20261225-5' },
     { url: 'js/main.js', revision: '20261225-5' },
     { url: 'js/ui.js', revision: '20261225-4' },
     { url: 'js/settings.js', revision: '20261225-4' },
     { url: 'js/settings-ui.js', revision: '20261225-4' },
     { url: 'js/theme.js', revision: '20261225-2' },
-    { url: 'js/data.js', revision: '20261225' },
+    { url: 'js/data.js', revision: '20261225-2' },
     { url: 'js/geometry.js', revision: '20261225-5' },
     { url: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', revision: '1' },
     { url: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', revision: '1' },
@@ -104,5 +104,9 @@ self.addEventListener('activate', event => {
     })
   );
 });
+
+// Neue App-Versionen sofort aktivieren, damit aktualisierte data.js-Dateien nicht im alten Cache hängen.
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
 console.log('🚀 Workbox SW v5 aktiv – proxy.php wird immer direkt vom Server geladen');

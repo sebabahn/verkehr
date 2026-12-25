@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { parseWKT } from '../../js/geometry.js';
 import {
   COLOR_PALETTE,
   buildRoadGraph,
@@ -20,7 +21,8 @@ import {
   toWKT,
   exportWKT,
   serializeRawCategories,
-  DEFAULT_NOTIFICATIONS
+  DEFAULT_NOTIFICATIONS,
+  buildBaseFeaturesFromCategories
 } from '../../js/editor-core.js';
 
 function makeGraph() {
@@ -276,4 +278,35 @@ test('serializeRawCategories erzeugt direkt ersetzbaren rawCategories-Block', ()
   });
   assert.equal(categories[2].name, 'Andere');
   assert.deepEqual(categories[2].notifications, { alerts: [], jams: [], irregularities: [] });
+});
+
+
+test('Bestandsdaten aus rawCategories laden Linien und Polygone', () => {
+  const categories = [
+    {
+      name: 'A3 Testlinie',
+      wkt: 'LINESTRING(9.5 49.8,9.501 49.801,9.502 49.802)',
+      notifications: { alerts: ['ACCIDENT'], jams: [5], irregularities: ['HUGE'] }
+    },
+    {
+      name: 'Testpolygon',
+      wkt: 'POLYGON((9.5 49.8,9.501 49.8,9.501 49.801,9.5 49.8))',
+      notifications: { alerts: ['ACCIDENT'], jams: [5], irregularities: ['HUGE'] }
+    },
+    {
+      name: 'Andere',
+      wkt: 'POLYGON((8.0 49.0,8.0 51.0,11.0 51.0,11.0 49.0,8.0 49.0))',
+      notifications: { alerts: [], jams: [], irregularities: [] }
+    }
+  ];
+  const features = buildBaseFeaturesFromCategories(categories, parseWKT);
+  assert.equal(features.length, 2);
+  assert.equal(features[0].type, 'line');
+  assert.equal(features[0].id, 'bestand-1');
+  assert.equal(features[0].name, 'A3 Testlinie');
+  assert.deepEqual(features[0].points[0], { lat: 49.8, lng: 9.5 });
+  assert.equal(features[0].points.length, 3);
+  assert.equal(features[1].type, 'polygon');
+  assert.equal(features[1].id, 'bestand-2');
+  assert.equal(features[1].points.length, 3);
 });
