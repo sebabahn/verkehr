@@ -1,4 +1,6 @@
 // sw.js – App-Dateien immer aktuell vom Server laden (Network-First) mit Offline-Fallback
+// Cache Cleanup: Nur Caches mit veralteter CACHE_VERSION werden gelöscht,
+// alle aktuellen Caches (inkl. Workbox intern) bleiben erhalten für Offline-Funktionität
 
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox-sw.js');
 
@@ -131,14 +133,24 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
+  // Liste aller Caches, die bei der aktuellen Version erhalten bleiben sollen
+  // Workbox erstellt Caches im Format: {prefix}-{type}-{version}
+  const currentCaches = [
+    STATIC_CACHE_NAME,
+    EXTERNAL_CACHE_NAME,
+    // Workbox interne Caches hinzufügen
+    `${APP_CACHE_PREFIX}-precache-${CACHE_VERSION}`,
+    `${APP_CACHE_PREFIX}-runtime-${CACHE_VERSION}`
+  ];
+
   const cleanup = caches.keys()
     .then(cacheNames =>
       Promise.all(cacheNames
         .filter(cacheName =>
-          cacheName === 'static-assets' ||
-          (cacheName.startsWith(`${APP_CACHE_PREFIX}-`) &&
-            cacheName !== STATIC_CACHE_NAME &&
-            cacheName !== EXTERNAL_CACHE_NAME)
+          // Cache löschen, wenn er mit APP_CACHE_PREFIX beginnt,
+          // aber nicht in der Liste der aktuellen Caches ist
+          cacheName.startsWith(`${APP_CACHE_PREFIX}-`) &&
+          !currentCaches.includes(cacheName)
         )
         .map(cacheName => caches.delete(cacheName))
       )
