@@ -62,31 +62,6 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     // Schaltfläche in der linken Navigation ein- und ausgeblendet.
     addBaseSectionLines();
 
-    // Einstieg in den Karten-Editor direkt auf der Karte
-    const toggleContainer = document.createElement('div');
-    toggleContainer.style.position = 'absolute';
-    toggleContainer.style.top = '10px';
-    toggleContainer.style.right = '10px';
-    toggleContainer.style.background = 'rgba(255,255,255,0.9)';
-    toggleContainer.style.padding = '6px 10px';
-    toggleContainer.style.borderRadius = '6px';
-    toggleContainer.style.zIndex = 1000;
-    toggleContainer.style.display = 'flex';
-    toggleContainer.style.alignItems = 'center';
-    toggleContainer.style.gap = '10px';
-
-    const editLink = document.createElement('a');
-    editLink.id = 'open-editor-from-map';
-    editLink.href = 'editor.html';
-    editLink.textContent = '✏️ Karten-Editor';
-    editLink.title = 'Abschnittslinien im Karten-Editor bearbeiten';
-    editLink.style.color = '#1f7ae0';
-    editLink.style.fontWeight = '600';
-    editLink.style.textDecoration = 'none';
-    toggleContainer.appendChild(editLink);
-
-    container.parentNode.appendChild(toggleContainer);
-
     const linesToggleBtn = document.getElementById('toggle-section-lines');
 
     function updateLinesToggleButton(visible) {

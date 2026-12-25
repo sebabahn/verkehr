@@ -73,7 +73,7 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen:
 
 ### ✏️ Grafischer Karten-Editor
 
-- Aufruf über `editor.html`, die Schaltfläche „Karten-Editor“ in der Kopfzeile oder „✏️ Karten-Editor“ direkt auf der Karte; der frühere separate „Editieren“-Modus auf der Karte ist darin aufgegangen
+- Aufruf über `editor.html` oder die Schaltfläche „✏️ Karten-Editor“ ganz links in der Navigation; der frühere separate „Editieren“-Modus auf der Karte ist darin aufgegangen
 - Übersichtliche Sidebar: Breite zwischen Liste und Karte frei ziehbar (Doppelklick setzt zurück), Liste nach Name und Typ filterbar (Tastenkürzel `/`), Hilfe einklappbar
 - Die bestehenden Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind direkt im Editor bearbeitbar; die Verkehrskarte zeigt ausschließlich die Konfiguration aus `js/data.js`
 - Linien und Polygone im Browser anlegen, über ziehbare Knoten bearbeiten und löschen
@@ -388,9 +388,9 @@ ein API-Key noch ein zusätzlicher Kartenanbieter benötigt.
 
 ### Karten-Editor verwenden
 
-Öffnen Sie den Editor über **"✏️ Karten-Editor"** in der Kopfzeile, über die Schaltfläche
-**"✏️ Karten-Editor"** direkt auf der Karte oder unter `editor.html`. Der frühere separate
-Schalter „Editieren“ auf der Karte ist in diesem Editor aufgegangen. Die bestehenden
+Öffnen Sie den Editor über die Schaltfläche „✏️ Karten-Editor“ ganz links in der
+Navigation oder unter `editor.html`. Der frühere separate Schalter „Editieren“ auf der
+Karte ist in diesem Editor aufgegangen. Die bestehenden
 Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind
 direkt bearbeitbar. Die Verkehrskarte zeigt ausschließlich die Konfiguration aus
 `js/data.js`; bearbeitete Elemente übernimmst du über **„📋 rawCategories“** in `data.js`
