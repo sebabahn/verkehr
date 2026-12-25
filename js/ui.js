@@ -11,10 +11,17 @@ import {
 
 import {
   isPointInPolygonTurf,
-  isLineInPolygonTurf
+  isLineInPolygonTurf,
+  isPointNearLineTurf,
+  isLineNearLineTurf
 } from './geometry.js';
 
 import { formatDateTime } from './locale.js';
+
+import {
+  DEFAULT_WARNING_SETTINGS,
+  isWeatherAlert
+} from './settings.js';
 
 // ================================================
 // Formatierungen
@@ -160,13 +167,18 @@ function assignToCategory(itemData, itemType, categories, bigPolygonCoords) {
 
   for (let i = 0; i < categories.length - 1; i++) {
     const cat = categories[i];
+    const isLineGeometry = cat.geometryType === 'line';
     let isInside = false;
 
     if (itemType === 'alerts') {
       const point = [itemData.location.y, itemData.location.x];
-      isInside = isPointInPolygonTurf(point, cat.coords);
+      isInside = isLineGeometry
+        ? isPointNearLineTurf(point, cat.coords)
+        : isPointInPolygonTurf(point, cat.coords);
     } else {
-      isInside = isLineInPolygonTurf(itemData.line, cat.coords);
+      isInside = isLineGeometry
+        ? isLineNearLineTurf(itemData.line, cat.coords)
+        : isLineInPolygonTurf(itemData.line, cat.coords);
     }
 
     if (isInside) {
@@ -183,19 +195,21 @@ function assignToCategory(itemData, itemType, categories, bigPolygonCoords) {
 // ================================================
 // Benachrichtigungs-Prüfung
 // ================================================
-function shouldTriggerNotification(itemData, itemType, category) {
-  if (!category || !category.notifications) return false;
+function shouldTriggerNotification(itemData, itemType, areaName, settings = DEFAULT_WARNING_SETTINGS) {
+  if (!itemData || !settings || !settings.areas || typeof settings.areas !== 'object') return false;
 
-  const notif = category.notifications;
+  const area = settings.areas[areaName] || settings.areas.Andere;
+  if (!area) return false;
 
   if (itemType === 'alerts') {
-    return Array.isArray(notif.alerts) && notif.alerts.includes(itemData.type);
+    if (isWeatherAlert(itemData)) return area.weather === true;
+    return Array.isArray(area.alerts) && area.alerts.includes(itemData.type);
   }
   if (itemType === 'jams') {
-    return Array.isArray(notif.jams) && notif.jams.includes(itemData.level);
+    return Array.isArray(area.jams) && area.jams.includes(itemData.level);
   }
   if (itemType === 'irregularities') {
-    return Array.isArray(notif.irregularities) && notif.irregularities.includes(itemData.type);
+    return Array.isArray(area.irregularities) && area.irregularities.includes(itemData.type);
   }
   return false;
 }

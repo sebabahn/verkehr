@@ -14,6 +14,8 @@ import { parseWKT } from './geometry.js';
 import { alertTypesTrans } from './data.js';
 import { debounce } from './utils.js'; 
 import { formatDateTime } from './locale.js';
+import { getWarningSettings } from './settings.js';
+import { initWarningSettingsUI } from './settings-ui.js';
 
 const L = window.L;
 
@@ -53,7 +55,8 @@ let appState = {
   notificationPermission: 'default',
   isMapExpanded: false,
   lastZoom: null,
-  zoomRefreshTimeout: null
+  zoomRefreshTimeout: null,
+  warningSettings: getWarningSettings()
 };
 
 // Web Audio Context für 3x Piep
@@ -87,8 +90,6 @@ function playAttentionBeep(repeat = 3) {
       count++;
       if (count < repeat) {
         setTimeout(playSingleBeep, 450);
-      } else {
-        setTimeout(() => appState.isAlarmPlaying = false, 800);
       }
     } catch (e) {
       console.warn("Web Audio Piep konnte nicht abgespielt werden:", e);
@@ -199,22 +200,25 @@ function showImportantPopup(item, itemType, categoryName) {
   });
 }
 
-// Wichtiger Alarm (3x Piep + visuell)
+// Wichtiger Alarm (Methoden aus den Warnparametern)
 function triggerImportantAlert(item, itemType, categoryName) {
   const uniqueId = `${itemType}-${item.id || item.pubMillis || Date.now()}`;
 
   if (appState.notifiedIds.has(uniqueId)) return;
   appState.notifiedIds.add(uniqueId);
 
-  if (appState.userHasInteracted && !appState.isAlarmPlaying) {
+  const { methods } = appState.warningSettings;
+
+  if (appState.userHasInteracted && !appState.isAlarmPlaying && (methods.sound || methods.visual)) {
     appState.isAlarmPlaying = true;
-    playAttentionBeep(3);
-    triggerVisualAlarm();
+    if (methods.sound) playAttentionBeep(3);
+    if (methods.visual) triggerVisualAlarm();
+    setTimeout(() => appState.isAlarmPlaying = false, 2200);
   }
 
-  showImportantPopup(item, itemType, categoryName);
+  if (methods.popup) showImportantPopup(item, itemType, categoryName);
 
-  if (appState.notificationPermission === 'granted') {
+  if (methods.desktop && appState.notificationPermission === 'granted') {
     try {
       new Notification(getNotificationTitle(item, itemType), {
         body: `${categoryName}\n${getNotificationBody(item, itemType)}`,
@@ -340,6 +344,7 @@ export async function refreshData() {
   const statusEl = document.getElementById('status');
   if (statusEl) {
     statusEl.style.display = 'block';
+    statusEl.className = 'loading';
     statusEl.textContent = 'Daten werden frisch vom Proxy geladen...';
   }
 
@@ -391,7 +396,7 @@ export async function refreshData() {
         alertMarkers.push(marker);
 
         const category = appState.categories.find(c => c.items.alerts.includes(alert));
-        if (category && shouldTriggerNotification(alert, 'alerts', category)) {
+        if (category && shouldTriggerNotification(alert, 'alerts', category.name, appState.warningSettings)) {
           triggerImportantAlert(alert, 'alerts', category.name);
         }
       }
@@ -421,7 +426,7 @@ export async function refreshData() {
         jamPolylines.push(polyline);
 
         const category = appState.categories.find(c => c.items.jams.includes(jam));
-        if (category && shouldTriggerNotification(jam, 'jams', category)) {
+        if (category && shouldTriggerNotification(jam, 'jams', category.name, appState.warningSettings)) {
           triggerImportantAlert(jam, 'jams', category.name);
         }
       }
@@ -435,7 +440,10 @@ export async function refreshData() {
   } catch (err) {
     console.error("❌ Daten-Ladefehler:", err);
     const statusEl = document.getElementById('status');
-    if (statusEl) statusEl.textContent = `Fehler beim Laden: ${err.message}`;
+    if (statusEl) {
+      statusEl.className = 'error';
+      statusEl.textContent = `Fehler beim Laden: ${err.message}`;
+    }
   } finally {
     appState.isLoading = false;
     startCountdown();
@@ -470,6 +478,12 @@ function setupManualRefresh() {
     btn.disabled = true;
     btn.classList.add('loading');
     btn.textContent = 'Lädt...';
+
+    const statusEl = document.getElementById('status');
+    if (statusEl) {
+      statusEl.className = 'loading';
+      statusEl.textContent = 'Daten werden frisch vom Proxy geladen...';
+    }
 
     try {
       await refreshData();
@@ -529,12 +543,16 @@ function initApp() {
 
   appState.bigPolygonCoords = parseWKT(bigPolygonWKT);
 
-  appState.categories = rawCategories.map(cat => ({
-    name: cat.name,
-    coords: parseWKT(cat.wkt),
-    items: { alerts: [], jams: [], irregularities: [] },
-    notifications: cat.notifications || { alerts: [], jams: [], irregularities: [] }
-  }));
+  appState.categories = rawCategories.map(cat => {
+    const wkt = String(cat?.wkt || '').trim();
+    return {
+      name: cat.name,
+      coords: parseWKT(cat.wkt),
+      geometryType: /^LINESTRING/i.test(wkt) ? 'line' : 'polygon',
+      notifications: cat.notifications,
+      items: { alerts: [], jams: [], irregularities: [] }
+    };
+  });
 
   console.log(`✅ App initialisiert mit ${appState.categories.length} Kategorien`);
 
@@ -567,6 +585,11 @@ function initApp() {
   setupManualRefresh();
   setupTestAlarmButton();
   setupRefreshIntervalControl();
+  initWarningSettingsUI({
+    onChange: settings => {
+      appState.warningSettings = settings;
+    }
+  });
 }
 
 // Start

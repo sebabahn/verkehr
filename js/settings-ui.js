@@ -1,0 +1,393 @@
+// settings-ui.js – Einstellungsdialog für Warnparameter
+
+"use strict";
+
+import { jamLevelsTrans } from './data.js';
+import {
+  ALERT_TRIGGER_TYPES,
+  JAM_LEVEL_OPTIONS,
+  NOTIFICATION_METHODS,
+  WARNING_AREA_NAMES,
+  copyWarningSettingsToClipboard,
+  getWarningSettings,
+  normalizeWarningSettings,
+  saveWarningSettings,
+  resetWarningSettings
+} from './settings.js';
+
+const ALERT_LABELS = {
+  ACCIDENT: 'Unfall',
+  ROAD_CLOSED: 'Sperrung',
+  JAM: 'Stau (Meldung)',
+  CONSTRUCTION: 'Baustelle',
+  HAZARD: 'Gefahr (sonstige)'
+};
+
+const METHOD_LABELS = {
+  sound: 'Akustischer Alarm (3× Piep)',
+  visual: 'Visueller Alarm (roter Bildschirm-Blitz)',
+  popup: 'Popup auf dem Dashboard',
+  desktop: 'Desktop-Benachrichtigung'
+};
+
+export function getWarningSettingsOptions() {
+  const sortedAreaNames = [...WARNING_AREA_NAMES].sort((a, b) => {
+    if (a === 'Andere') return 1;
+    if (b === 'Andere') return -1;
+    return a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true });
+  });
+
+  return {
+    areas: sortedAreaNames.map(value => ({
+      value,
+      label: value === 'Andere' ? 'Außerhalb der Bereiche' : value
+    })),
+    alerts: ALERT_TRIGGER_TYPES.map(value => ({
+      value,
+      label: ALERT_LABELS[value] || value
+    })),
+    weather: { value: 'weather', label: 'Schlechtes Wetter' },
+    jams: JAM_LEVEL_OPTIONS.map(value => ({
+      value,
+      label: `Level ${value} – ${jamLevelsTrans[value] || value}`,
+      shortLabel: `Level ${value}`
+    })),
+    methods: NOTIFICATION_METHODS.map(value => ({
+      value,
+      label: METHOD_LABELS[value] || value
+    }))
+  };
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function optionMarkup(name, { value, label }) {
+  return `<label class="settings-option"><input type="checkbox" name="${name}" value="${value}"><span>${label}</span></label>`;
+}
+
+function matrixCell(area, field, option, ariaLabel) {
+  return `<td class="settings-matrix-cell"><input type="checkbox" data-area="${escapeHtml(area.value)}" data-field="${field}" data-value="${escapeHtml(option.value)}" aria-label="${escapeHtml(ariaLabel)}"></td>`;
+}
+
+export function buildWarningSettingsMarkup() {
+  const options = getWarningSettingsOptions();
+
+  const alertHeaders = options.alerts.map(option =>
+    `<th scope="col" class="settings-matrix-col" title="${escapeHtml(option.label)}"><span class="settings-matrix-col-label">${escapeHtml(option.label)}</span></th>`
+  ).join('');
+  const weatherHeader = `<th scope="col" class="settings-matrix-col" title="Schlechtes Wetter"><span class="settings-matrix-col-label">Schlechtes Wetter</span></th>`;
+  const jamHeaders = options.jams.map(option =>
+    `<th scope="col" class="settings-matrix-col" title="${escapeHtml(option.label)}"><span class="settings-matrix-col-label">${escapeHtml(option.shortLabel)}</span></th>`
+  ).join('');
+
+  const rows = options.areas.map(area => {
+    const alertCells = options.alerts
+      .map(option => matrixCell(area, 'alerts', option, `${option.label} – ${area.label}`))
+      .join('');
+    const weatherCell = matrixCell(area, 'weather', options.weather, `Schlechtes Wetter – ${area.label}`);
+    const jamCells = options.jams
+      .map(option => matrixCell(area, 'jams', option, `${option.label} – ${area.label}`))
+      .join('');
+    return `<tr><th scope="row" class="settings-matrix-area">${escapeHtml(area.label)}</th>${alertCells}${weatherCell}${jamCells}</tr>`;
+  }).join('');
+
+  return `
+    <fieldset class="settings-group">
+      <legend>Warnmatrix – was soll wo alarmieren?</legend>
+      <p class="settings-hint">Pro Bereich ankreuzen, welche Ereignisse einen Alarm auslösen. „Außerhalb der Bereiche“ gilt für alles, was keinem angelegten Bereich zugeordnet wird.</p>
+      <div class="settings-matrix-wrap">
+        <table class="settings-matrix" aria-label="Warnmatrix pro Bereich">
+          <thead>
+            <tr>
+              <th scope="col" rowspan="2" class="settings-matrix-area-head">Bereich</th>
+              <th scope="colgroup" colspan="${options.alerts.length + 1}" class="settings-matrix-group">Meldungen</th>
+              <th scope="colgroup" colspan="${options.jams.length}" class="settings-matrix-group">Stau-Level</th>
+            </tr>
+            <tr>
+              ${alertHeaders}
+              ${weatherHeader}
+              ${jamHeaders}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+        </table>
+      </div>
+    </fieldset>
+    <fieldset class="settings-group">
+      <legend>Wie soll informiert werden?</legend>
+      <div class="settings-options">
+        ${options.methods.map(option => optionMarkup('method', option)).join('')}
+      </div>
+    </fieldset>
+    <fieldset class="settings-group settings-export-group">
+      <legend>Export</legend>
+      <p class="settings-hint">Aktuelle Warnparameter als DEFAULT_WARNING_SETTINGS-Codeblock für js/settings.js in die Zwischenablage kopieren.</p>
+      <button type="button" id="settings-copy-clipboard" class="settings-export-btn">📋 DEFAULT_WARNING_SETTINGS kopieren</button>
+      <p id="settings-export-status" class="settings-export-status" role="status" aria-live="polite"></p>
+    </fieldset>
+  `;
+}
+
+export function applyWarningSettingsToForm(form, settings) {
+  const normalized = normalizeWarningSettings(settings);
+
+  form.querySelectorAll('input[data-area]').forEach(input => {
+    const area = normalized.areas[input.dataset.area];
+    const field = input.dataset.field;
+
+    if (!area) {
+      input.checked = false;
+    } else if (field === 'alerts') {
+      input.checked = area.alerts.includes(input.dataset.value);
+    } else if (field === 'weather') {
+      input.checked = area.weather === true;
+    } else if (field === 'jams') {
+      input.checked = area.jams.includes(Number.parseInt(input.dataset.value, 10));
+    } else {
+      input.checked = false;
+    }
+  });
+
+  form.querySelectorAll('input[name="method"]').forEach(input => {
+    input.checked = normalized.methods[input.value] === true;
+  });
+}
+
+export function readWarningSettingsFromForm(form) {
+  const areas = {};
+  for (const areaName of WARNING_AREA_NAMES) {
+    areas[areaName] = { alerts: [], weather: false, jams: [] };
+  }
+
+  form.querySelectorAll('input[data-area]').forEach(input => {
+    const area = areas[input.dataset.area];
+    if (!area) return;
+
+    const field = input.dataset.field;
+    if (field === 'weather') {
+      area.weather = input.checked;
+    } else if (input.checked && field === 'alerts') {
+      area.alerts.push(input.dataset.value);
+    } else if (input.checked && field === 'jams') {
+      area.jams.push(Number.parseInt(input.dataset.value, 10));
+    }
+  });
+
+  const methods = {};
+  form.querySelectorAll('input[name="method"]').forEach(input => {
+    methods[input.value] = input.checked;
+  });
+
+  return normalizeWarningSettings({ areas, methods });
+}
+
+const DIALOG_SIZE_STORAGE_KEY = 'warningSettingsDialogSize';
+const DIALOG_MIN_WIDTH = 420;
+const DIALOG_MIN_HEIGHT = 320;
+
+function setupSettingsDialogResize(dialog) {
+  if (!dialog || typeof dialog.querySelectorAll !== 'function' || typeof window === 'undefined') return;
+  const handles = dialog.querySelectorAll('[data-resize-handle]');
+  if (!handles || handles.length === 0) return;
+
+  const clampSize = (width, height) => {
+    const maxWidth = Math.max(DIALOG_MIN_WIDTH, Math.min(1800, window.innerWidth - 24));
+    const maxHeight = Math.max(DIALOG_MIN_HEIGHT, window.innerHeight - 24);
+    return {
+      width: Math.round(Math.min(Math.max(width, Math.min(DIALOG_MIN_WIDTH, maxWidth)), maxWidth)),
+      height: Math.round(Math.min(Math.max(height, DIALOG_MIN_HEIGHT), maxHeight))
+    };
+  };
+
+  const applySize = size => {
+    if (!size) {
+      dialog.style.width = '';
+      dialog.style.height = '';
+      return;
+    }
+    const clamped = clampSize(size.width, size.height);
+    dialog.style.width = `${clamped.width}px`;
+    dialog.style.height = `${clamped.height}px`;
+  };
+
+  try {
+    const stored = localStorage.getItem(DIALOG_SIZE_STORAGE_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (Number.isFinite(parsed?.width) && Number.isFinite(parsed?.height)) {
+        applySize(parsed);
+      }
+    }
+  } catch (error) {
+    console.warn('Dialoggröße konnte nicht gelesen werden:', error);
+  }
+
+  const persistSize = () => {
+    if (!dialog.style.width || !dialog.style.height) return;
+    const rect = dialog.getBoundingClientRect();
+    try {
+      localStorage.setItem(DIALOG_SIZE_STORAGE_KEY, JSON.stringify({
+        width: Math.round(rect.width),
+        height: Math.round(rect.height)
+      }));
+    } catch (error) {
+      console.warn('Dialoggröße konnte nicht gespeichert werden:', error);
+    }
+  };
+
+  handles.forEach(handle => {
+    handle.addEventListener('pointerdown', event => {
+      if (window.innerWidth <= 600) return;
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      const mode = handle.dataset.resizeHandle || 'corner';
+      const rect = dialog.getBoundingClientRect();
+      const start = { x: event.clientX, y: event.clientY, width: rect.width, height: rect.height };
+
+      const onMove = moveEvent => {
+        let width = start.width;
+        let height = start.height;
+        // Dialog ist zentriert: Größenänderung wirkt symmetrisch, daher doppelter Zeigerweg.
+        if (mode === 'right' || mode === 'corner') {
+          width = start.width + (moveEvent.clientX - start.x) * 2;
+        }
+        if (mode === 'bottom' || mode === 'corner') {
+          height = start.height + (moveEvent.clientY - start.y) * 2;
+        }
+        applySize({ width, height });
+      };
+
+      const stop = stopEvent => {
+        document.body.classList.remove('is-resizing-settings');
+        try {
+          handle.releasePointerCapture?.(stopEvent.pointerId);
+        } catch {
+          // Pointer-Capture ist optional
+        }
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', stop);
+        window.removeEventListener('pointercancel', stop);
+        persistSize();
+      };
+
+      document.body.classList.add('is-resizing-settings');
+      try {
+        handle.setPointerCapture?.(event.pointerId);
+      } catch {
+        // Pointer-Capture ist optional
+      }
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+    });
+
+    handle.addEventListener('dblclick', () => {
+      applySize(null);
+      try {
+        localStorage.removeItem(DIALOG_SIZE_STORAGE_KEY);
+      } catch (error) {
+        console.warn('Dialoggröße konnte nicht zurückgesetzt werden:', error);
+      }
+    });
+  });
+}
+
+export function initWarningSettingsUI({ onChange } = {}) {
+  const openBtn = document.getElementById('warning-settings');
+  const modal = document.getElementById('settings-modal');
+  const form = document.getElementById('settings-form');
+  const optionsContainer = document.getElementById('settings-options');
+  const closeBtn = document.getElementById('settings-close');
+  const resetBtn = document.getElementById('settings-reset');
+
+  if (!openBtn || !modal || !form) return null;
+
+  openBtn.setAttribute('aria-expanded', 'false');
+
+  if (optionsContainer && optionsContainer.children.length === 0) {
+    optionsContainer.innerHTML = buildWarningSettingsMarkup();
+  }
+
+  setupSettingsDialogResize(modal);
+
+  const copyBtn = document.getElementById('settings-copy-clipboard');
+  const exportStatus = document.getElementById('settings-export-status');
+
+  const notifyChange = settings => {
+    if (typeof onChange === 'function') onChange(settings);
+  };
+
+  const setExportStatus = (message, state = '') => {
+    if (!exportStatus) return;
+    exportStatus.textContent = message;
+    exportStatus.dataset.state = state;
+  };
+
+  const open = () => {
+    applyWarningSettingsToForm(form, getWarningSettings());
+    setExportStatus('');
+    modal.hidden = false;
+    openBtn.setAttribute('aria-expanded', 'true');
+    const firstInput = form.querySelector('input');
+    if (firstInput) firstInput.focus();
+  };
+
+  const close = () => {
+    modal.hidden = true;
+    openBtn.setAttribute('aria-expanded', 'false');
+    openBtn.focus();
+  };
+
+  openBtn.addEventListener('click', open);
+  if (closeBtn) closeBtn.addEventListener('click', close);
+
+  modal.addEventListener('click', event => {
+    if (event.target === modal) close();
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !modal.hidden) close();
+  });
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    notifyChange(saveWarningSettings(readWarningSettingsFromForm(form)));
+    close();
+  });
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      const defaults = resetWarningSettings();
+      applyWarningSettingsToForm(form, defaults);
+      notifyChange(defaults);
+      setExportStatus('');
+    });
+  }
+
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      copyBtn.disabled = true;
+      setExportStatus('');
+
+      try {
+        await copyWarningSettingsToClipboard(readWarningSettingsFromForm(form));
+        setExportStatus('DEFAULT_WARNING_SETTINGS in die Zwischenablage kopiert.', 'success');
+      } catch (error) {
+        setExportStatus(error?.message || 'Kopieren in die Zwischenablage fehlgeschlagen.', 'error');
+      } finally {
+        copyBtn.disabled = false;
+      }
+    });
+  }
+
+  return { open, close };
+}
