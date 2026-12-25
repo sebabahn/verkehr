@@ -361,13 +361,16 @@ umfärben und löschen:
   Kopfzeile lassen sich JSON, GeoJSON und WKT exportieren und JSON/GeoJSON importieren.
   **„Bestand laden“** übernimmt die bestehenden Abschnittspolygone aus `js/data.js`.
 
-Die Straßendaten für den Snap werden über `roads.php` von OpenStreetMap (Overpass)
-geladen und serverseitig zwischengespeichert. `roads.php` fragt mehrere Overpass-Spiegel
-parallel ab, verwirft leere oder fehlerhafte Antworten und speichert nur gültige
-Straßendaten; der Browser versucht bei Proxy-Problemen zusätzlich die Spiegel direkt.
-Der Snap ist ab Zoomstufe 12 aktiv und lässt sich über **„↻ Straßen“** jederzeit neu
-laden. Der PHP-Server benötigt dafür wie bei `tile.php` und `proxy.php` ausgehende
-HTTPS-Verbindungen; ist Overpass nicht erreichbar, bleibt freies Zeichnen ohne Snap
+Die Straßendaten für den Snap werden über `roads.php` aus OpenStreetMap geladen und
+serverseitig zwischengespeichert. Primär nutzt `roads.php` die offizielle OSM-API
+(`/api/0.6/map.json`), die Straßenknoten und -wege zuverlässig als JSON liefert; schlägt
+dies fehl, werden mehrere Overpass-Spiegel parallel abgefragt. Leere oder fehlerhafte
+Antworten werden verworfen und nicht gecacht; Bounding-Boxes werden auf ein
+0,01°-Raster ausgerichtet, damit der Cache beim Verschieben der Karte greift. Der Browser
+versucht bei Proxy-Problemen zusätzlich die Overpass-Spiegel direkt. Der Snap ist ab
+Zoomstufe 12 aktiv und lässt sich über **„↻ Straßen“** jederzeit neu laden. Der
+PHP-Server benötigt dafür wie bei `tile.php` und `proxy.php` ausgehende
+HTTPS-Verbindungen; ist kein Dienst erreichbar, bleibt freies Zeichnen ohne Snap
 möglich.
 
 ---
