@@ -1,4 +1,513 @@
-# Verkehrsüberwachung mit Waze
+# 🚦 Verkehrsdashboard für Feuerwehr Oberndorf
 
-Hinweise zur Einrichtung und zum Betrieb der Copilot-Issue-Workflows stehen in
-[`docs/copilot-workflows.md`](docs/copilot-workflows.md).
+Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen und Verkehrsstörungen in Oberndorf und Umgebung basierend auf Waze-Daten.
+
+[![ Lizenz](https://img.shields.io/github/license/sebabahn/verkehr?color=informational)](LICENSE)
+[![ Version](https://img.shields.io/github/package-json/v/sebabahn/verkehr)](package.json)
+[![ Node.js](https://img.shields.io/badge/Node.js-%3E=20.0.0-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![ Waze](https://img.shields.io/badge/Waze-API-blue?logo=waze&logoColor=white)](https://www.waze.com/)
+
+---
+
+## 📋 Inhalt
+
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Installation](#installation)
+- [Konfiguration](#konfiguration)
+- [Projektstruktur](#projektstruktur)
+- [Verwendung](#verwendung)
+- [API/Integration](#apiintegration)
+- [Deployment](#deployment)
+- [Entwicklung](#entwicklung)
+- [Häufige Fragen](#häufige-fragen)
+- [Lizenz](#lizenz)
+
+---
+
+## ✨ Features
+
+### 🚨 Echtzeit-Informationen
+- **Aktuelle Staulagen** mit Live-Updates alle 15-300 Sekunden
+- **Unfälle, Sperrungen & Gefahren** in Echtzeit
+- **Verkehrsstörungen** (Baustellen, Fahrzeuge, Witterung)
+- Zoom-basierte automatische Aktualisierung
+
+### 🗺️ Interaktive Karte
+- OpenStreetMap Integration mit Leaflet.js
+- **Marker-Cluster** für bessere Übersicht
+- Polygon-basierte Kategorisierung von Verkehrsmeldungen
+- **Routenfarben** basierend auf Stau-Level:
+  - 🟡 Zähfließend (Level 1)
+  - 🟠 Mäßiger Stau (Level 2)
+  - 🔴 Starker Stau (Level 3)
+  - 🔴 Dark Rot (Level 4)
+  - ⚫ Sperrung (Level 5)
+
+### 🔔 Alarm-System
+- **Akustischer Alarm** (3x Piep-Signal)
+- **Visueller Alarm** (roter Bildschirm-Blitz + Popup-Puls)
+- **Desktop-Benachrichtigungen** (Browser-Berechtigung)
+- Konfigurierbare Alarm-Trigger pro Kategorie
+
+### 📱 Responsive Design
+- **Mobile-first** Ansatz
+- Karten- und Listenansicht wechseln (Drag & Touch)
+- Dunkler Modus für Nacht-Einsätze
+- Optimiert für Touch-Interaktionen (48px Touch-Ziele)
+
+### 🎯 Kategorien-System
+Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen:
+- A3 RettZufahrt → RA Spessart Nord
+- A3 RA Kohlsberg Nord → RettZufahrt
+- A3 AS Marktheidenfeld → RA Kohlsberg Nord
+- A3 RA Kohlsberg Süd → AS Marktheidenfeld
+- A3 RA Spessart Nord → Rohrbrunn
+- A3 AS Rohrbrunn → RA Spessart Süd
+- St 2312
+- Bischbrunn
+- Andere (Fallback)
+
+### ⚙️ Erweiterte Funktionen
+- Testalarm-Button für Schulungszwecke
+- Manuelle Aktualisierung
+- Konfigurierbares Refresh-Intervall
+- Speicherung von Einstellungen (localStorage)
+- PWA-Unterstützung mit Service Worker
+- Fullscreen-Modus für Monitore
+
+---
+
+## 🛠️ Tech Stack
+
+### Frontend
+- **HTML5** - Semantische Struktur
+- **CSS3** - Responsive Styling mit Dark Mode
+- **Vanilla JavaScript (ES Modules)** - Kein Framework-Overhead
+- **Leaflet.js 1.9.4** - Interaktive Karten
+- **Turf.js 7.5.1** - Geospatial Analysis (Polygon-Zuordnung)
+- **Leaflet.markercluster 1.5.3** - Marker-Clusterung
+
+### Backend
+- **PHP** - Server-seitiger Proxy zum Waze API
+- **CORS-Handling** für Cross-Origin-Anfragen
+- **ETag/Caching-Header** für Optimierung
+
+### DevOps
+- **ESLint** - Code-Qualität
+- **Prettier** - Code-Formatierung
+- **Service Worker** - Offline-Unterstützung
+- **PWA Manifest** - Installierbare App
+
+---
+
+## 📥 Installation
+
+### Voraussetzungen
+- Node.js >= 20.0.0
+- Web-Server mit PHP-Unterstützung (Apache/Nginx)
+- Git (für clone)
+
+### Schritt 1: Repository klonen
+```bash
+git clone https://github.com/sebabahn/verkehr.git
+cd verkehr
+```
+
+### Schritt 2: Abhängigkeiten installieren
+```bash
+npm install
+```
+
+### Schritt 3: Konfiguration prüfen
+In `proxy.php` die Waze-Feed-URL überprüfen:
+```php
+$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64';
+```
+
+### Schritt 4: Web-Server konfigurieren
+
+#### Apache
+```apache
+<VirtualHost *:80>
+    ServerName verkehr.example.com
+    DocumentRoot /path/to/verkehr
+    <Directory /path/to/verkehr>
+        Options Indexes FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+</VirtualHost>
+```
+
+#### Nginx
+```nginx
+server {
+    listen 80;
+    server_name verkehr.example.com;
+    root /path/to/verkehr;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass unix:/var/run/php/php-fpm.sock;
+        fastcgi_index index.php;
+        include fastcgi_params;
+    }
+}
+```
+
+### Schritt 5: Start
+```bash
+# Entwicklungsserver (optional)
+npx http-server -p 8080
+```
+
+---
+
+## ⚙️ Konfiguration
+
+### Waze API Integration
+
+Die Waze-Partnerhub-API erfordert:
+1. Registrierung als Waze Partner
+2. Erhalt eines API-Tokens
+3. Konfiguration der CORS-Whitelist in `proxy.php`
+
+```javascript
+// proxy.php - CORS erlauben
+$allowedOrigins = [
+    'https://sebabahn.at',
+    'https://www.sebabahn.at',
+    'https://sebabahn.github.io',
+    'http://localhost:8080',
+    'http://localhost:3000',
+];
+```
+
+### Polygon-Koordinaten anpassen
+
+Koordinaten in `js/data.js` anpassen:
+
+```javascript
+export const rawCategories = [{
+    name: "A3 RettZufahrt -> RA Spessart Nord (F)",
+    wkt: "POLYGON((lng1 lat1, lng2 lat2, lng3 lat3, lng1 lat1))",
+    notifications: {
+        alerts: ["ACCIDENT", "ROAD_CLOSED", "JAM"],
+        jams: [1, 2, 3, 4, 5],
+        irregularities: ["SMALL", "MEDIUM", "LARGE", "HUGE"]
+    }
+}];
+```
+
+### Refresh-Intervall konfigurieren
+
+Standard: 30 Sekunden
+
+In `js/main.js` anpassen:
+```javascript
+const REFRESH_INTERVAL_DEFAULT = 30;
+const REFRESH_INTERVAL_OPTIONS = [15, 30, 60, 120, 300];
+```
+
+### Dark Mode Standard
+
+Standardmäßig hell. In `js/theme.js` ändern:
+```javascript
+export function isDarkMode() {
+  return false; // true für dunklen Modus als Standard
+}
+```
+
+---
+
+## 📁 Projektstruktur
+
+```
+verkehr/
+├── assets/                 # Icons und Bilder
+│   ├── AS.png             # Autobahn-Symbol
+│   ├── B10.png            # St 2312 Symbol
+│   ├── accident.png       # Unfall-Icon
+│   ├── hazard.png         # Gefahr-Icon
+│   ├── sperrung.png       # Sperrung-Icon
+│   ├── stau.png           # Stau-Icon
+│   └── favicon.*          # Favicon-Dateien
+├── css/
+│   └── design.css         # Haupt-CSS mit Dark Mode
+├── js/
+│   ├── app.js             # Hauptmodule-Import
+│   ├── main.js            # Core-Logik, Data-Fetching
+│   ├── data.js            # WKT-Polygone, Konstanten
+│   ├── map.js             # Leaflet-Initialisierung
+│   ├── ui.js              # UI-Rendering, Benachrichtigungen
+│   ├── geometry.js        # Turf.js Polygon-Logik
+│   ├── locale.js          # Lokalisierung, Datumsformat
+│   ├── theme.js           # Dark Mode Toggle
+│   ├── utils.js           # Helper-Funktionen
+│   └── test/              # Tests (nur dev)
+├── vendor/                # Externe Bibliotheken
+│   ├── leaflet/           # Leaflet.js
+│   ├── markercluster/     # Leaflet.markercluster
+│   └── turf/              # Turf.js
+├── sw.js                  # Service Worker (PWA)
+├── manifest.json          # PWA Manifest
+├── proxy.php              # Waze API Proxy
+├── index.html             # Haupt-HTML
+├── package.json           # Dependencies & Scripts
+├── README.md              # Diese Datei
+└── docs/                  # Erweiterte Dokumentation
+    ├── ARCHITECTURE.md
+    ├── USER_GUIDE.md
+    ├── DEPLOYMENT.md
+    └── API.md
+```
+
+---
+
+## 🚀 Verwendung
+
+### Für Einsatzkräfte
+
+1. **Dashboard öffnen**: `https://verkehr.example.com`
+2. **Kategorie prüfen**: Wählen Sie die relevante Route
+3. **Einsatz entdecken**: Meldungen werden farblich markiert
+4. **Alarm auslösen**: Bei wichtigen Meldungen (optional)
+
+### Testalarm
+
+Klicken Sie auf den **"🔔 Testalarm"** Button, um das Alarm-System zu testen.
+
+### Kartenansicht maximieren
+
+Klicken Sie auf **"📱 Karte vergrößern"** für den Fullscreen-Modus.
+
+### Dark Mode aktivieren
+
+Klicken Sie auf **"🌙 Dark Mode"** um zwischen Hell/Dunkel zu wechseln.
+
+---
+
+## 🔌 API/Integration
+
+### Waze API Proxy
+
+Das Dashboard nutzt eine PHP-basierte Proxy-Schicht für die Waze API:
+
+```php
+// proxy.php
+$source_url = 'https://www.waze.com/row-partnerhub-api/partners/11640014449/waze-feeds/b0f6256e-db98-410b-b5c0-5df952962e64';
+```
+
+#### API-Endpunkte
+- `proxy.php` - AJAX-Endpunkt für alle Verkehrsmeldungen
+- Antwortformat: JSON mit `alerts`, `jams`, `irregularities`
+
+### Frontend Integration
+
+```javascript
+import { refreshTrafficData } from './js/main.js';
+
+// Manuelales Refresh
+refreshTrafficData();
+
+// Daten als Promise
+refreshTrafficData().then(() => {
+  console.log('Daten aktualisiert');
+});
+```
+
+### Event Hooks
+
+```javascript
+// WENN Daten geladen sind
+document.addEventListener('traffic-data-loaded', (e) => {
+  console.log('Neue Daten:', e.detail);
+});
+
+// Beim Alarm
+document.addEventListener('alarm-triggered', (e) => {
+  console.log('Alarm:', e.detail);
+});
+```
+
+---
+
+## 🚢 Deployment
+
+### Vorbereitung
+
+1. **Assets komprimieren**: https://sebabahn.github.io/verkehr/assets
+2. **Service Worker hinzufügen**: `sw.js` bereitstellen
+3. **manifest.json konfigurieren**: App-Name und Icons anpassen
+
+### Production Setup
+
+```bash
+# Production-Build (optional)
+npm run lint
+npm run format
+
+# Dateien auf Server kopieren
+scp -r * user@server:/path/to/verkehr/
+
+# Berechtigungen setzen
+chmod -R 755 /path/to/verkehr
+chown -R www-data:www-data /path/to/verkehr
+```
+
+### HTTPS empfohlen
+
+For push notifications und PWA:
+```
+https://verkehr.example.com
+```
+
+ACME/Let's Encrypt Setup:
+```bash
+certbot --apache -d verkehr.example.com
+```
+
+---
+
+## 🧑‍💻 Entwicklung
+
+### Dependencies verwalten
+
+```bash
+# Abhängigkeiten aktualisieren
+npm update
+
+# Dev-Dependencies aktualisieren
+npm install -D eslint@latest prettier@latest
+
+# Dependencies hinzufügen
+npm install new-package
+```
+
+### Linting & Formatierung
+
+```bash
+# Code linten
+npm run lint
+
+# Code formatieren
+npm run format
+
+# Beides together
+npm run lint && npm run format
+```
+
+### Lokaler Entwicklungsserver
+
+```bash
+# Mit http-server
+npx http-server -p 8080
+
+# Mit Python HTTP Server
+python -m http.server 8080
+```
+
+### Service Worker Test
+
+```bash
+# In Chrome DevTools:
+# Application > Service Workers > Update on reload
+```
+
+### Debugging
+
+```javascript
+// In main.js
+console.log('Aktuelle Kategorien:', appState.categories);
+
+// WKT-Polygon validieren
+console.log('Polygon:', parseWKT(wktString));
+
+// Alarm testen
+triggerTestAlarm();
+```
+
+---
+
+## ❓ Häufige Fragen
+
+### Warum zeigt das Dashboard keine Daten an?
+
+1. Prüfen Sie die Browser-Konsole auf CORS-Fehler
+2. Stellen Sie sicher, dass `proxy.php` erreichbar ist
+3. Waze API Token ist gültig
+4. CORS-Whitelist enthält Ihre Domain
+
+### Wie passe ich die Kartenansicht an?
+
+In `css/design.css` die `#map-container` height anpassen:
+```css
+#map-container {
+  height: 60%; /* Anpassen */
+}
+```
+
+### Warum stürzt der Service Worker ab?
+
+1. Entfernen Sie den Service Worker im Browser
+2. Neu registrieren: `sw.js` existiert
+3. Cache leeren
+
+### Wie deaktiviere ich Dark Mode?
+
+In `js/theme.js`:
+```javascript
+export function toggleDarkMode() {
+  // return; // Deaktivieren
+  // ... rest
+}
+```
+
+### Warum funktioniert der Alarm nicht?
+
+1. Browser-Berechtigung erteilen (Klick erforderlich)
+2. Audio-Context initialisieren
+3. `appState.userHasInteracted = true` setzen
+
+---
+
+## 📄 Lizenz
+
+MIT License - siehe [LICENSE](LICENSE) Datei für Details.
+
+---
+
+## 👥 Contributors
+
+- Feuerwehr Oberndorf
+- GitHub Copilot
+
+---
+
+## 🐛 Known Issues
+
+1. ⚠️ PWA-Offline-Cache muss manuell geleert werden
+2. ⚠️ Bei schnellen Zoom-Wechseln kann es zu Doppel-Ladungen kommen
+3. ⚠️ Dark Mode nicht in allen Browsern unterstützt
+
+---
+
+## 📬 Feedback & Support
+
+GitHub Issues: https://github.com/sebabahn/verkehr/issues
+
+---
+
+## 🔗 Verwandte Projekte
+
+- [sebabahn.at](https://sebabahn.at) - Haupt-Website
+- [Verkehrslagebadge](https://github.com/sebabahn/verkehr-badge) - GitHub Badge
+
+---
+
+**Built with ❤️ for Feuerwehr Oberndorf**
