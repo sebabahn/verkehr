@@ -20,6 +20,9 @@ export const COLOR_PALETTE = [
   '#a05c7b'
 ];
 
+export const EDITOR_STORAGE_KEY = 'verkehrEditorFeatures';
+export const EDITOR_BASE_SEEDED_KEY = 'verkehrEditorBaseSeeded';
+
 export const MIN_VERTICES = { line: 2, polygon: 3 };
 
 const EARTH_RADIUS_METERS = 6371000;

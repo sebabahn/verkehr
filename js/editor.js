@@ -5,6 +5,8 @@ import { rawCategories } from './data.js';
 import { parseWKT } from './geometry.js';
 import {
   COLOR_PALETTE,
+  EDITOR_STORAGE_KEY,
+  EDITOR_BASE_SEEDED_KEY,
   createEmptyGraph,
   normalizePoint,
   haversineDistance,
@@ -29,7 +31,6 @@ import {
 
 const L = window.L;
 
-const STORAGE_KEY = 'verkehrEditorFeatures';
 const MAX_HISTORY = 60;
 const ROAD_CACHE_LIMIT = 8;
 const ROAD_ZOOM_MIN = 13;
@@ -136,7 +137,7 @@ function updateUndoButton() {
 // ================================================
 function saveFeatures() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(toGeoJSON(state.features)));
+    localStorage.setItem(EDITOR_STORAGE_KEY, JSON.stringify(toGeoJSON(state.features)));
   } catch (error) {
     console.warn('Speichern im Browser fehlgeschlagen:', error);
     setMessage('Speichern im Browser nicht möglich (Speicher voll oder blockiert).');
@@ -145,7 +146,7 @@ function saveFeatures() {
 
 function loadStoredFeatures() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(EDITOR_STORAGE_KEY);
     if (!raw) return [];
     return fromGeoJSON(JSON.parse(raw));
   } catch (error) {
@@ -952,7 +953,7 @@ function importFromFile(file) {
   reader.readAsText(file);
 }
 
-function loadExistingCategories() {
+function buildBaseFeatures() {
   const imported = [];
   rawCategories.forEach((category, index) => {
     if (!category?.wkt || category.name === 'Andere') return;
@@ -971,7 +972,43 @@ function loadExistingCategories() {
       points
     });
   });
+  return imported;
+}
 
+function markBaseSeeded() {
+  try {
+    localStorage.setItem(EDITOR_BASE_SEEDED_KEY, '1');
+  } catch (error) {
+    console.warn('Seed-Status konnte nicht gespeichert werden:', error);
+  }
+}
+
+function seedBaseFeaturesIfNeeded() {
+  let seeded = false;
+  try {
+    seeded = localStorage.getItem(EDITOR_BASE_SEEDED_KEY) === '1';
+  } catch {
+    seeded = false;
+  }
+  if (seeded) return false;
+
+  const base = buildBaseFeatures();
+  if (base.length === 0) return false;
+
+  if (state.features.length === 0) {
+    state.features = base;
+  } else {
+    const existingIds = new Set(state.features.map(feature => feature.id));
+    const missingBase = base.filter(feature => !existingIds.has(feature.id));
+    state.features = [...missingBase, ...state.features];
+  }
+  markBaseSeeded();
+  saveFeatures();
+  return true;
+}
+
+function loadExistingCategories() {
+  const imported = buildBaseFeatures();
   if (imported.length === 0) {
     setMessage('Keine Bestandsdaten in data.js gefunden.');
     return;
@@ -980,6 +1017,7 @@ function loadExistingCategories() {
     ? true
     : window.confirm('Vorhandene Elemente durch die Bestandsdaten aus data.js ersetzen?\nOK = ersetzen, Abbrechen = zusammenführen.');
   mergeImported(imported, replace);
+  markBaseSeeded();
 }
 
 // ================================================
@@ -1007,6 +1045,7 @@ function initEditor() {
   vertexLayer = L.layerGroup().addTo(map);
 
   state.features = loadStoredFeatures();
+  const seededBase = seedBaseFeaturesIfNeeded();
 
   document.querySelectorAll('[data-mode]').forEach(button => {
     button.addEventListener('click', () => setMode(button.dataset.mode));
@@ -1112,8 +1151,14 @@ function initEditor() {
 
   renderAll();
   setMode('edit');
-  if (state.features.length === 0) {
-    setMessage('Noch keine Elemente – starte mit „Linie zeichnen“ oder lade den Bestand.', { sticky: false });
+  if (state.features.length > 0) {
+    const bounds = featuresLayer.getBounds();
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+  }
+  if (seededBase) {
+    setMessage('Bestehende Abschnittslinien aus data.js geladen – direkt im Editor bearbeitbar.');
+  } else if (state.features.length === 0) {
+    setMessage('Noch keine Elemente – starte mit „Linie zeichnen“ oder lade den Bestand.');
   }
   scheduleRoadLoad(0);
 }

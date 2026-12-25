@@ -5,6 +5,12 @@
 // Import für Abschnittslinien und Geometrie‑Hilfen
 import { rawCategories } from './data.js';
 import { parseWKT } from './geometry.js';
+import {
+    COLOR_PALETTE,
+    EDITOR_STORAGE_KEY,
+    EDITOR_BASE_SEEDED_KEY,
+    fromGeoJSON
+} from './editor-core.js';
 
 document.addEventListener('DOMContentLoaded', function initMap() {
     const container = document.getElementById('map-container');
@@ -32,154 +38,94 @@ document.addEventListener('DOMContentLoaded', function initMap() {
 
     (document.documentElement.classList.contains('dark') ? darkLayer : lightLayer).addTo(map);
 
-    // LayerGroup für Abschnittslinien (initial versteckt)
+    // LayerGroup für Abschnittslinien (ein-/ausschaltbar)
     const sectionLinesGroup = L.layerGroup();
-    window.sectionLinesGroup = sectionLinesGroup; // globale Referenz für Toggle
+    window.sectionLinesGroup = sectionLinesGroup;
 
-    // Speicher für Polylines + zugehörige Kategorie‑Name
-    const polylineInfos = [];
+    function addEditorSectionLines(features) {
+        features.forEach((feature, index) => {
+            if (!feature?.points || feature.points.length < 2) return;
+            const latLngs = feature.points.map(point => [point.lat, point.lng]);
+            const color = feature.color || COLOR_PALETTE[index % COLOR_PALETTE.length];
+            const layer = feature.type === 'polygon'
+                ? L.polygon(latLngs, { color, weight: 2, opacity: 0.75, fillColor: color, fillOpacity: 0.12 })
+                : L.polyline(latLngs, { color, weight: 3, opacity: 0.85 });
+            layer.bindTooltip(feature.name || 'Unbenannt', { permanent: false, direction: 'top' });
+            sectionLinesGroup.addLayer(layer);
+        });
+    }
 
-    // Erstelle Polylines aus den Polygonen in rawCategories
-    rawCategories.forEach((cat, idx) => {
-        if (!cat.wkt) return;
-        const coords = parseWKT(cat.wkt);
-        if (!coords || coords.length === 0) return;
-        // Konvertiere [lng, lat] → [lat, lng]
-        const latLngs = coords.map(c => [c[1], c[0]]);
-        const polyline = L.polyline(latLngs, {
-            color: getColor(idx),
-            weight: 2,
-            opacity: 0.7
-        }).bindTooltip(cat.name, {permanent: false, direction: 'top'});
-        sectionLinesGroup.addLayer(polyline);
-        const info = {name: cat.name, polyline};
-        polylineInfos.push(info);
-        // Enable name editing via double-click
-        enableNameEditing(polyline, info);
-        // Enable adding vertices on click when edit mode active
-        enableVertexAdding(polyline, info);
-    });
+    function addBaseSectionLines() {
+        rawCategories.forEach((category, index) => {
+            if (!category?.wkt) return;
+            const coords = parseWKT(category.wkt);
+            if (!coords || coords.length === 0) return;
+            const latLngs = coords.map(coord => [coord[1], coord[0]]);
+            const color = COLOR_PALETTE[index % COLOR_PALETTE.length];
+            const polyline = L.polyline(latLngs, {
+                color,
+                weight: 2,
+                opacity: 0.75
+            }).bindTooltip(category.name, { permanent: false, direction: 'top' });
+            sectionLinesGroup.addLayer(polyline);
+        });
+    }
 
-    // UI‑Checkbox zum Ein-/Ausschalten der Linien
+    function getStoredEditorFeatures() {
+        try {
+            const seeded = localStorage.getItem(EDITOR_BASE_SEEDED_KEY) === '1';
+            const raw = localStorage.getItem(EDITOR_STORAGE_KEY);
+            if (seeded && raw !== null) return fromGeoJSON(JSON.parse(raw));
+        } catch (error) {
+            console.warn('Editor-Elemente konnten nicht gelesen werden:', error);
+        }
+        return null;
+    }
+
+    const editorFeatures = getStoredEditorFeatures();
+    if (editorFeatures !== null) {
+        addEditorSectionLines(editorFeatures);
+    } else {
+        addBaseSectionLines();
+    }
+    sectionLinesGroup.addTo(map);
+
+    // UI-Leiste auf der Karte: Sichtbarkeit der Abschnittslinien + zentraler Einstieg in den Karten-Editor
     const toggleContainer = document.createElement('div');
     toggleContainer.style.position = 'absolute';
     toggleContainer.style.top = '10px';
     toggleContainer.style.right = '10px';
-    toggleContainer.style.background = 'rgba(255,255,255,0.8)';
-    toggleContainer.style.padding = '5px 8px';
-    toggleContainer.style.borderRadius = '4px';
+    toggleContainer.style.background = 'rgba(255,255,255,0.9)';
+    toggleContainer.style.padding = '6px 10px';
+    toggleContainer.style.borderRadius = '6px';
     toggleContainer.style.zIndex = 1000;
+    toggleContainer.style.display = 'flex';
+    toggleContainer.style.alignItems = 'center';
+    toggleContainer.style.gap = '10px';
 
     const linesCheckbox = document.createElement('input');
     linesCheckbox.type = 'checkbox';
     linesCheckbox.id = 'toggle-section-lines';
+    linesCheckbox.checked = true;
+
     const linesLabel = document.createElement('label');
     linesLabel.htmlFor = 'toggle-section-lines';
     linesLabel.textContent = 'Abschnittslinien';
+    linesLabel.style.margin = '0';
     toggleContainer.appendChild(linesCheckbox);
     toggleContainer.appendChild(linesLabel);
 
-    // UI‑Checkbox für Editiermodus und Export‑Button
-    const editCheckbox = document.createElement('input');
-    editCheckbox.type = 'checkbox';
-    editCheckbox.id = 'edit-section-lines';
-    const editLabel = document.createElement('label');
-    editLabel.htmlFor = 'edit-section-lines';
-    editLabel.textContent = 'Editieren';
-    // Abstand zwischen den Checkboxen
-    toggleContainer.appendChild(document.createTextNode('  '));
-    toggleContainer.appendChild(editCheckbox);
-    toggleContainer.appendChild(editLabel);
-
-    // Export‑Button zum Kopieren der bearbeiteten Linien als WKT
-    const exportBtn = document.createElement('button');
-    exportBtn.type = 'button';
-    exportBtn.id = 'export-section-lines';
-    exportBtn.textContent = 'Export WKT';
-    exportBtn.style.marginLeft = '8px';
-    toggleContainer.appendChild(exportBtn);
-
-    // Funktion zum Exportieren der bearbeiteten Polylinien als WKT
-    function exportPolylinesAsWKT() {
-        const wktLines = polylineInfos.map(info => {
-            const latLngs = info.polyline.getLatLngs();
-            const coords = latLngs.map(pt => `${snapCoord(pt.lng)} ${snapCoord(pt.lat)}`).join(', ');
-            return `# ${info.name}\nPOLYGON((${coords}))`;
-        }).join('\n\n');
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(wktLines).then(() => alert('WKT in Zwischenablage.')).catch(err => prompt('WKT:', wktLines));
-        } else { prompt('WKT:', wktLines); }
-    }
-
-    exportBtn.addEventListener('click', exportPolylinesAsWKT);
-
-    // Hilfsfunktion: generiere unterschiedliche Farben
-    function getColor(idx) {
-        const palette = ['#e6194b','#3cb44b','#ffe119','#0082c8','#f58231','#911eb4','#46f0f0','#f032e6','#d2f53c','#fabebe'];
-        return palette[idx % palette.length];
-    }
-
-    // UI‑Funktion zum Editieren des Namens (Tooltip) einer Linie
-    function enableNameEditing(polyline, info) {
-        polyline.on('dblclick', () => {
-            const newName = prompt('Neuer Name für Abschnitt:', info.name);
-            if (newName !== null && newName.trim() !== '') { info.name = newName.trim(); polyline.unbindTooltip().bindTooltip(info.name, {permanent:false,direction:'top'}); }
-        });
-    }
-
-    // Aktiviert das Hinzufügen von Knoten beim Editiermodus
-    function enableVertexAdding(polyline, info) {
-        polyline.on('click', e => {
-            if (!editCheckbox.checked) return;
-            const latLngs = info.polyline.getLatLngs();
-            // Füge neuen Punkt an Ende ein (einfachere Implementierung)
-            latLngs.push(e.latlng);
-            info.polyline.setLatLngs(latLngs);
-        });
-    }
+    const editLink = document.createElement('a');
+    editLink.id = 'open-editor-from-map';
+    editLink.href = 'editor.html';
+    editLink.textContent = '✏️ Karten-Editor';
+    editLink.title = 'Abschnittslinien im Karten-Editor bearbeiten';
+    editLink.style.color = '#1f7ae0';
+    editLink.style.fontWeight = '600';
+    editLink.style.textDecoration = 'none';
+    toggleContainer.appendChild(editLink);
 
     container.parentNode.appendChild(toggleContainer);
-
-    // LayerGroup für Editier‑Marker (wird nur im Editiermodus angezeigt)
-    const editMarkersGroup = L.layerGroup();
-    window.editMarkersGroup = editMarkersGroup;
-
-    // Hilfsfunktion: Runden / Snappen von Koordinaten (6 Nachkommastellen)
-    function snapCoord(val) {
-        return Math.round(val * 1e6) / 1e6;
-    }
-
-    // Aktiviert/Deaktiviert den Editiermodus
-    editCheckbox.addEventListener('change', () => {
-        if (editCheckbox.checked) {
-            // Für jede Polyline Marker an allen Eckpunkten erzeugen
-            polylineInfos.forEach(info => {
-                const latLngs = info.polyline.getLatLngs();
-                latLngs.forEach((pt, idx) => {
-                    const marker = L.marker(pt, {draggable: true, opacity: 0.6});
-                    marker.on('drag', e => {
-                        // Live‑Update der Polyline während des Ziehens
-                        const newPos = e.latlng;
-                        latLngs[idx] = newPos;
-                        info.polyline.setLatLngs(latLngs);
-                    });
-                    marker.on('dragend', e => {
-                        // Snap‑Logik beim Loslassen
-                        const snapped = L.latLng(snapCoord(e.latlng.lat), snapCoord(e.latlng.lng));
-                        latLngs[idx] = snapped;
-                        info.polyline.setLatLngs(latLngs);
-                        marker.setLatLng(snapped);
-                    });
-                    editMarkersGroup.addLayer(marker);
-                });
-            });
-            editMarkersGroup.addTo(map);
-        } else {
-            // Editier‑Marker entfernen
-            map.removeLayer(editMarkersGroup);
-            editMarkersGroup.clearLayers();
-        }
-    });
 
     linesCheckbox.addEventListener('change', () => {
         if (linesCheckbox.checked) {
@@ -221,7 +167,7 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     window.alertIcons = icons;
     window.defaultAlertIcon = defaultAlertIcon;
 
-    console.log("✅ Leaflet Map erfolgreich initialisiert – Abschnittslinien und Editiermodus bereit");
+    console.log("✅ Leaflet Map erfolgreich initialisiert – Abschnittslinien bereit");
 
     // WICHTIG: Starte main.js erst, wenn die Karte fertig ist
     if (typeof window.startMain === 'function') {
