@@ -60,7 +60,7 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 | `app.js` | `js/app.js` | Haupt-Entry Point | map, theme, main |
 | `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung | data, ui, geometry, locale, settings, settings-ui, utils |
 | `map.js` | `js/map.js` | Leaflet Map mit direkten OpenStreetMap-Kacheln (Dark Mode per CSS-Filter auf `.leaflet-tile`, kein API-Key), Markers, Abschnittslinien-Toggle (standardmäßig ausgeblendet, Schaltfläche in der linken Navigation) | Leaflet, Turf |
-| `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification` | data, geometry, locale, settings |
+| `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification`, zentraler `escapeHtml`-Helper (XSS-Schutz) | data, geometry, locale, settings |
 | `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage, Export | - |
 | `settings-ui.js` | `js/settings-ui.js` | Einstellungsdialog inkl. Zwischenablage-Export | settings, data, locale |
 | `data.js` | `js/data.js` | WKT-Polygone, Übersetzungen | geometry |
@@ -294,6 +294,24 @@ Die Notification API wird nur genutzt, wenn der Browser sie unterstützt: `isNot
 prüft `window.Notification`, bevor eine Berechtigung angefragt oder eine Benachrichtigung erzeugt
 wird. Ist die API nicht verfügbar (z. B. ältere Browser oder nicht-sichere Kontexte), entfallen
 nur die Desktop-Benachrichtigungen; akustischer Alarm, visueller Alarm und Popup bleiben verfügbar.
+
+### XSS-Schutz (Escaping)
+
+Alle user-provided Daten aus dem Waze-Feed werden vor dem Einfügen in den DOM über den
+zentralen `escapeHtml`-Helper in `js/ui.js` HTML-escapt. Die Funktion wandelt die fünf
+HTML-spezifischen Zeichen (`&`, `<`, `>`, `"` und `'`) in harmlose Entities um und gibt
+leere oder falsche Werte als leeren String zurück.
+
+Genutzt wird der Helper von:
+
+- den Content-Buildern `buildAlertContent`, `buildJamContent` und
+  `buildIrregularityContent` (Straßen-, Stadt- und Meldungs-Typen),
+- `formatCategoryName` (Kategorie-Überschrift im Rendering),
+- `showImportantPopup` in `js/main.js` (Titel, Kategorie und Body des Benachrichtigungs-Popup),
+- dem Warnungs-Einstellungsdialog in `js/settings-ui.js` (Bereiche, Felder und Options-Labels).
+
+Damit kann aus keinem API-Feld prägendes Markup eingeschleust werden. Die Escaping-Logik ist
+durch Tests in `.github/scripts/escaping.test.mjs` abgesichert.
 
 ## 🔌 API-Integration
 

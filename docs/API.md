@@ -499,11 +499,40 @@ location /proxy.php {
 
 ### XSS Protection
 
+#### Server-Sanitization (PHP)
+
 ```php
 // Input sanitization
 $types = filter_input(INPUT_GET, 'types', FILTER_SANITIZE_SPECIAL_CHARS);
 $thumbsup = filter_input(INPUT_GET, 'thumbsup', FILTER_VALIDATE_BOOLEAN);
 ```
+
+#### Client-Sanitization (JavaScript)
+
+Alle user-provided Daten aus dem Waze-Feed (Straßen-, Stadt-, Meldungs-Typ- und
+Kategorie-Namen) werden vor dem Einfügen in den DOM über `escapeHtml()` HTML-
+escapt, damit kein prägendes Markup eingeschleust werden kann. Die zentrale
+Funktion liegt in `js/ui.js` und wird von den Content-Buildern
+(`buildAlertContent`, `buildJamContent`, `buildIrregularityContent`),
+`formatCategoryName`, dem Benachrichtigungs-Popup (`showImportantPopup` in
+`js/main.js`) sowie dem Warnungs-Einstellungsdialog (`js/settings-ui.js`)
+verwendet.
+
+```javascript
+// js/ui.js – zentraler Escaping-Helper
+function escapeHtml(unsafe) {
+  if (!unsafe) return '';
+  return String(unsafe)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+```
+
+Die Escaping-Logik ist durch Tests in `.github/scripts/escaping.test.mjs`
+abgesichert und wird in CI mit `node --test .github/scripts/*.test.mjs` ausgeführt.
 
 ---
 

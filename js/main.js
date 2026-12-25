@@ -9,7 +9,7 @@ import {
   rawCategories
 } from './data.js';
 
-import { renderUI, assignToCategory, getJamMapColor, buildAlertContent, buildJamContent, buildIrregularityContent, shouldTriggerNotification } from './ui.js';
+import { renderUI, assignToCategory, getJamMapColor, buildAlertContent, buildJamContent, buildIrregularityContent, shouldTriggerNotification, escapeHtml } from './ui.js';
 import { parseWKT } from './geometry.js';
 import { alertTypesTrans } from './data.js';
 import { debounce } from './utils.js'; 
@@ -163,12 +163,12 @@ function showImportantPopup(item, itemType, categoryName) {
     <div class="popup-content">
       <div class="popup-header">
         <img src="${icon}" alt="" style="height:28px; margin-right:10px;">
-        <strong>${title}</strong>
+        <strong>${escapeHtml(title)}</strong>
         <button class="popup-close">×</button>
       </div>
       <div class="popup-body">
-        <strong>${categoryName}</strong><br>
-        ${body}
+        <strong>${escapeHtml(categoryName)}</strong><br>
+        ${escapeHtml(body)}
       </div>
       <div class="popup-footer">
         <small>Automatisch schließen in <span id="popup-countdown">30</span> Sekunden</small>
