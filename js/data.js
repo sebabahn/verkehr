@@ -127,6 +127,14 @@ export const rawCategories = [{
         irregularities: ["SMALL", "MEDIUM", "LARGE", "HUGE"]
     }
 }, {
+    name: "Michelrieth",
+    wkt: "POLYGON((9.5190618 49.8326639,9.5316524 49.8273736,9.532527 49.8245905,9.5283222 49.823643,9.5198894 49.8242659,9.5149755 49.8280034,9.5190618 49.8326639))",
+    notifications: {
+        alerts: ["ACCIDENT", "ROAD_CLOSED", "JAM"],
+        jams: [1, 2, 3, 4, 5],
+        irregularities: ["SMALL", "MEDIUM", "LARGE", "HUGE"]
+    }
+}, {
     name: "Andere",
     wkt: "POLYGON((8.0 49.0,8.0 51.0,11.0 51.0,11.0 49.0,8.0 49.0))",
     notifications: {
