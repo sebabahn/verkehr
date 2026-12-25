@@ -5,12 +5,7 @@
 // Import für Abschnittslinien und Geometrie‑Hilfen
 import { rawCategories } from './data.js';
 import { parseWKT } from './geometry.js';
-import {
-    COLOR_PALETTE,
-    EDITOR_STORAGE_KEY,
-    EDITOR_BASE_SEEDED_KEY,
-    fromGeoJSON
-} from './editor-core.js';
+import { COLOR_PALETTE } from './editor-core.js';
 
 document.addEventListener('DOMContentLoaded', function initMap() {
     const container = document.getElementById('map-container');
@@ -42,19 +37,6 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     const sectionLinesGroup = L.layerGroup();
     window.sectionLinesGroup = sectionLinesGroup;
 
-    function addEditorSectionLines(features) {
-        features.forEach((feature, index) => {
-            if (!feature?.points || feature.points.length < 2) return;
-            const latLngs = feature.points.map(point => [point.lat, point.lng]);
-            const color = feature.color || COLOR_PALETTE[index % COLOR_PALETTE.length];
-            const layer = feature.type === 'polygon'
-                ? L.polygon(latLngs, { color, weight: 2, opacity: 0.75, fillColor: color, fillOpacity: 0.12 })
-                : L.polyline(latLngs, { color, weight: 3, opacity: 0.85 });
-            layer.bindTooltip(feature.name || 'Unbenannt', { permanent: false, direction: 'top' });
-            sectionLinesGroup.addLayer(layer);
-        });
-    }
-
     function addBaseSectionLines() {
         rawCategories.forEach((category, index) => {
             if (!category?.wkt) return;
@@ -71,23 +53,9 @@ document.addEventListener('DOMContentLoaded', function initMap() {
         });
     }
 
-    function getStoredEditorFeatures() {
-        try {
-            const seeded = localStorage.getItem(EDITOR_BASE_SEEDED_KEY) !== null;
-            const raw = localStorage.getItem(EDITOR_STORAGE_KEY);
-            if (seeded && raw !== null) return fromGeoJSON(JSON.parse(raw));
-        } catch (error) {
-            console.warn('Editor-Elemente konnten nicht gelesen werden:', error);
-        }
-        return null;
-    }
-
-    const editorFeatures = getStoredEditorFeatures();
-    if (editorFeatures !== null) {
-        addEditorSectionLines(editorFeatures);
-    } else {
-        addBaseSectionLines();
-    }
+    // Die Karte zeigt ausschließlich die Konfiguration aus js/data.js.
+    // Editor-Entwürfe im localStorage werden erst nach Export in data.js übernommen.
+    addBaseSectionLines();
     sectionLinesGroup.addTo(map);
 
     // UI-Leiste auf der Karte: Sichtbarkeit der Abschnittslinien + zentraler Einstieg in den Karten-Editor

@@ -73,14 +73,14 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen:
 ### ✏️ Grafischer Karten-Editor
 
 - Aufruf über `editor.html`, die Schaltfläche „Karten-Editor“ in der Kopfzeile oder „✏️ Karten-Editor“ direkt auf der Karte; der frühere separate „Editieren“-Modus auf der Karte ist darin aufgegangen
-- Die bestehenden Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind direkt im Editor bearbeitbar; Änderungen erscheinen danach auch auf der Verkehrskarte
+- Die bestehenden Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind direkt im Editor bearbeitbar; die Verkehrskarte zeigt ausschließlich die Konfiguration aus `js/data.js`
 - Linien und Polygone im Browser anlegen, über ziehbare Knoten bearbeiten und löschen
 - **Straßen-Snap**: Punkte rasten auf OSM-Straßen ein; Linien folgen zwischen Klickpunkten dem Straßenverlauf
 - Jedes Element besitzt einen editierbaren Namen und eine eigene, gut unterscheidbare Farbe
 - **Alphabetische Sortierung & Duplikat-Warnung:** Die Elementliste ist alphabetisch sortiert (deutsche Sortierung, numerisch); Elemente mit doppelter Bezeichnung werden mit gelbem Rahmen/Hintergrund und dem Badge **„⚠️ Doppelt“** hervorgehoben
 - Automatische Speicherung in `localStorage`; Import und Export als JSON, GeoJSON oder WKT
 - **rawCategories-Export:** erzeugt direkt den Codeblock `export const rawCategories = [...]` (inkl. `Andere`) zum Ersetzen in `js/data.js`; bestehende Warnparameter bleiben erhalten
-- „Bestand laden“ übernimmt die bestehenden Abschnittslinien und -polygone aus `js/data.js` erneut (eigene Elemente bleiben erhalten)
+- „Bestand laden“ setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `js/data.js` zurück
 
 ### ⚙️ Erweiterte Funktionen
 - Testalarm-Button für Schulungszwecke
@@ -231,6 +231,8 @@ Schlechtes Wetter sowie Stau-Level 1–5. Die Benachrichtigungswege (Ton, visuel
 Desktop) gelten global. Die Logik liegt in `js/settings.js` (Defaults pro Bereich, Validierung,
 Migration alter globaler Einstellungen) und `js/settings-ui.js` (Dialog).
 
+Bereichsnamen werden dedupliziert; gespeicherte Warnparameter bleiben auch bei umbenannten Bereichen (Schreibweise/Reihenfolge) erhalten und werden bei Änderungen an `data.js` nicht durch Standardwerte überschrieben.
+
 Standardwerte sind pro Bereich in `DEFAULT_WARNING_SETTINGS` (`js/settings.js`) hinterlegt.
 Allgemeiner Standard (auch für neu hinzugekommene Bereiche, die noch nicht in
 `DEFAULT_WARNING_SETTINGS` stehen):
@@ -359,7 +361,9 @@ Klicken Sie auf **"🌙 Dark Mode"** um zwischen Hell/Dunkel zu wechseln.
 **"✏️ Karten-Editor"** direkt auf der Karte oder unter `editor.html`. Der frühere separate
 Schalter „Editieren“ auf der Karte ist in diesem Editor aufgegangen. Die bestehenden
 Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind
-direkt bearbeitbar; gespeicherte Änderungen erscheinen auch auf der Verkehrskarte. Dort
+direkt bearbeitbar. Die Verkehrskarte zeigt ausschließlich die Konfiguration aus
+`js/data.js`; bearbeitete Elemente übernimmst du über **„📋 rawCategories“** in `data.js`
+und ein anschließendes Deployment. Dort
 können Sie Linien und Polygone zeichnen, über ziehbare Knoten bearbeiten, umbenennen,
 umfärben und löschen:
 
@@ -382,7 +386,7 @@ umfärben und löschen:
   `notifications` werden anhand der Bestands-ID bzw. des Namens übernommen, neue Elemente
   erhalten die Standard-Warnparameter; die Kategorie „Andere“ wird automatisch angehängt.
   Linien werden dabei als `LINESTRING(...)` exportiert und vom Dashboard ausgewertet.
-  **„Bestand laden“** übernimmt die bestehenden Abschnittslinien und -polygone aus `js/data.js` und behält eigene Elemente bei. Änderungen an `data.js` werden beim nächsten Öffnen des Editors automatisch anhand einer Signatur erkannt und die Bestandselemente aktualisiert.
+  **„Bestand laden“** setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `js/data.js` zurück. Ändert sich `data.js` (Deployment), werden lokale Editor-Entwürfe verworfen und der Editor startet mit genau der Konfiguration – so entstehen keine zusätzlichen Linien oder Polygone.
 
 Die Straßendaten für den Snap werden über `roads.php` aus OpenStreetMap geladen und
 serverseitig zwischengespeichert. Primär nutzt `roads.php` die offizielle OSM-API

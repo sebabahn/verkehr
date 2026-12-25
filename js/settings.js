@@ -21,11 +21,6 @@ const GENERAL_AREA_SETTINGS = Object.freeze({
 
 export const DEFAULT_WARNING_SETTINGS = Object.freeze({
   areas: Object.freeze({
-    'A3 AS Altfeld -> Kohlsberg Nord (F)': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
-      weather: true,
-      jams: Object.freeze([3, 4, 5])
-    }),
     'Bettingen - Altfeld (F)': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
       weather: true,
@@ -61,17 +56,17 @@ export const DEFAULT_WARNING_SETTINGS = Object.freeze({
       weather: true,
       jams: Object.freeze([3, 4, 5])
     }),
+    'A3 Kohlsberg Nord -> Rettungszufahrt (F)': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
+      weather: true,
+      jams: Object.freeze([3, 4, 5])
+    }),
     'A3 AS Altfeld -> AS Bettingen (Wü)': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
       weather: true,
       jams: Object.freeze([3, 4, 5])
     }),
     'A3 AS Bettingen -> AS Altfeld (F)': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
-      weather: true,
-      jams: Object.freeze([3, 4, 5])
-    }),
-    'A3 Kohlsberg Nord -> Rettungszufahrt (F)': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
       weather: true,
       jams: Object.freeze([3, 4, 5])
@@ -157,6 +152,90 @@ function getDefaultAreaSettings(areaName) {
   return DEFAULT_WARNING_SETTINGS.areas[areaName] || GENERAL_AREA_SETTINGS;
 }
 
+function canonicalAreaName(name) {
+  return String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s*(?:->|→|–|—|-)\s*/g, ' ')
+    .replace(/\s+/g, ' ');
+}
+
+function directionOf(name) {
+  const match = String(name || '').trim().match(/\((f|w|wü|wu|wue)\)\s*$/i);
+  if (!match) return null;
+  return match[1].toLowerCase().replace('wue', 'wü').replace('wu', 'wü');
+}
+
+function areaTokens(name) {
+  return canonicalAreaName(name)
+    .replace(/[()]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function findSimilarStoredKey(rawKeys, usedKeys, areaName) {
+  const tokens = new Set(areaTokens(areaName));
+  const direction = directionOf(areaName);
+  let bestKey = null;
+  let bestScore = 0;
+  let tied = false;
+
+  for (const key of rawKeys) {
+    if (usedKeys.has(key)) continue;
+    const keyDirection = directionOf(key);
+    if (direction && keyDirection && direction !== keyDirection) continue;
+    const keyTokens = new Set(areaTokens(key));
+    let intersection = 0;
+    for (const token of tokens) {
+      if (keyTokens.has(token)) intersection++;
+    }
+    const union = tokens.size + keyTokens.size - intersection;
+    const score = union > 0 ? intersection / union : 0;
+    if (score > bestScore + 1e-9) {
+      bestScore = score;
+      bestKey = key;
+      tied = false;
+    } else if (bestKey && Math.abs(score - bestScore) < 1e-9) {
+      tied = true;
+    }
+  }
+
+  if (bestKey && !tied && bestScore >= 0.65) {
+    usedKeys.add(bestKey);
+    return bestKey;
+  }
+  return null;
+}
+
+function findStoredArea(rawAreas, rawKeys, usedKeys, areaName, index, allowPositional) {
+  if (Object.prototype.hasOwnProperty.call(rawAreas, areaName) && !usedKeys.has(areaName)) {
+    usedKeys.add(areaName);
+    return rawAreas[areaName];
+  }
+
+  const canonical = canonicalAreaName(areaName);
+  const fuzzyMatches = rawKeys.filter(key => !usedKeys.has(key) && canonicalAreaName(key) === canonical);
+  if (fuzzyMatches.length === 1) {
+    usedKeys.add(fuzzyMatches[0]);
+    return rawAreas[fuzzyMatches[0]];
+  }
+
+  const similarKey = findSimilarStoredKey(rawKeys, usedKeys, areaName);
+  if (similarKey !== null) {
+    return rawAreas[similarKey];
+  }
+
+  if (allowPositional) {
+    const candidateKey = rawKeys[index];
+    if (candidateKey !== undefined && !usedKeys.has(candidateKey)) {
+      usedKeys.add(candidateKey);
+      return rawAreas[candidateKey];
+    }
+  }
+
+  return undefined;
+}
+
 function normalizeMethods(rawMethods, fallbackMethods) {
   const source = rawMethods && typeof rawMethods === 'object' && !Array.isArray(rawMethods) ? rawMethods : {};
   const methods = {};
@@ -184,9 +263,15 @@ export function normalizeWarningSettings(raw) {
 
   if (rawAreas) {
     const areas = {};
-    for (const areaName of WARNING_AREA_NAMES) {
-      areas[areaName] = normalizeAreaSettings(rawAreas[areaName], getDefaultAreaSettings(areaName));
-    }
+    const rawKeys = Object.keys(rawAreas);
+    const usedKeys = new Set();
+    // Umbenannte Bereiche behalten ihre gespeicherten Warnparameter über
+    // Schreibweisen-Abgleich bzw. Positionszuordnung bei gleicher Bereichsanzahl.
+    const allowPositional = rawKeys.length === WARNING_AREA_NAMES.length;
+    WARNING_AREA_NAMES.forEach((areaName, index) => {
+      const storedArea = findStoredArea(rawAreas, rawKeys, usedKeys, areaName, index, allowPositional);
+      areas[areaName] = normalizeAreaSettings(storedArea, getDefaultAreaSettings(areaName));
+    });
     return { areas, methods };
   }
 
