@@ -24,6 +24,19 @@ import {
 } from './settings.js';
 
 // ================================================
+// HTML Escaping (XSS Protection)
+// ================================================
+function escapeHtml(unsafe) {
+  if (!unsafe) return '';
+  return String(unsafe)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// ================================================
 // Formatierungen
 // ================================================
 function formatDate(millis) {
@@ -83,19 +96,19 @@ function buildAlertContent(d) {
   else if (d.type === 'ROAD_CLOSED') iconFile = '../assets/sperrung.png';
   else if (d.type === 'HAZARD') iconFile = '../assets/hazard.png';
 
-  const iconHtml = iconFile ? `<img src="${iconFile}" alt="${typeText}" style="height:1.2em; margin-right:6px;">` : '';
+  const iconHtml = iconFile ? `<img src="${iconFile}" alt="${escapeHtml(typeText)}" style="height:1.2em; margin-right:6px;">` : '';
   const thumbsUp = (d.numberOfThumbsUp && d.numberOfThumbsUp > 0)
-    ? `<span style="margin-left:8px; color:#e74c3c; font-weight:bold;">👍 ${d.numberOfThumbsUp}</span>`
+    ? `<span style="margin-left:8px; color:#e74c3c; font-weight:bold;">👍 ${escapeHtml(d.numberOfThumbsUp)}</span>`
     : '';
 
   return `
-    <div class="report-title">${iconHtml}${typeText}${thumbsUp}</div>
+    <div class="report-title">${iconHtml}${escapeHtml(typeText)}${thumbsUp}</div>
     <div class="report-grid">
-      <span>Ort:</span> <strong>${d.street || 'N/A'}, ${d.city || 'N/A'}</strong>
+      <span>Ort:</span> <strong>${escapeHtml(d.street || 'N/A')}, ${escapeHtml(d.city || 'N/A')}</strong>
       <span>Zeitstempel:</span> <strong>${formatDate(d.pubMillis)}</strong>
-      <span>Subtype:</span> <strong>${subtypeText}</strong>
-      <span>Ausrichtung:</span> <strong>${d.magvar != null ? d.magvar + '°' : 'N/A'}</strong>
-      <span>Zuverlässigkeit:</span> <strong>${d.confidence || 'N/A'}</strong>
+      <span>Subtype:</span> <strong>${escapeHtml(subtypeText)}</strong>
+      <span>Ausrichtung:</span> <strong>${d.magvar != null ? escapeHtml(d.magvar + '°') : 'N/A'}</strong>
+      <span>Zuverlässigkeit:</span> <strong>${escapeHtml(d.confidence || 'N/A')}</strong>
     </div>
   `;
 }
@@ -105,12 +118,12 @@ function buildJamContent(d) {
   const iconFile = d.level === 5 ? '../assets/sperrung.png' : '../assets/stau.png';
 
   return `
-    <div class="report-title"><img src="${iconFile}" alt="${titleText}" style="height:1.2em; margin-right:6px;">${titleText}</div>
+    <div class="report-title"><img src="${iconFile}" alt="${escapeHtml(titleText)}" style="height:1.2em; margin-right:6px;">${escapeHtml(titleText)}</div>
     <div class="report-grid">
-      <span>Ort:</span> <strong>${d.street || 'N/A'}, ${d.city || 'N/A'}</strong>
+      <span>Ort:</span> <strong>${escapeHtml(d.street || 'N/A')}, ${escapeHtml(d.city || 'N/A')}</strong>
       <span>Zeitstempel:</span> <strong>${formatDate(d.pubMillis)}</strong>
-      <span>Länge:</span> <strong>${d.length} m</strong>
-      <span>Geschwindigkeit:</span> <strong>${d.speedKMH} km/h</strong>
+      <span>Länge:</span> <strong>${escapeHtml(d.length)} m</strong>
+      <span>Geschwindigkeit:</span> <strong>${escapeHtml(d.speedKMH)} km/h</strong>
       <span>Verzögerung:</span> <strong>${d.delay > -1 ? Math.round(d.delay / 60) + ' min' : 'N/A'}</strong>
     </div>
   `;
@@ -120,14 +133,14 @@ function buildIrregularityContent(d) {
   const typeText = irrTypesTrans[d.type] || d.type;
 
   return `
-    <div class="report-title">${typeText}</div>
+    <div class="report-title">${escapeHtml(typeText)}</div>
     <div class="report-grid">
-      <span>Ort:</span> <strong>${d.street || 'N/A'}, ${d.city || 'N/A'}</strong>
+      <span>Ort:</span> <strong>${escapeHtml(d.street || 'N/A')}, ${escapeHtml(d.city || 'N/A')}</strong>
       <span>Zeitstempel:</span> <strong>${formatDate(d.updateDateMillis)}</strong>
-      <span>Länge:</span> <strong>${d.length} m</strong>
-      <span>Geschwindigkeit:</span> <strong>${d.speed ? Math.round(d.speed) : 0} km/h</strong>
-      <span>Verzögerung:</span> <strong>${Math.round(d.delaySeconds / 60)} min</strong>
-      <span>Fahrer / Alerts:</span> <strong>${d.driversCount || 0} / ${d.alertsCount || 0}</strong>
+      <span>Länge:</span> <strong>${escapeHtml(d.length)} m</strong>
+      <span>Geschwindigkeit:</span> <strong>${escapeHtml(d.speed ? Math.round(d.speed) : 0)} km/h</strong>
+      <span>Verzögerung:</span> <strong>${escapeHtml(Math.round(d.delaySeconds / 60))} min</strong>
+      <span>Fahrer / Alerts:</span> <strong>${escapeHtml(d.driversCount || 0)} / ${escapeHtml(d.alertsCount || 0)}</strong>
     </div>
   `;
 }
@@ -351,6 +364,7 @@ function renderUI(categories) {
 // EINZIGER Export-Block
 // ================================================
 export {
+  escapeHtml,
   formatDate,
   getJamColorClass,
   getJamMapColor,
