@@ -34,19 +34,24 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     const polylineInfos = [];
 
     // Erstelle Polylines aus den Polygonen in rawCategories
-    rawCategories.forEach(cat => {
+    rawCategories.forEach((cat, idx) => {
         if (!cat.wkt) return;
         const coords = parseWKT(cat.wkt);
         if (!coords || coords.length === 0) return;
         // Konvertiere [lng, lat] → [lat, lng]
         const latLngs = coords.map(c => [c[1], c[0]]);
         const polyline = L.polyline(latLngs, {
-            color: '#0066ff',
+            color: getColor(idx),
             weight: 2,
             opacity: 0.7
         }).bindTooltip(cat.name, {permanent: false, direction: 'top'});
         sectionLinesGroup.addLayer(polyline);
-        polylineInfos.push({name: cat.name, polyline});
+        const info = {name: cat.name, polyline};
+        polylineInfos.push(info);
+        // Enable name editing via double-click
+        enableNameEditing(polyline, info);
+        // Enable adding vertices on click when edit mode active
+        enableVertexAdding(polyline, info);
     });
 
     // UI‑Checkbox zum Ein-/Ausschalten der Linien
@@ -92,25 +97,40 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     function exportPolylinesAsWKT() {
         const wktLines = polylineInfos.map(info => {
             const latLngs = info.polyline.getLatLngs();
-            // Snap coordinates und konvertiere zu lng lat Reihenfolge
             const coords = latLngs.map(pt => `${snapCoord(pt.lng)} ${snapCoord(pt.lat)}`).join(', ');
             return `# ${info.name}\nPOLYGON((${coords}))`;
         }).join('\n\n');
-        // Kopiere in die Zwischenablage, falls verfügbar
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(wktLines).then(() => {
-                alert('WKT wurde in die Zwischenablage kopiert.');
-            }).catch(err => {
-                console.warn('Kopieren fehlgeschlagen:', err);
-                prompt('WKT (kopiere manuell):', wktLines);
-            });
-        } else {
-            // Fallback: Prompt zum Kopieren
-            prompt('WKT (kopiere manuell):', wktLines);
-        }
+            navigator.clipboard.writeText(wktLines).then(() => alert('WKT in Zwischenablage.')).catch(err => prompt('WKT:', wktLines));
+        } else { prompt('WKT:', wktLines); }
     }
 
     exportBtn.addEventListener('click', exportPolylinesAsWKT);
+
+    // Hilfsfunktion: generiere unterschiedliche Farben
+    function getColor(idx) {
+        const palette = ['#e6194b','#3cb44b','#ffe119','#0082c8','#f58231','#911eb4','#46f0f0','#f032e6','#d2f53c','#fabebe'];
+        return palette[idx % palette.length];
+    }
+
+    // UI‑Funktion zum Editieren des Namens (Tooltip) einer Linie
+    function enableNameEditing(polyline, info) {
+        polyline.on('dblclick', () => {
+            const newName = prompt('Neuer Name für Abschnitt:', info.name);
+            if (newName !== null && newName.trim() !== '') { info.name = newName.trim(); polyline.unbindTooltip().bindTooltip(info.name, {permanent:false,direction:'top'}); }
+        });
+    }
+
+    // Aktiviert das Hinzufügen von Knoten beim Editiermodus
+    function enableVertexAdding(polyline, info) {
+        polyline.on('click', e => {
+            if (!editCheckbox.checked) return;
+            const latLngs = info.polyline.getLatLngs();
+            // Füge neuen Punkt an Ende ein (einfachere Implementierung)
+            latLngs.push(e.latlng);
+            info.polyline.setLatLngs(latLngs);
+        });
+    }
 
     container.parentNode.appendChild(toggleContainer);
 
