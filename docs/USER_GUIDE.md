@@ -132,15 +132,16 @@ Die Liste zeigt aktuelle Meldungen sortiert nach:
 
 **Verwendung:**
 1. Klicken Sie auf **"⚙️ Warnungen"** in der Kopfzeile
-2. Wählen Sie die gewünschten Optionen:
-   - **Meldungen:** Unfall, Sperrung, Stau (Meldung), Baustelle, Gefahr (sonstige) sowie **Schlechtes Wetter** (Wetterwarnungen wie Nebel, Starkregen, Schnee, Hagel oder Blitzeis)
-   - **Stau-Level:** Level 1 (Zähfließender Verkehr) bis Level 5 (Sperrung)
-   - **Benachrichtigungswege:** Akustischer Alarm, visueller Alarm, Popup, Desktop-Benachrichtigung
-3. Klicken Sie auf **"Speichern"**
-4. Mit **"Standard wiederherstellen"** setzen Sie die Einstellungen zurück
-5. Schließen mit **"×"**, Klick außerhalb des Dialogs oder **ESC**
+2. In der **Warnmatrix** kreuzen Sie pro Bereich an, was dort einen Alarm auslösen soll:
+   - **Zeilen (Bereiche):** jeder angelegte Bereich (z. B. Bettingen – Altfeld, St 2312, Bischbrunn) sowie **„Außerhalb der Bereiche“** für Meldungen, die keinem Bereich zugeordnet werden können
+   - **Spalten (Meldungen):** Unfall, Sperrung, Stau (Meldung), Baustelle, Gefahr (sonstige) sowie **Schlechtes Wetter** (Wetterwarnungen wie Nebel, Starkregen, Schnee, Hagel oder Blitzeis)
+   - **Spalten (Stau-Level):** Level 1 (Zähfließender Verkehr) bis Level 5 (Sperrung)
+3. Unter **Benachrichtigungswege** wählen Sie global, wie informiert wird: Akustischer Alarm, visueller Alarm, Popup, Desktop-Benachrichtigung
+4. Klicken Sie auf **"Speichern"**
+5. Mit **"Standard wiederherstellen"** setzen Sie die Einstellungen zurück
+6. Schließen mit **"×"**, Klick außerhalb des Dialogs oder **ESC**
 
-Die Auswahl wird in `localStorage` unter dem Key `warningSettings` gespeichert.
+Die Auswahl wird in `localStorage` unter dem Key `warningSettings` gespeichert – pro Bereich mit den Einstellungen `alerts`, `weather` und `jams` sowie global `methods`.
 
 ### 📋 Warnparameter exportieren
 
@@ -153,8 +154,9 @@ Die aktuell im Dialog gewählten Warnparameter lassen sich als fertiger Block
 4. Den kopierten Block in `js/settings.js` einfügen und damit das bestehende
    `DEFAULT_WARNING_SETTINGS`-Objekt ersetzen
 
-Der Export enthält die normalisierten Warnparameter (`alerts`, `weather`, `jams`, `methods`) als
-`Object.freeze`-Codeblock. Es werden keine Anmeldedaten benötigt und nichts an einen Server gesendet.
+Der Export enthält die normalisierten Warnparameter pro Bereich (`areas` mit `alerts`, `weather`, `jams`)
+und die globalen `methods` als `Object.freeze`-Codeblock. Es werden keine Anmeldedaten benötigt und
+nichts an einen Server gesendet.
 
 ---
 
@@ -162,19 +164,21 @@ Der Export enthält die normalisierten Warnparameter (`alerts`, `weather`, `jams
 
 ### Alarm-Auslöser
 
-Welche Meldungen einen Alarm auslösen, legen Sie über **"⚙️ Warnungen"** fest (siehe
-[Einstellungen](#einstellungen)). Ein Alarm wird nur ausgelöst, wenn die Meldung den
-eingestellten Kriterien entspricht:
+Welche Meldungen einen Alarm auslösen, legen Sie pro Bereich über die **Warnmatrix** unter
+**"⚙️ Warnungen"** fest (siehe [Einstellungen](#einstellungen)). Eine Meldung wird dem Bereich
+zugeordnet, in dessen Fläche sie liegt; alles andere fällt unter **„Außerhalb der Bereiche“**.
+Ein Alarm wird nur ausgelöst, wenn die Meldung den Kriterien ihres Bereichs entspricht:
 
-| Typ | Bedingung |
-|-----|-----------|
-| **Alerts (Unfall, Sperrung, Baustelle, Gefahr)** | Typ ist in den Warnparametern aktiviert |
-| **Schlechtes Wetter** | HAZARD-Wetterwarnung (`HAZARD_WEATHER*`, `HAZARD_ON_ROAD_ICE`) und Schalter „Schlechtes Wetter“ ist aktiv |
-| **Stau-Meldung** | Alert-Typ `JAM` ist aktiviert |
-| **Jams (Staus)** | Stau-Level ist in den Warnparametern aktiviert |
+| Typ | Bedingung im Bereich |
+|-----|----------------------|
+| **Alerts (Unfall, Sperrung, Baustelle, Gefahr)** | Typ ist in der Zeile des Bereichs angekreuzt |
+| **Schlechtes Wetter** | HAZARD-Wetterwarnung (`HAZARD_WEATHER*`, `HAZARD_ON_ROAD_ICE`) und „Schlechtes Wetter“ ist in der Zeile des Bereichs angekreuzt |
+| **Stau-Meldung** | Alert-Typ `JAM` ist in der Zeile des Bereichs angekreuzt |
+| **Jams (Staus)** | Stau-Level ist in der Zeile des Bereichs angekreuzt |
 
-**Standardwerte:** Unfall (`ACCIDENT`) und Sperrung (`ROAD_CLOSED`), Stau-Level 3, 4 und 5,
-schlechtes Wetter aus – alle Benachrichtigungswege (Ton, visuell, Popup, Desktop) an.
+**Standardwerte (alle Bereiche inkl. „Außerhalb der Bereiche“):** Unfall, Sperrung, Stau-Meldung
+und Gefahr, Stau-Level 3, 4 und 5, schlechtes Wetter aus – alle Benachrichtigungswege (Ton, visuell,
+Popup, Desktop) an.
 
 ### Alarm-Features
 
@@ -254,9 +258,18 @@ Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachr
 
 ```json
 {
-  "alerts": ["ACCIDENT", "ROAD_CLOSED"],
-  "weather": false,
-  "jams": [5],
+  "areas": {
+    "St 2312": {
+      "alerts": ["ACCIDENT", "ROAD_CLOSED", "JAM", "HAZARD"],
+      "weather": false,
+      "jams": [3, 4, 5]
+    },
+    "Andere": {
+      "alerts": ["ACCIDENT", "ROAD_CLOSED", "JAM", "HAZARD"],
+      "weather": false,
+      "jams": [3, 4, 5]
+    }
+  },
   "methods": {
     "sound": true,
     "visual": true,
@@ -266,12 +279,15 @@ Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachr
 }
 ```
 
-- `alerts`: beliebige Teilmenge aus `ACCIDENT`, `ROAD_CLOSED`, `JAM`, `CONSTRUCTION`, `HAZARD`
-- `weather`: `true` aktiviert Alarm bei HAZARD-Wetterwarnungen (`HAZARD_WEATHER*`, `HAZARD_ON_ROAD_ICE`)
-- `jams`: beliebige Teilmenge aus `1`–`5`
-- `methods`: Benachrichtigungswege (`sound`, `visual`, `popup`, `desktop`)
+- `areas`: Objekt pro Bereich (alle Namen aus `rawCategories`, inkl. `Andere` für außerhalb der Bereiche)
+  - `alerts`: beliebige Teilmenge aus `ACCIDENT`, `ROAD_CLOSED`, `JAM`, `CONSTRUCTION`, `HAZARD`
+  - `weather`: `true` aktiviert Alarm bei HAZARD-Wetterwarnungen (`HAZARD_WEATHER*`, `HAZARD_ON_ROAD_ICE`)
+  - `jams`: beliebige Teilmenge aus `1`–`5`
+- `methods`: globale Benachrichtigungswege (`sound`, `visual`, `popup`, `desktop`)
 
 Ungültige oder fehlende Werte werden beim Laden automatisch durch sichere Standardwerte ersetzt.
+Ältere gespeicherte Einstellungen ohne `areas` (globales Format) werden automatisch auf alle Bereiche
+übernommen.
 
 ### Einstellungen ändern
 

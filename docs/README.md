@@ -113,7 +113,7 @@ verkehr/
 - Visueller Alarm (roter Blitz)
 - Popup mit automatischem Schließen
 - Desktop-Benachrichtigungen
-- Warnparameter über UI einstellbar (Alert-Typen, schlechtes Wetter, Stau-Level, Benachrichtigungswege)
+- Warnmatrix über UI einstellbar: pro Bereich (inkl. „Außerhalb der Bereiche“) individuelle Auswahl von Meldungstypen, schlechtem Wetter und Stau-Leveln; Benachrichtigungswege global
 - Warnparameter-Export als `DEFAULT_WARNING_SETTINGS`-Codeblock in die Zwischenablage (lokal, ohne Anmeldung)
 - Testalarm-Button (nutzt die eingestellten Benachrichtigungswege)
 

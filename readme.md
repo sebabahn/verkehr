@@ -48,7 +48,7 @@ Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen un
 - **Akustischer Alarm** (3x Piep-Signal)
 - **Visueller Alarm** (roter Bildschirm-Blitz + Popup-Puls)
 - **Desktop-Benachrichtigungen** (Browser-Berechtigung)
-- **Warnparameter über UI einstellbar** (⚙️ Warnungen): Alert-Typen (Unfall, Sperrung, Stau-Meldung, Baustelle, Gefahr), schlechtes Wetter, Stau-Level 1–5 und Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop)
+- **Warnmatrix über UI einstellbar** (⚙️ Warnungen): pro Bereich (inkl. „Außerhalb der Bereiche“) individuell ankreuzen, welche Meldungen (Unfall, Sperrung, Stau-Meldung, Baustelle, Gefahr), schlechtes Wetter und Stau-Level 1–5 alarmieren; Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop) global
 - Einstellungen werden in `localStorage` (`warningSettings`) gespeichert
 - **Export:** Warnparameter als direkt einfügbaren `DEFAULT_WARNING_SETTINGS`-Codeblock in die Zwischenablage kopieren (ohne Server, ohne Anmeldung)
 
@@ -201,15 +201,18 @@ export const rawCategories = [{
 }];
 ```
 
-### Warnparameter anpassen
+### Warnparameter anpassen (Warnmatrix)
 
-Die Warnparameter werden nicht mehr pro Kategorie im Code gepflegt, sondern über den Button
+Die Warnparameter werden pro Bereich als **Matrix** (Tabelle mit Kästchen) über den Button
 **„⚙️ Warnungen“** im Dashboard eingestellt und in `localStorage` unter dem Key `warningSettings`
-gespeichert. Die Logik liegt in `js/settings.js` (Speicherung/Validierung, Defaults) und
-`js/settings-ui.js` (Einstellungsdialog).
+gespeichert. Zeilen sind alle Bereiche aus `js/data.js` (`rawCategories`) plus **„Außerhalb der
+Bereiche“** (`Andere`); Spalten sind Unfall, Sperrung, Stau-Meldung, Baustelle, Gefahr (sonstige),
+Schlechtes Wetter sowie Stau-Level 1–5. Die Benachrichtigungswege (Ton, visueller Alarm, Popup,
+Desktop) gelten global. Die Logik liegt in `js/settings.js` (Defaults pro Bereich, Validierung,
+Migration alter globaler Einstellungen) und `js/settings-ui.js` (Dialog).
 
-Standardwerte:
-- Meldungen: Unfall (`ACCIDENT`), Sperrung (`ROAD_CLOSED`)
+Standardwerte (für jeden Bereich inkl. „Außerhalb der Bereiche“):
+- Meldungen: Unfall (`ACCIDENT`), Sperrung (`ROAD_CLOSED`), Stau-Meldung (`JAM`), Gefahr (`HAZARD`)
 - Schlechtes Wetter: aus (`HAZARD_WEATHER*` und `HAZARD_ON_ROAD_ICE`)
 - Stau-Level: 3, 4 und 5
 - Benachrichtigungswege: Ton, visueller Alarm, Popup und Desktop-Benachrichtigung aktiv
@@ -217,10 +220,10 @@ Standardwerte:
 ### Warnparameter exportieren
 
 Im Abschnitt **„Export“** des Dialogs kopiert **„📋 DEFAULT_WARNING_SETTINGS kopieren“** die aktuell
-gewählten Warnparameter als fertigen Codeblock `export const DEFAULT_WARNING_SETTINGS = Object.freeze({...});`
-in die Zwischenablage. Der Block kann direkt in `js/settings.js` anstelle des bestehenden
-`DEFAULT_WARNING_SETTINGS`-Objekts eingefügt werden. Das funktioniert lokal über die Clipboard-API
-(mit Textarea-Fallback) – ohne Server-Speicherung und ohne Anmeldung.
+gewählte Warnmatrix als fertigen Codeblock `export const DEFAULT_WARNING_SETTINGS = Object.freeze({...});`
+mit einem `areas`-Objekt pro Bereich in die Zwischenablage. Der Block kann direkt in `js/settings.js`
+anstelle des bestehenden `DEFAULT_WARNING_SETTINGS`-Objekts eingefügt werden. Das funktioniert lokal
+über die Clipboard-API (mit Textarea-Fallback) – ohne Server-Speicherung und ohne Anmeldung.
 
 ### Refresh-Intervall konfigurieren
 
@@ -300,9 +303,10 @@ verkehr/
 
 ### Warnungen einstellen
 
-Klicken Sie auf **"⚙️ Warnungen"**, wählen Sie aus, wann (Meldungstypen, schlechtes Wetter,
-Stau-Level) und wie (Ton, visueller Alarm, Popup, Desktop-Benachrichtigung) Sie informiert werden,
-und bestätigen Sie mit **"Speichern"**. Mit **"Standard wiederherstellen"** lassen sich die
+Klicken Sie auf **"⚙️ Warnungen"** und kreuzen Sie in der Warnmatrix pro Bereich (inkl. „Außerhalb
+der Bereiche“) an, welche Meldungen, schlechtes Wetter und Stau-Level alarmieren. Die
+Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop-Benachrichtigung) gelten global.
+Bestätigen Sie mit **"Speichern"**; mit **"Standard wiederherstellen"** lassen sich die
 Standardwerte zurücksetzen.
 
 ### Testalarm

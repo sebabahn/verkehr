@@ -558,7 +558,7 @@ body.map-expanded #map-container {
 
 .settings-dialog {
   width: 100%;
-  max-width: 480px;
+  max-width: 960px;
   max-height: 88vh;
   overflow-y: auto;
   box-sizing: border-box;
@@ -694,6 +694,97 @@ body.map-expanded #map-container {
 .settings-reset-btn:hover {
   background: var(--detailsHover);
   border-color: #4a90e2;
+}
+
+.settings-matrix-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.settings-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85em;
+}
+
+.settings-matrix th,
+.settings-matrix td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  text-align: center;
+}
+
+.settings-matrix th:last-child,
+.settings-matrix td:last-child {
+  border-right: none;
+}
+
+.settings-matrix tbody tr:last-child th,
+.settings-matrix tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.settings-matrix thead th {
+  background: var(--bg-body);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.settings-matrix-area-head {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  min-width: 150px;
+  text-align: left !important;
+}
+
+.settings-matrix-group {
+  text-align: center !important;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-matrix-col {
+  min-width: 52px;
+  vertical-align: bottom;
+}
+
+.settings-matrix-col-label {
+  display: block;
+  font-size: 0.86em;
+  line-height: 1.15;
+}
+
+.settings-matrix tbody th[scope="row"] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 150px;
+  max-width: 230px;
+  text-align: left;
+  font-weight: 500;
+  background: var(--bg-list);
+  white-space: normal;
+}
+
+.settings-matrix tbody tr:hover th[scope="row"],
+.settings-matrix tbody tr:hover td {
+  background: var(--detailsHover);
+}
+
+.settings-matrix-cell {
+  min-width: 44px;
+}
+
+.settings-matrix-cell input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--info);
+  cursor: pointer;
+  vertical-align: middle;
 }
 
 .settings-export-group .settings-hint {
