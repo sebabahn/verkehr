@@ -18,7 +18,9 @@ import {
   toGeoJSON,
   fromGeoJSON,
   toWKT,
-  exportWKT
+  exportWKT,
+  serializeRawCategories,
+  DEFAULT_NOTIFICATIONS
 } from '../../js/editor-core.js';
 
 function makeGraph() {
@@ -212,4 +214,66 @@ test('GeoJSON- und WKT-Exporte sind konsistent und importierbar', () => {
   assert.equal(toWKT(line), 'LINESTRING (9.5 49.8, 9.501 49.801)');
   assert.match(toWKT(polygon), /^POLYGON \(\(9\.5 49\.8, .*9\.5 49\.8\)\)$/);
   assert.match(exportWKT([line, polygon]), /# Linie A\nLINESTRING/);
+});
+
+
+test('serializeRawCategories erzeugt direkt ersetzbaren rawCategories-Block', () => {
+  const existing = [
+    {
+      name: 'Bestand A',
+      wkt: 'POLYGON((9.5 49.8,9.501 49.8,9.501 49.801,9.5 49.8))',
+      notifications: {
+        alerts: ['ACCIDENT', 'ROAD_CLOSED'],
+        jams: [5],
+        irregularities: ['HUGE']
+      }
+    },
+    {
+      name: 'Andere',
+      wkt: 'POLYGON((8.0 49.0,8.0 51.0,11.0 51.0,11.0 49.0,8.0 49.0))',
+      notifications: { alerts: [], jams: [], irregularities: [] }
+    }
+  ];
+  const features = [
+    {
+      id: 'bestand-1',
+      type: 'polygon',
+      name: 'Umbenannter Abschnitt "A"',
+      color: '#e6194b',
+      points: [
+        { lat: 49.8, lng: 9.5 },
+        { lat: 49.8, lng: 9.501 },
+        { lat: 49.801, lng: 9.501 }
+      ]
+    },
+    {
+      id: 'line-1',
+      type: 'line',
+      name: 'Neue Straßenlinie',
+      color: '#3cb44b',
+      points: [{ lat: 49.8, lng: 9.5 }, { lat: 49.801, lng: 9.501 }]
+    }
+  ];
+
+  const code = serializeRawCategories(features, existing);
+  assert.match(code, /^export const rawCategories = \[\{/);
+  assert.match(code, /LINESTRING\(9\.5 49\.8,9\.501 49\.801\)/);
+  assert.match(code, /POLYGON\(\(9\.5 49\.8,9\.501 49\.8,9\.501 49\.801,9\.5 49\.8\)\)/);
+  assert.match(code, /Umbenannter Abschnitt \\"A\\"/);
+  assert.match(code, /alerts: \["ACCIDENT", "ROAD_CLOSED"\]/);
+  assert.match(code, /jams: \[5\]/);
+
+  const categories = new Function(code.replace(/^export const rawCategories = /, 'return '))();
+  assert.equal(categories.length, 3);
+  assert.equal(categories[0].name, 'Umbenannter Abschnitt "A"');
+  assert.deepEqual(categories[0].notifications, existing[0].notifications);
+  assert.equal(categories[1].name, 'Neue Straßenlinie');
+  assert.match(categories[1].wkt, /^LINESTRING\(/);
+  assert.deepEqual(categories[1].notifications, {
+    alerts: [...DEFAULT_NOTIFICATIONS.alerts],
+    jams: [...DEFAULT_NOTIFICATIONS.jams],
+    irregularities: [...DEFAULT_NOTIFICATIONS.irregularities]
+  });
+  assert.equal(categories[2].name, 'Andere');
+  assert.deepEqual(categories[2].notifications, { alerts: [], jams: [], irregularities: [] });
 });

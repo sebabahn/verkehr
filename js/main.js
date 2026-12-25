@@ -543,11 +543,16 @@ function initApp() {
 
   appState.bigPolygonCoords = parseWKT(bigPolygonWKT);
 
-  appState.categories = rawCategories.map(cat => ({
-    name: cat.name,
-    coords: parseWKT(cat.wkt),
-    items: { alerts: [], jams: [], irregularities: [] }
-  }));
+  appState.categories = rawCategories.map(cat => {
+    const wkt = String(cat?.wkt || '').trim();
+    return {
+      name: cat.name,
+      coords: parseWKT(cat.wkt),
+      geometryType: /^LINESTRING/i.test(wkt) ? 'line' : 'polygon',
+      notifications: cat.notifications,
+      items: { alerts: [], jams: [], irregularities: [] }
+    };
+  });
 
   console.log(`✅ App initialisiert mit ${appState.categories.length} Kategorien`);
 

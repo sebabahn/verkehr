@@ -49,6 +49,7 @@
         <button type="button" class="tool-btn" id="export-json">Export JSON</button>
         <button type="button" class="tool-btn" id="export-geojson">Export GeoJSON</button>
         <button type="button" class="tool-btn" id="export-wkt">Export WKT</button>
+        <button type="button" class="tool-btn" id="export-raw-categories" title="export const rawCategories als Codeblock in die Zwischenablage kopieren">📋 rawCategories</button>
       </div>
 
       <div class="toolbar-spacer"></div>
@@ -70,7 +71,7 @@
             <li><strong>Bearbeiten:</strong> Element anklicken und Eckpunkte ziehen. Doppelklick auf eine Linie/Kante fügt einen Knoten ein. Rechtsklick auf einen Knoten löscht ihn. <kbd>Entf</kbd> löscht das ausgewählte Element.</li>
             <li><strong>Linie zeichnen:</strong> Klicken setzt Punkte, die auf Straßen einrasten und dem Straßenverlauf folgen. Doppelklick oder <kbd>Enter</kbd> schließt ab, <kbd>Esc</kbd> bricht ab, <kbd>Rücktaste</kbd> entfernt den letzten Punkt.</li>
             <li><strong>Polygon zeichnen:</strong> Klicken setzt die Eckpunkte (Snap optional), Doppelklick beendet das Polygon.</li>
-            <li>Die Elemente werden automatisch im Browser gespeichert und können als JSON, GeoJSON oder WKT exportiert werden.</li>
+            <li>Die Elemente werden automatisch im Browser gespeichert und können als JSON, GeoJSON oder WKT exportiert werden. <strong>📋 rawCategories</strong> kopiert direkt den <code>export const rawCategories</code>-Block zum Ersetzen in <code>js/data.js</code>.</li>
           </ul>
         </div>
       </aside>

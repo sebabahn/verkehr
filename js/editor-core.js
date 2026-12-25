@@ -492,3 +492,99 @@ export function exportWKT(features) {
     .map(feature => `# ${feature.name}\n${toWKT(feature)}`)
     .join('\n\n');
 }
+
+export const DEFAULT_NOTIFICATIONS = Object.freeze({
+  alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
+  jams: Object.freeze([1, 2, 3, 4, 5]),
+  irregularities: Object.freeze(['SMALL', 'MEDIUM', 'LARGE', 'HUGE'])
+});
+
+const EMPTY_NOTIFICATIONS = Object.freeze({
+  alerts: Object.freeze([]),
+  jams: Object.freeze([]),
+  irregularities: Object.freeze([])
+});
+
+const FALLBACK_ANDERE_WKT = 'POLYGON((8.0 49.0,8.0 51.0,11.0 51.0,11.0 49.0,8.0 49.0))';
+
+function formatWktNumber(value) {
+  let text = (Math.round(value * 1e7) / 1e7).toFixed(7).replace(/0+$/, '').replace(/\.$/, '');
+  if (text === '-0') text = '0';
+  return text;
+}
+
+function toCompactWKT(feature) {
+  const pairs = feature.points.map(point => `${formatWktNumber(point.lng)} ${formatWktNumber(point.lat)}`);
+  if (feature.type === 'polygon') {
+    const first = feature.points[0];
+    pairs.push(`${formatWktNumber(first.lng)} ${formatWktNumber(first.lat)}`);
+    return `POLYGON((${pairs.join(',')}))`;
+  }
+  return `LINESTRING(${pairs.join(',')})`;
+}
+
+function normalizeCategoryNotifications(notifications, fallback) {
+  if (!notifications || typeof notifications !== 'object') {
+    return {
+      alerts: [...fallback.alerts],
+      jams: [...fallback.jams],
+      irregularities: [...fallback.irregularities]
+    };
+  }
+  return {
+    alerts: Array.isArray(notifications.alerts)
+      ? notifications.alerts.map(value => String(value))
+      : [...fallback.alerts],
+    jams: Array.isArray(notifications.jams)
+      ? notifications.jams.map(Number).filter(Number.isFinite)
+      : [...fallback.jams],
+    irregularities: Array.isArray(notifications.irregularities)
+      ? notifications.irregularities.map(value => String(value))
+      : [...fallback.irregularities]
+  };
+}
+
+function findExistingCategory(feature, existingCategories) {
+  const list = Array.isArray(existingCategories) ? existingCategories : [];
+  const idMatch = /^bestand-(\d+)$/.exec(String(feature.id || ''));
+  if (idMatch) {
+    const existing = list[Number(idMatch[1]) - 1];
+    if (existing) return existing;
+  }
+  return list.find(category => category && category.name === feature.name) || null;
+}
+
+export function serializeRawCategories(features, existingCategories = []) {
+  const validFeatures = (features || []).filter(isValidFeature);
+  const existingList = Array.isArray(existingCategories) ? existingCategories : [];
+  const entries = validFeatures.map(feature => {
+    const existing = findExistingCategory(feature, existingList);
+    return {
+      name: feature.name || 'Unbenannt',
+      wkt: toCompactWKT(feature),
+      notifications: normalizeCategoryNotifications(existing?.notifications, DEFAULT_NOTIFICATIONS)
+    };
+  });
+
+  const andere = existingList.find(category => category && category.name === 'Andere');
+  entries.push({
+    name: 'Andere',
+    wkt: String(andere?.wkt || FALLBACK_ANDERE_WKT),
+    notifications: normalizeCategoryNotifications(andere?.notifications, EMPTY_NOTIFICATIONS)
+  });
+
+  const lines = [];
+  entries.forEach((entry, index) => {
+    lines.push(index === 0 ? 'export const rawCategories = [{' : '}, {');
+    lines.push(`    name: ${JSON.stringify(entry.name)},`);
+    lines.push(`    wkt: ${JSON.stringify(entry.wkt)},`);
+    lines.push('    notifications: {');
+    lines.push(`        alerts: [${entry.notifications.alerts.map(value => JSON.stringify(value)).join(', ')}],`);
+    lines.push(`        jams: [${entry.notifications.jams.join(', ')}],`);
+    lines.push(`        irregularities: [${entry.notifications.irregularities.map(value => JSON.stringify(value)).join(', ')}]`);
+    lines.push('    }');
+  });
+  lines.push('}];');
+
+  return lines.join('\n');
+}

@@ -26,7 +26,8 @@ import {
   nearestSegmentToPoint,
   toGeoJSON,
   fromGeoJSON,
-  exportWKT
+  exportWKT,
+  serializeRawCategories
 } from './editor-core.js';
 
 const L = window.L;
@@ -992,6 +993,48 @@ function exportWktFile() {
   setMessage('WKT exportiert.');
 }
 
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (error) {
+      console.warn('Clipboard-API nicht verfügbar, versuche Fallback:', error);
+    }
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand('copy');
+    textarea.remove();
+    return copied;
+  } catch (error) {
+    console.warn('Kopieren fehlgeschlagen:', error);
+    return false;
+  }
+}
+
+async function exportRawCategoriesBlock() {
+  const features = ensureValidFeatures(state.features);
+  if (features.length === 0) {
+    setMessage('Keine Elemente für rawCategories vorhanden.');
+    return;
+  }
+  const code = serializeRawCategories(features, rawCategories);
+  const copied = await copyTextToClipboard(code);
+  if (copied) {
+    setMessage(`rawCategories-Codeblock (${features.length + 1} Kategorien inkl. Andere) kopiert – direkt in js/data.js ersetzen.`);
+  } else {
+    downloadFile('rawCategories-block.js', code, 'text/javascript;charset=utf-8');
+    setMessage('Kopieren nicht möglich – rawCategories-Block wurde als Datei heruntergeladen.');
+  }
+}
+
 function mergeImported(imported, replace) {
   if (imported.length === 0) {
     setMessage('Keine gültigen Linien oder Polygone in der Datei gefunden.');
@@ -1039,16 +1082,19 @@ function buildBaseFeatures() {
   const imported = [];
   rawCategories.forEach((category, index) => {
     if (!category?.wkt || category.name === 'Andere') return;
+    const wkt = String(category.wkt).trim();
+    const isLineWkt = /^LINESTRING\b/i.test(wkt);
     const coords = parseWKT(category.wkt);
-    if (!coords || coords.length < 3) return;
+    const minPoints = isLineWkt ? 2 : 3;
+    if (!coords || coords.length < minPoints) return;
     let points = dedupePoints(coords.map(coord => ({ lat: coord[1], lng: coord[0] })), 0.1);
-    if (points.length > 1 && haversineDistance(points[0], points[points.length - 1]) < 0.5) {
+    if (!isLineWkt && points.length > 1 && haversineDistance(points[0], points[points.length - 1]) < 0.5) {
       points = points.slice(0, -1);
     }
-    if (points.length < 3) return;
+    if (points.length < minPoints) return;
     imported.push({
       id: `bestand-${index + 1}`,
-      type: 'polygon',
+      type: isLineWkt ? 'line' : 'polygon',
       name: category.name,
       color: COLOR_PALETTE[index % COLOR_PALETTE.length],
       points
@@ -1182,6 +1228,8 @@ function initEditor() {
   if (exportGeoJsonBtn) exportGeoJsonBtn.addEventListener('click', exportGeoJson);
   const exportWktBtn = document.getElementById('export-wkt');
   if (exportWktBtn) exportWktBtn.addEventListener('click', exportWktFile);
+  const exportRawBtn = document.getElementById('export-raw-categories');
+  if (exportRawBtn) exportRawBtn.addEventListener('click', exportRawCategoriesBlock);
 
   map.on('click', event => {
     if (state.mode === 'edit') {
