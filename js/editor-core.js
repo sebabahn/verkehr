@@ -588,3 +588,30 @@ export function serializeRawCategories(features, existingCategories = []) {
 
   return lines.join('\n');
 }
+
+export function buildBaseFeaturesFromCategories(categories, parseWkt, palette = COLOR_PALETTE) {
+  const imported = [];
+  (Array.isArray(categories) ? categories : []).forEach((category, index) => {
+    if (!category?.wkt || category.name === 'Andere') return;
+    const wkt = String(category.wkt).trim();
+    const isLineWkt = /^LINESTRING\b/i.test(wkt);
+    const coords = typeof parseWkt === 'function' ? parseWkt(category.wkt) : [];
+    const minPoints = isLineWkt ? 2 : 3;
+    if (!Array.isArray(coords) || coords.length < minPoints) return;
+
+    let points = dedupePoints(coords.map(coord => ({ lat: coord[1], lng: coord[0] })), 0.1);
+    if (!isLineWkt && points.length > 1 && haversineDistance(points[0], points[points.length - 1]) < 0.5) {
+      points = points.slice(0, -1);
+    }
+    if (points.length < minPoints) return;
+
+    imported.push({
+      id: `bestand-${index + 1}`,
+      type: isLineWkt ? 'line' : 'polygon',
+      name: category.name,
+      color: palette[index % palette.length],
+      points
+    });
+  });
+  return imported;
+}

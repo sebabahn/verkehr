@@ -79,7 +79,7 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen:
 - Jedes Element besitzt einen editierbaren Namen und eine eigene, gut unterscheidbare Farbe
 - Automatische Speicherung in `localStorage`; Import und Export als JSON, GeoJSON oder WKT
 - **rawCategories-Export:** erzeugt direkt den Codeblock `export const rawCategories = [...]` (inkl. `Andere`) zum Ersetzen in `js/data.js`; bestehende Warnparameter bleiben erhalten
-- „Bestand laden“ übernimmt die bestehenden Abschnittspolygone aus `js/data.js` erneut
+- „Bestand laden“ übernimmt die bestehenden Abschnittslinien und -polygone aus `js/data.js` erneut (eigene Elemente bleiben erhalten)
 
 ### ⚙️ Erweiterte Funktionen
 - Testalarm-Button für Schulungszwecke
@@ -373,7 +373,7 @@ umfärben und löschen:
   `notifications` werden anhand der Bestands-ID bzw. des Namens übernommen, neue Elemente
   erhalten die Standard-Warnparameter; die Kategorie „Andere“ wird automatisch angehängt.
   Linien werden dabei als `LINESTRING(...)` exportiert und vom Dashboard ausgewertet.
-  **„Bestand laden“** übernimmt die bestehenden Abschnittspolygone aus `js/data.js`.
+  **„Bestand laden“** übernimmt die bestehenden Abschnittslinien und -polygone aus `js/data.js` und behält eigene Elemente bei. Änderungen an `data.js` werden beim nächsten Öffnen des Editors automatisch anhand einer Signatur erkannt und die Bestandselemente aktualisiert.
 
 Die Straßendaten für den Snap werden über `roads.php` aus OpenStreetMap geladen und
 serverseitig zwischengespeichert. Primär nutzt `roads.php` die offizielle OSM-API
