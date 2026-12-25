@@ -176,9 +176,14 @@ Ein Alarm wird nur ausgelöst, wenn die Meldung den Kriterien ihres Bereichs ent
 | **Stau-Meldung** | Alert-Typ `JAM` ist in der Zeile des Bereichs angekreuzt |
 | **Jams (Staus)** | Stau-Level ist in der Zeile des Bereichs angekreuzt |
 
-**Standardwerte (alle Bereiche inkl. „Außerhalb der Bereiche“):** Unfall, Sperrung, Stau-Meldung
-und Gefahr, Stau-Level 3, 4 und 5, schlechtes Wetter aus – alle Benachrichtigungswege (Ton, visuell,
-Popup, Desktop) an.
+**Standardwerte:** Allgemeine Bereiche (und neu hinzugekommene Bereiche) warnen standardmäßig bei
+Unfall, Sperrung, Stau-Meldung, Gefahr, schlechtem Wetter sowie Stau-Level 3, 4 und 5; die
+Benachrichtigungswege (Ton, visuell, Popup, Desktop) sind alle aktiv. „Außerhalb der Bereiche“
+(`Andere`) ist standardmäßig auf Unfall beschränkt. Die Werte pro Bereich stehen in
+`DEFAULT_WARNING_SETTINGS` in `js/settings.js` und lassen sich über die Matrix anpassen.
+
+Meldungen auf Linien-Bereichen (`LINESTRING`) werden erkannt, wenn sie bis zu 100 m von der Linie
+entfernt liegen.
 
 ### Alarm-Features
 

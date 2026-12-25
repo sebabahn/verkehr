@@ -21,24 +21,45 @@ import {
   initWarningSettingsUI,
   readWarningSettingsFromForm
 } from '../../js/settings-ui.js';
-import { shouldTriggerNotification } from '../../js/ui.js';
+import { rawCategories, bigPolygonWKT } from '../../js/data.js';
+import { parseWKT } from '../../js/geometry.js';
+import { assignToCategory, shouldTriggerNotification } from '../../js/ui.js';
 
 const ALERT_TYPES = ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'CONSTRUCTION', 'HAZARD'];
 const JAM_LEVELS = [1, 2, 3, 4, 5];
 const METHODS = ['sound', 'visual', 'popup', 'desktop'];
+const WEIBERSBRUNN_AREA = 'A3 AS Rohrbrunn -> AS Weibersbrunn (F)';
 
 function defaultArea() {
   return {
     alerts: ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD'],
-    weather: false,
+    weather: true,
     jams: [3, 4, 5]
   };
+}
+
+function defaultAreaFor(areaName) {
+  if (areaName === 'Bischbrunn') {
+    return {
+      alerts: ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'CONSTRUCTION', 'HAZARD'],
+      weather: true,
+      jams: [2, 3, 4, 5]
+    };
+  }
+  if (areaName === 'Andere') {
+    return {
+      alerts: ['ACCIDENT'],
+      weather: false,
+      jams: []
+    };
+  }
+  return defaultArea();
 }
 
 function defaultSettings() {
   const areas = {};
   for (const areaName of WARNING_AREA_NAMES) {
-    areas[areaName] = defaultArea();
+    areas[areaName] = defaultAreaFor(areaName);
   }
   return {
     areas,
@@ -226,8 +247,10 @@ test('normalisiert Warnparameter mit Defaults pro Bereich', () => {
   const defaults = normalizeWarningSettings(null);
 
   assert.deepEqual(defaults, defaultSettings());
-  assert.equal(WARNING_AREA_NAMES.length, 9);
+  assert.deepEqual(WARNING_AREA_NAMES, [...new Set(rawCategories.map(category => category.name))]);
+  assert.equal(new Set(WARNING_AREA_NAMES).size, WARNING_AREA_NAMES.length);
   assert.ok(WARNING_AREA_NAMES.includes('St 2312'));
+  assert.ok(WARNING_AREA_NAMES.includes(WEIBERSBRUNN_AREA));
   assert.equal(WARNING_AREA_NAMES[WARNING_AREA_NAMES.length - 1], 'Andere');
 
   for (const invalid of [undefined, 'kaputt', 42, [], true]) {
@@ -251,7 +274,7 @@ test('normalisiert Bereiche individuell und filtert ungültige Werte', () => {
 
   assert.deepEqual(normalized.areas['St 2312'], {
     alerts: ['JAM', 'ACCIDENT'],
-    weather: false,
+    weather: true,
     jams: [3]
   });
   assert.deepEqual(normalized.areas['Andere'], {
@@ -260,7 +283,7 @@ test('normalisiert Bereiche individuell und filtert ungültige Werte', () => {
     jams: []
   });
   assert.equal('Unbekannter Bereich' in normalized.areas, false);
-  assert.deepEqual(normalized.areas['Bischbrunn'], defaultArea());
+  assert.deepEqual(normalized.areas['Bischbrunn'], defaultAreaFor('Bischbrunn'));
   assert.deepEqual(normalized.methods, {
     sound: false,
     visual: true,
@@ -318,7 +341,7 @@ test('liest Warnparameter fehlertolerant aus localStorage', () => {
       weather: true,
       jams: [1]
     });
-    assert.deepEqual(settings.areas['Andere'], defaultArea());
+    assert.deepEqual(settings.areas['Andere'], defaultAreaFor('Andere'));
     assert.deepEqual(settings.methods, defaultSettings().methods);
   });
 });
@@ -345,7 +368,7 @@ test('speichert normalisierte Warnparameter und setzt sie zurück', () => {
       weather: true,
       jams: [2]
     });
-    assert.deepEqual(saved.areas['Andere'], defaultArea());
+    assert.deepEqual(saved.areas['Andere'], defaultAreaFor('Andere'));
     assert.deepEqual(saved.methods, {
       sound: false,
       visual: true,
@@ -409,12 +432,17 @@ test('shouldTriggerNotification prüft die Einstellungen des jeweiligen Bereichs
   assert.equal(shouldTriggerNotification({ level: 4 }, 'jams', 'St 2312', custom), false);
   assert.equal(shouldTriggerNotification({ level: 1 }, 'jams', 'Andere', custom), true);
   assert.equal(shouldTriggerNotification({ level: 4 }, 'jams', 'Bischbrunn', custom), true);
-  assert.equal(shouldTriggerNotification({ level: 2 }, 'jams', 'Bischbrunn', custom), false);
+  assert.equal(shouldTriggerNotification({ level: 2 }, 'jams', 'Bischbrunn', custom), true);
+  assert.equal(shouldTriggerNotification({ level: 1 }, 'jams', 'Bischbrunn', custom), false);
 
   assert.equal(shouldTriggerNotification({ level: 1 }, 'jams', 'Bischbrunn'), false);
   assert.equal(shouldTriggerNotification({ level: 3 }, 'jams', 'Bischbrunn'), true);
   assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', 'Bischbrunn'), true);
-  assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', 'Bischbrunn'), false);
+  assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', 'Bischbrunn'), true);
+  assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', 'Andere', base), true);
+  assert.equal(shouldTriggerNotification({ type: 'ROAD_CLOSED' }, 'alerts', 'Andere', base), false);
+  assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', 'Andere', base), false);
+  assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', WEIBERSBRUNN_AREA, base), true);
   assert.equal(shouldTriggerNotification(null, 'alerts', 'Andere', custom), false);
 
   const irregularitySettings = {
@@ -424,6 +452,57 @@ test('shouldTriggerNotification prüft die Einstellungen des jeweiligen Bereichs
   };
   assert.equal(shouldTriggerNotification({ type: 'HUGE' }, 'irregularities', 'Andere', irregularitySettings), true);
   assert.equal(shouldTriggerNotification({ type: 'SMALL' }, 'irregularities', 'Andere', base), false);
+});
+
+test('neue Bereiche wie Weibersbrunn erhalten Standard-Warnparameter und alarmieren', () => {
+  const defaults = normalizeWarningSettings(null);
+
+  assert.equal(WARNING_AREA_NAMES.filter(name => name === WEIBERSBRUNN_AREA).length, 1);
+  assert.deepEqual(defaults.areas[WEIBERSBRUNN_AREA], defaultArea());
+  assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', WEIBERSBRUNN_AREA, defaults), true);
+  assert.equal(shouldTriggerNotification({ type: 'ROAD_CLOSED' }, 'alerts', WEIBERSBRUNN_AREA, defaults), true);
+  assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', WEIBERSBRUNN_AREA, defaults), true);
+  assert.equal(shouldTriggerNotification({ level: 3 }, 'jams', WEIBERSBRUNN_AREA, defaults), true);
+
+  const storedWithoutNewArea = normalizeWarningSettings({
+    areas: {
+      'St 2312': { alerts: ['ACCIDENT'], weather: false, jams: [5] }
+    }
+  });
+  assert.deepEqual(storedWithoutNewArea.areas[WEIBERSBRUNN_AREA], defaultArea());
+  assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', WEIBERSBRUNN_AREA, storedWithoutNewArea), true);
+});
+
+test('ordnet aktive Meldungen auf der Linie Weibersbrunn dem Bereich zu und alarmiert', () => {
+  const weibersbrunn = rawCategories.find(category => category.name === WEIBERSBRUNN_AREA);
+  assert.ok(weibersbrunn);
+  const weibersbrunnCoords = parseWKT(weibersbrunn.wkt);
+  const point = weibersbrunnCoords[Math.floor(weibersbrunnCoords.length / 2)];
+
+  const categories = rawCategories.map(category => ({
+    name: category.name,
+    coords: parseWKT(category.wkt),
+    geometryType: /^LINESTRING/i.test(String(category.wkt || '').trim()) ? 'line' : 'polygon',
+    items: { alerts: [], jams: [], irregularities: [] }
+  }));
+
+  const alert = { type: 'ACCIDENT', location: { x: point[0], y: point[1] } };
+  assert.equal(assignToCategory(alert, 'alerts', categories, parseWKT(bigPolygonWKT)), true);
+  const category = categories.find(item => item.items.alerts.includes(alert));
+  assert.equal(category?.name, WEIBERSBRUNN_AREA);
+  assert.equal(shouldTriggerNotification(alert, 'alerts', category.name, normalizeWarningSettings(null)), true);
+
+  // Aktive Waze-Meldung (Nebelwarnung) ca. 67 m neben der Linie
+  categories.forEach(item => { item.items.alerts = []; });
+  const activeAlert = {
+    type: 'HAZARD',
+    subtype: 'HAZARD_WEATHER_FOG',
+    location: { x: 9.354138, y: 49.926695 }
+  };
+  assert.equal(assignToCategory(activeAlert, 'alerts', categories, parseWKT(bigPolygonWKT)), true);
+  const activeCategory = categories.find(item => item.items.alerts.includes(activeAlert));
+  assert.equal(activeCategory?.name, WEIBERSBRUNN_AREA);
+  assert.equal(shouldTriggerNotification(activeAlert, 'alerts', activeCategory.name, normalizeWarningSettings(null)), true);
 });
 
 test('Formular-Mapping bildet Warnmatrix und Methoden verlustfrei auf Checkboxen ab', () => {
@@ -516,17 +595,20 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
     assert.equal(findInput(form, 'St 2312', 'alerts', 'JAM').checked, true);
     assert.equal(findInput(form, 'St 2312', 'alerts', 'HAZARD').checked, true);
     assert.equal(findInput(form, 'St 2312', 'alerts', 'CONSTRUCTION').checked, false);
-    assert.equal(findInput(form, 'St 2312', 'weather', 'weather').checked, false);
+    assert.equal(findInput(form, 'St 2312', 'weather', 'weather').checked, true);
     assert.equal(findInput(form, 'St 2312', 'jams', '3').checked, true);
     assert.equal(findInput(form, 'St 2312', 'jams', '4').checked, true);
     assert.equal(findInput(form, 'St 2312', 'jams', '5').checked, true);
-    assert.equal(findInput(form, 'Andere', 'jams', '3').checked, true);
+    assert.equal(findInput(form, 'Andere', 'alerts', 'ACCIDENT').checked, true);
+    assert.equal(findInput(form, 'Andere', 'alerts', 'JAM').checked, false);
+    assert.equal(findInput(form, 'Andere', 'jams', '1').checked, false);
+    assert.equal(findInput(form, WEIBERSBRUNN_AREA, 'alerts', 'ACCIDENT').checked, true);
     assert.equal(form.inputs.find(input => input.name === 'method' && input.value === 'desktop').checked, true);
 
     findInput(form, 'St 2312', 'alerts', 'ACCIDENT').checked = false;
-    findInput(form, 'St 2312', 'weather', 'weather').checked = true;
+    findInput(form, 'St 2312', 'weather', 'weather').checked = false;
     findInput(form, 'St 2312', 'jams', '5').checked = false;
-    findInput(form, 'Andere', 'alerts', 'JAM').checked = false;
+    findInput(form, 'Andere', 'alerts', 'JAM').checked = true;
     findInput(form, 'Andere', 'jams', '1').checked = true;
     form.inputs.find(input => input.name === 'method' && input.value === 'desktop').checked = false;
 
@@ -538,15 +620,15 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
     const stored = getWarningSettings();
     assert.deepEqual(stored.areas['St 2312'], {
       alerts: ['ROAD_CLOSED', 'JAM', 'HAZARD'],
-      weather: true,
+      weather: false,
       jams: [3, 4]
     });
     assert.deepEqual(stored.areas['Andere'], {
-      alerts: ['ACCIDENT', 'ROAD_CLOSED', 'HAZARD'],
+      alerts: ['ACCIDENT', 'JAM'],
       weather: false,
-      jams: [1, 3, 4, 5]
+      jams: [1]
     });
-    assert.deepEqual(stored.areas['Bischbrunn'], defaultArea());
+    assert.deepEqual(stored.areas['Bischbrunn'], defaultAreaFor('Bischbrunn'));
     assert.deepEqual(stored.methods, {
       sound: true,
       visual: true,
@@ -557,15 +639,17 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
 
     openBtn.dispatch('click');
     assert.equal(findInput(form, 'St 2312', 'alerts', 'ACCIDENT').checked, false);
-    assert.equal(findInput(form, 'St 2312', 'weather', 'weather').checked, true);
-    assert.equal(findInput(form, 'Andere', 'alerts', 'JAM').checked, false);
+    assert.equal(findInput(form, 'St 2312', 'weather', 'weather').checked, false);
+    assert.equal(findInput(form, 'Andere', 'alerts', 'JAM').checked, true);
+    assert.equal(findInput(form, 'Andere', 'jams', '1').checked, true);
     assert.equal(form.inputs.find(input => input.name === 'method' && input.value === 'desktop').checked, false);
 
     elements.get('settings-reset').dispatch('click');
     assert.equal(storage.has(WARNING_SETTINGS_STORAGE_KEY), false);
-    assert.equal(findInput(form, 'St 2312', 'weather', 'weather').checked, false);
+    assert.equal(findInput(form, 'St 2312', 'weather', 'weather').checked, true);
     assert.equal(findInput(form, 'St 2312', 'alerts', 'ACCIDENT').checked, true);
-    assert.equal(findInput(form, 'Andere', 'alerts', 'JAM').checked, true);
+    assert.equal(findInput(form, 'Andere', 'alerts', 'JAM').checked, false);
+    assert.equal(findInput(form, 'Andere', 'alerts', 'ACCIDENT').checked, true);
     assert.deepEqual(changes[1], defaultSettings());
 
     documentListeners.get('keydown')[0]({ key: 'Escape' });
@@ -624,7 +708,8 @@ test('kopiert Warnparameter über die Clipboard-API oder den Fallback', async ()
     assert.match(text, /^export const DEFAULT_WARNING_SETTINGS = Object\.freeze\(\{$/m);
     const evaluated = evaluateExportedBlock(text);
     assert.deepEqual(evaluated.areas['St 2312'].alerts, ['ACCIDENT']);
-    assert.deepEqual(evaluated.areas['Andere'].alerts, ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']);
+    assert.deepEqual(evaluated.areas['Andere'].alerts, ['ACCIDENT']);
+    assert.deepEqual(evaluated.areas[WEIBERSBRUNN_AREA], defaultArea());
   });
 
   const textarea = {
@@ -687,7 +772,7 @@ test('exportiert die Warnmatrix über den Dialog in die Zwischenablage', async (
     const status = elements.get('settings-export-status');
 
     openBtn.dispatch('click');
-    findInput(form, 'St 2312', 'weather', 'weather').checked = true;
+    findInput(form, 'St 2312', 'weather', 'weather').checked = false;
     findInput(form, 'St 2312', 'alerts', 'ACCIDENT').checked = false;
     findInput(form, 'Andere', 'jams', '1').checked = true;
 
@@ -700,15 +785,16 @@ test('exportiert die Warnmatrix über den Dialog in die Zwischenablage', async (
     const exported = evaluateExportedBlock(clipboardText);
     assert.deepEqual(exported.areas['St 2312'], {
       alerts: ['ROAD_CLOSED', 'JAM', 'HAZARD'],
-      weather: true,
+      weather: false,
       jams: [3, 4, 5]
     });
     assert.deepEqual(exported.areas['Andere'], {
-      alerts: ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD'],
+      alerts: ['ACCIDENT'],
       weather: false,
-      jams: [1, 3, 4, 5]
+      jams: [1]
     });
-    assert.deepEqual(exported.areas['Bischbrunn'], defaultArea());
+    assert.deepEqual(exported.areas[WEIBERSBRUNN_AREA], defaultArea());
+    assert.deepEqual(exported.areas['Bischbrunn'], defaultAreaFor('Bischbrunn'));
     assert.equal(storage.has(WARNING_SETTINGS_STORAGE_KEY), false);
 
     clipboardFails = true;
@@ -732,5 +818,6 @@ test('index.html bindet Warnparameter-Button und Einstellungsdialog ein', async 
   assert.match(html, /id="settings-reset"/);
 
   assert.deepEqual(DEFAULT_WARNING_SETTINGS.alerts, undefined);
-  assert.equal(DEFAULT_WARNING_SETTINGS.areas['Andere'].jams.includes(5), true);
+  assert.deepEqual(DEFAULT_WARNING_SETTINGS.areas[WEIBERSBRUNN_AREA], defaultArea());
+  assert.equal(DEFAULT_WARNING_SETTINGS.areas['Andere'].alerts.includes('ACCIDENT'), true);
 });

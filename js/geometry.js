@@ -149,7 +149,7 @@ export function isLineInPolygonTurf(line, polygonCoords) {
   }
 }
 
-const LINE_MATCH_TOLERANCE_METERS = 50;
+const LINE_MATCH_TOLERANCE_METERS = 100;
 
 function coordinateToLatLng(coord) {
   return { lat: coord[1], lng: coord[0] };
