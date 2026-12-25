@@ -101,6 +101,15 @@ Die Liste zeigt aktuelle Meldungen sortiert nach:
 2. Karte füllt den gesamten Bildschirm
 3. Drücken Sie ESC oder klicken Sie auf "🏠 Karte verkleinern"
 
+### 🛣️ Abschnittslinien
+
+**Zweck:** Ein- und Ausblenden der Abschnittslinien auf der Karte.
+
+**Verwendung:**
+1. Die Abschnittslinien sind beim Laden standardmäßig ausgeblendet.
+2. Klicken Sie auf **„🛣️ Abschnittslinien“** in der linken Navigation, um sie einzublenden.
+3. Ein erneuter Klick blendet sie wieder aus; die aktive Schaltfläche ist orange hinterlegt.
+
 ### 🌙 Dark Mode
 
 **Zweck:** Augenfreundliches Design für Nacht-Einsätze.
@@ -245,7 +254,7 @@ Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachr
 - **Standard:** OpenStreetMap
 - **Dark Mode:** Gleiche Tiles (kein Theme-Wechsel)
 - **Tiles über:** `tile.php` (Proxy)
-- **Abschnittslinien:** Standardmäßig ausgeblendet; die Checkbox **„Abschnittslinien“** auf der Karte blendet sie ein oder aus
+- **Abschnittslinien:** Standardmäßig ausgeblendet; die Schaltfläche **„🛣️ Abschnittslinien“** in der linken Navigation blendet sie ein oder aus
 
 ---
 
