@@ -31,8 +31,14 @@ const METHOD_LABELS = {
 };
 
 export function getWarningSettingsOptions() {
+  const sortedAreaNames = [...WARNING_AREA_NAMES].sort((a, b) => {
+    if (a === 'Andere') return 1;
+    if (b === 'Andere') return -1;
+    return a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true });
+  });
+
   return {
-    areas: WARNING_AREA_NAMES.map(value => ({
+    areas: sortedAreaNames.map(value => ({
       value,
       label: value === 'Andere' ? 'Außerhalb der Bereiche' : value
     })),

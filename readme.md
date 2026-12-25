@@ -234,7 +234,7 @@ Migration alter globaler Einstellungen) und `js/settings-ui.js` (Dialog).
 
 Bereichsnamen werden dedupliziert; gespeicherte Warnparameter bleiben auch bei umbenannten Bereichen (Schreibweise/Reihenfolge) erhalten und werden bei Änderungen an `data.js` nicht durch Standardwerte überschrieben.
 
-Der Warnmatrix-Dialog ist standardmäßig breit (bis 1400 px) und lässt sich über die Griffe am rechten Rand, unteren Rand oder der Ecke frei in Breite und Höhe ziehen. Ein Doppelklick auf die Ecke setzt die Größe zurück; die gewählte Größe wird im Browser gespeichert.
+Der Warnmatrix-Dialog ist standardmäßig breit (bis 1400 px) und lässt sich über die Griffe am rechten Rand, unteren Rand oder der Ecke frei in Breite und Höhe ziehen. Ein Doppelklick auf die Ecke setzt die Größe zurück; die gewählte Größe wird im Browser gespeichert. Die Zeilen der Warnmatrix sind alphabetisch sortiert; „Außerhalb der Bereiche“ steht am Ende.
 
 Standardwerte sind pro Bereich in `DEFAULT_WARNING_SETTINGS` (`js/settings.js`) hinterlegt.
 Allgemeiner Standard (auch für neu hinzugekommene Bereiche, die noch nicht in

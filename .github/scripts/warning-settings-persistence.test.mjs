@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getWarningSettingsOptions } from '../../js/settings-ui.js';
 import {
   WARNING_AREA_NAMES,
   WARNING_SETTINGS_STORAGE_KEY,
@@ -100,4 +101,15 @@ test('Warnparameter bleiben bei ähnlich benannten Bereichen erhalten', () => {
     weather: false,
     jams: [5]
   });
+});
+
+
+test('Warnmatrix ist alphabetisch sortiert und Andere steht am Ende', () => {
+  const areas = getWarningSettingsOptions().areas.map(area => area.value);
+  const regularAreas = areas.filter(name => name !== 'Andere');
+  const expected = [...regularAreas].sort((a, b) =>
+    a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true })
+  );
+  assert.deepEqual(regularAreas, expected);
+  assert.equal(areas[areas.length - 1], 'Andere');
 });
