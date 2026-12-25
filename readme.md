@@ -205,7 +205,7 @@ $allowedOrigins = [
 
 Koordinaten in `js/data.js` anpassen. Abschnitte können als Polygon oder als Linie
 (`LINESTRING(...)`) definiert werden; für die Zuordnung von Meldungen werden bei Linien
-Punkte/Strecken im Umkreis von 50 m berücksichtigt:
+Punkte/Strecken im Umkreis von 100 m berücksichtigt:
 
 ```javascript
 export const rawCategories = [{
@@ -230,11 +230,17 @@ Schlechtes Wetter sowie Stau-Level 1–5. Die Benachrichtigungswege (Ton, visuel
 Desktop) gelten global. Die Logik liegt in `js/settings.js` (Defaults pro Bereich, Validierung,
 Migration alter globaler Einstellungen) und `js/settings-ui.js` (Dialog).
 
-Standardwerte (für jeden Bereich inkl. „Außerhalb der Bereiche“):
+Standardwerte sind pro Bereich in `DEFAULT_WARNING_SETTINGS` (`js/settings.js`) hinterlegt.
+Allgemeiner Standard (auch für neu hinzugekommene Bereiche, die noch nicht in
+`DEFAULT_WARNING_SETTINGS` stehen):
 - Meldungen: Unfall (`ACCIDENT`), Sperrung (`ROAD_CLOSED`), Stau-Meldung (`JAM`), Gefahr (`HAZARD`)
-- Schlechtes Wetter: aus (`HAZARD_WEATHER*` und `HAZARD_ON_ROAD_ICE`)
+- Schlechtes Wetter: an (`HAZARD_WEATHER*` und `HAZARD_ON_ROAD_ICE`)
 - Stau-Level: 3, 4 und 5
 - Benachrichtigungswege: Ton, visueller Alarm, Popup und Desktop-Benachrichtigung aktiv
+
+„Außerhalb der Bereiche“ (`Andere`) ist standardmäßig auf Unfall (`ACCIDENT`) beschränkt.
+Bereichsnamen werden beim Laden dedupliziert, sodass doppelte Einträge in `rawCategories` weder
+Matrix noch Export beeinflussen.
 
 ### Warnparameter exportieren
 

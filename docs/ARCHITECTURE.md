@@ -241,10 +241,16 @@ in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
 ```
 
 - `WARNING_AREA_NAMES` wird aus `rawCategories` abgeleitet (inkl. `Andere` für den Fallback außerhalb
-  der Polygone). `DEFAULT_WARNING_SETTINGS` enthält pro Bereich `alerts`, `weather`, `jams`.
+  der Polygone) und über `new Set(...)` dedupliziert, damit doppelte Kategorienamen nicht zu doppelten
+  Matrixzeilen oder Export-Keys führen. `DEFAULT_WARNING_SETTINGS` enthält pro Bereich `alerts`,
+  `weather`, `jams`.
 - `normalizeWarningSettings()` filtert unbekannte Bereiche/Werte, entfernt Duplikate, füllt
-  fehlende Bereiche aus den Defaults und migriert alte globale Einstellungen (`alerts`/`weather`/`jams`
-  auf oberster Ebene) auf alle Bereiche; leere Listen bleiben erhalten.
+  fehlende Bereiche aus den Defaults (bzw. `GENERAL_AREA_SETTINGS` für neue/unbekannte Bereiche) und
+  migriert alte globale Einstellungen (`alerts`/`weather`/`jams` auf oberster Ebene) auf alle
+  Bereiche; leere Listen bleiben erhalten.
+- Linien-Bereichen (`LINESTRING`) werden Meldungen über `isPointNearLineTurf` /
+  `isLineNearLineTurf` mit `LINE_MATCH_TOLERANCE_METERS = 100` (100 m) zugeordnet; damit werden auch
+  leicht neben der gezeichneten Linie liegende Waze-Meldungen erkannt.
 - `getWarningSettings()` / `saveWarningSettings()` / `resetWarningSettings()` kapseln den
   `localStorage`-Zugriff fehlertolerant.
 - `isWeatherAlert(item)` erkennt Wetterwarnungen: `type === 'HAZARD'` und `subtype` beginnt mit
