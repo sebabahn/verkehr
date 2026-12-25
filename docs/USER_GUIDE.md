@@ -245,6 +245,7 @@ Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachr
 - **Standard:** OpenStreetMap
 - **Dark Mode:** Gleiche Tiles (kein Theme-Wechsel)
 - **Tiles über:** `tile.php` (Proxy)
+- **Abschnittslinien:** Standardmäßig ausgeblendet; die Checkbox **„Abschnittslinien“** auf der Karte blendet sie ein oder aus
 
 ---
 
