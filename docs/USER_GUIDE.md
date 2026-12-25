@@ -133,9 +133,11 @@ Die Grundkarte wird im Dark Mode über einen CSS-Filter auf den OpenStreetMap-Ka
 - 300s - Minimal (Energie sparen)
 
 **Verwendung:**
-1. Klicken Sie auf das ⏱️-Symbol in der Kopfzeile
-2. Wählen Sie das gewünschte Intervall
-3. Einstellung wird gespeichert
+1. Wählen Sie unter **„Automatische Aktualisierung“** in der Kopfzeile das gewünschte Intervall
+2. Die Änderung wird gespeichert und sofort ohne Seitenreload angewendet
+
+Bei einer langsamen Verbindung (`slow-2g`) wird automatisch auf mindestens 60 Sekunden gedrosselt.
+Das aktuell effektive Intervall ist im Countdown sichtbar.
 
 ### ⚙️ Warnungen
 
@@ -266,7 +268,7 @@ Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachr
 | Key | Type | Standard | Beschreibung |
 |-----|------|----------|--------------|
 | `userLocale` | string | `de-DE` | Sprache |
-| `refreshInterval` | number | 30 | Auto-Refresh (Sekunden) |
+| `refreshInterval` | number | 30 | Auto-Refresh (Sekunden); effektiv mindestens 60 s bei `slow-2g` |
 | `theme` | string | `light` | Dark Mode (`dark`/`light`) |
 | `warningSettings` | object (JSON) | siehe unten | Warnparameter (UI: „⚙️ Warnungen“) |
 

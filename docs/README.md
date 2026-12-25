@@ -100,7 +100,7 @@ verkehr/
 - Staulagen in Echtzeit
 - Unfälle & Sperrungen
 - Verkehrsstörungen
-- Auto-Refresh (15-300s)
+- Auto-Refresh (15-300s, adaptiv mindestens 60s bei `slow-2g`)
 
 ### Interaktive Karte
 - OpenStreetMap Integration

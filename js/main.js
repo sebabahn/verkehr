@@ -16,28 +16,16 @@ import { debounce } from './utils.js';
 import { formatDateTime } from './locale.js';
 import { getWarningSettings } from './settings.js';
 import { initWarningSettingsUI } from './settings-ui.js';
+import {
+  getAdaptiveRefreshInterval,
+  getConfiguredRefreshInterval,
+  normalizeRefreshInterval,
+  saveConfiguredRefreshInterval
+} from './refresh.js';
 
 const L = window.L;
 
-const REFRESH_INTERVAL_DEFAULT = 30;
-const REFRESH_INTERVAL_OPTIONS = [15, 30, 60, 120, 300];
-const REFRESH_INTERVAL_STORAGE_KEY = 'refreshInterval';
-
-function getRefreshInterval() {
-  try {
-    const storedValue = localStorage.getItem(REFRESH_INTERVAL_STORAGE_KEY);
-    const parsedValue = Number.parseInt(storedValue, 10);
-    if (REFRESH_INTERVAL_OPTIONS.includes(parsedValue) &&
-        String(parsedValue) === storedValue) {
-      return parsedValue;
-    }
-  } catch (error) {
-    console.warn("Refresh-Intervall konnte nicht aus dem Speicher gelesen werden:", error);
-  }
-  return REFRESH_INTERVAL_DEFAULT;
-}
-
-const refreshInterval = getRefreshInterval();
+let refreshInterval = getConfiguredRefreshInterval();
 
 let appState = {
   map: null,
@@ -451,19 +439,36 @@ export async function refreshData() {
 }
 
 // Countdown
+function updateCountdownText(countdownEl) {
+  if (countdownEl) {
+    countdownEl.textContent = `Nächste Aktualisierung in ${appState.countdown} Sekunden`;
+  }
+}
+
+function getEffectiveRefreshInterval() {
+  let connection;
+  try {
+    connection = globalThis.navigator?.connection;
+  } catch {
+    connection = undefined;
+  }
+  return getAdaptiveRefreshInterval(refreshInterval, connection);
+}
+
 function startCountdown() {
   if (appState.countdownInterval) clearInterval(appState.countdownInterval);
 
-  appState.countdown = refreshInterval;
+  appState.countdown = getEffectiveRefreshInterval();
   const countdownEl = document.getElementById('countdown-timer');
+  updateCountdownText(countdownEl);
 
   appState.countdownInterval = setInterval(() => {
     appState.countdown--;
     if (appState.countdown <= 0) {
       clearInterval(appState.countdownInterval);
       refreshData();
-    } else if (countdownEl) {
-      countdownEl.textContent = `Nächste Aktualisierung in ${appState.countdown} Sekunden`;
+    } else {
+      updateCountdownText(countdownEl);
     }
   }, 1000);
 }
@@ -511,15 +516,27 @@ function setupRefreshIntervalControl() {
 
   select.value = String(refreshInterval);
   select.addEventListener('change', () => {
-    const selectedInterval = Number.parseInt(select.value, 10);
-    if (!REFRESH_INTERVAL_OPTIONS.includes(selectedInterval)) return;
+    const selectedInterval = normalizeRefreshInterval(select.value);
+    if (selectedInterval === null) return;
 
-    try {
-      localStorage.setItem(REFRESH_INTERVAL_STORAGE_KEY, String(selectedInterval));
-      window.location.reload();
-    } catch (error) {
-      console.error("Refresh-Intervall konnte nicht gespeichert werden:", error);
-    }
+    refreshInterval = selectedInterval;
+    saveConfiguredRefreshInterval(selectedInterval);
+    startCountdown();
+  });
+}
+
+function setupConnectionAwareRefresh() {
+  let connection;
+  try {
+    connection = globalThis.navigator?.connection;
+  } catch {
+    return;
+  }
+
+  if (!connection || typeof connection.addEventListener !== 'function') return;
+
+  connection.addEventListener('change', () => {
+    startCountdown();
   });
 }
 
@@ -585,6 +602,7 @@ function initApp() {
   setupManualRefresh();
   setupTestAlarmButton();
   setupRefreshIntervalControl();
+  setupConnectionAwareRefresh();
   initWarningSettingsUI({
     onChange: settings => {
       appState.warningSettings = settings;
