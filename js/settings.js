@@ -49,14 +49,14 @@ export const DEFAULT_WARNING_SETTINGS = Object.freeze({
       jams: Object.freeze([3, 4, 5])
     }),
     'Bischbrunn': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
-      weather: false,
-      jams: Object.freeze([3, 4, 5])
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'CONSTRUCTION', 'HAZARD']),
+      weather: true,
+      jams: Object.freeze([2, 3, 4, 5])
     }),
     'Andere': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
+      alerts: Object.freeze(['ACCIDENT']),
       weather: false,
-      jams: Object.freeze([3, 4, 5])
+      jams: Object.freeze([])
     })
   }),
   methods: Object.freeze({
