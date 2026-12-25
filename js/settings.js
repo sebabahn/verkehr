@@ -34,7 +34,7 @@ export const DEFAULT_WARNING_SETTINGS = Object.freeze({
     'Bischbrunn': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
       weather: false,
-      jams: Object.freeze([3, 4, 5])
+      jams: Object.freeze([2, 3, 4, 5])
     }),
     'A3 Kohlsberg Süd -> AS Altfeld (Wü)': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
@@ -79,6 +79,21 @@ export const DEFAULT_WARNING_SETTINGS = Object.freeze({
     'A3 Kohlsberg Nord -> Rettungszufahrt (F)': Object.freeze({
       alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
       weather: false,
+      jams: Object.freeze([3, 4, 5])
+    }),
+    'St2312 Rohrbrunn - Bischbrunn': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
+      weather: true,
+      jams: Object.freeze([3, 4, 5])
+    }),
+    'St2312 Oberndorf': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
+      weather: true,
+      jams: Object.freeze([3, 4, 5])
+    }),
+    'St2312 Esselbach': Object.freeze({
+      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
+      weather: true,
       jams: Object.freeze([3, 4, 5])
     }),
     'Andere': Object.freeze({
