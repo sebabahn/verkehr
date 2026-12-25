@@ -59,7 +59,7 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 |-------|-------|---------------|----------------|
 | `app.js` | `js/app.js` | Haupt-Entry Point | map, theme, main |
 | `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung | data, ui, geometry, locale, settings, settings-ui, utils |
-| `map.js` | `js/map.js` | Leaflet Map, Markers, Abschnittslinien-Toggle (standardmäßig ausgeblendet, Schaltfläche in der linken Navigation) | Leaflet, Turf |
+| `map.js` | `js/map.js` | Leaflet Map mit direkten OpenStreetMap-Kacheln (Dark Mode per CSS-Filter auf `.leaflet-tile`, kein API-Key), Markers, Abschnittslinien-Toggle (standardmäßig ausgeblendet, Schaltfläche in der linken Navigation) | Leaflet, Turf |
 | `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification` | data, geometry, locale, settings |
 | `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage, Export | - |
 | `settings-ui.js` | `js/settings-ui.js` | Einstellungsdialog inkl. Zwischenablage-Export | settings, data, locale |

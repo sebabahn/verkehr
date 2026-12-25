@@ -357,7 +357,10 @@ Klicken Sie auf **"📱 Karte vergrößern"** für den Fullscreen-Modus.
 
 ### Dark Mode aktivieren
 
-Klicken Sie auf **"🌙 Dark Mode"** um zwischen Hell/Dunkel zu wechseln.
+Klicken Sie auf **"🌙 Dark Mode"** um zwischen Hell/Dunkel zu wechseln. Die Grundkarte
+nutzt in beiden Modi direkte OpenStreetMap-Kacheln; im Dark Mode werden die Kacheln
+per CSS-Filter (`css/design.css`, `.leaflet-tile`) abgedunkelt. Dadurch werden weder
+ein API-Key noch ein zusätzlicher Kartenanbieter benötigt.
 
 ### Karten-Editor verwenden
 

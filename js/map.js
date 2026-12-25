@@ -19,19 +19,19 @@ document.addEventListener('DOMContentLoaded', function initMap() {
         attributionControl: true
     }).setView([49.83, 9.50], 12);
 
-    // Light Layer: Direct OSM tiles (kein API-Key nötig)
-    const lightLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const osmTileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const osmTileOptions = {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 19,
         subdomains: 'abc'
-    });
+    };
 
-    // Dark Layer: CartoDB Dark Matter (kostenlos, kein API-Key nötig)
-    const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-        maxZoom: 19,
-        subdomains: 'abcd'
-    });
+    // Light Layer: Direct OSM tiles (kein API-Key nötig)
+    const lightLayer = L.tileLayer(osmTileUrl, osmTileOptions);
+
+    // Dark Layer: gleiche OSM-Kacheln, im Dark Mode dunkelt css/design.css
+    // die Kacheln per Filter ab (kein externer Anbieter, kein API-Key nötig).
+    const darkLayer = L.tileLayer(osmTileUrl, { ...osmTileOptions });
 
     window.lightTileLayer = lightLayer;
     window.darkTileLayer = darkLayer;

@@ -255,6 +255,16 @@ body {
   z-index: 1000;
 }
 
+/* Dark Mode: OSM-Kacheln ohne externen Anbieter/API-Key abdunkeln.
+   Der Filter liegt direkt auf den Kachel-Bildern; Marker, Linien und Popups bleiben unverändert. */
+html.dark .leaflet-tile {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
+
+html.dark .leaflet-container {
+  background: #1a1a1a;
+}
+
 /* ====================== KATEGORIEN ====================== */
 #categories-container {
   overflow-y: auto;
