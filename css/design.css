@@ -1079,3 +1079,24 @@ summary {
   color: white;
   border-color: #d35400;
 }
+
+/* ====================== ABSCHNITTSLINIEN TOGGLE IM KARTENFENSTER ====================== */
+#map-container .toggle-jams-btn {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 1001;
+  padding: 10px 14px;
+  font-size: 0.95em;
+  min-height: auto;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+#map-container .toggle-jams-btn:hover {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+body.map-expanded #map-container .toggle-jams-btn {
+  top: 16px;
+  left: 16px;
+}
