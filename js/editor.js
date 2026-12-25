@@ -18,6 +18,7 @@ import {
   normalizeColor,
   createFeature,
   cloneFeatures,
+  cloneFeature,
   isValidFeature,
   minVerticesFor,
   moveVertex,
@@ -1111,10 +1112,6 @@ function buildBaseFeatures() {
   return buildBaseFeaturesFromCategories(rawCategories, parseWKT, COLOR_PALETTE);
 }
 
-function isBaseFeatureId(id) {
-  return /^bestand-/.test(String(id || ''));
-}
-
 function computeBaseSignature(baseFeatures) {
   const content = baseFeatures
     .map(feature => {
@@ -1154,12 +1151,13 @@ function syncBaseFeatures() {
     return { updated: false, base, signature };
   }
 
-  const hadFeatures = state.features.length > 0;
-  const customFeatures = state.features.filter(feature => !isBaseFeatureId(feature.id));
-  state.features = [...base, ...customFeatures];
+  // Nach einer Änderung an js/data.js (Deployment) sind ausschließlich die
+  // aktuellen Bestandselemente aus der Konfiguration gültig. Alte Entwürfe aus
+  // localStorage dürfen nicht erneut als zusätzliche Elemente erscheinen.
+  state.features = base.map(cloneFeature);
   markBaseSeeded(signature);
   saveFeatures();
-  return { updated: true, base, signature, firstLoad: !hadFeatures };
+  return { updated: true, base, signature };
 }
 
 function fitToFeatures() {
@@ -1178,9 +1176,10 @@ function loadExistingCategories() {
     setMessage('Keine Bestandsdaten in data.js gefunden.');
     return;
   }
-  const customFeatures = state.features.filter(feature => !isBaseFeatureId(feature.id));
   pushHistory();
-  state.features = [...base, ...customFeatures];
+  // „Bestand laden“ setzt den Editor auf den Stand der Konfigurationsdatei
+  // zurück, damit keine veralteten lokalen Elemente mit exportiert werden.
+  state.features = base.map(cloneFeature);
   state.selectedId = null;
   markBaseSeeded(computeBaseSignature(base));
   renderAll();
@@ -1188,8 +1187,7 @@ function loadExistingCategories() {
   fitToFeatures();
   const lineCount = base.filter(feature => feature.type === 'line').length;
   const polygonCount = base.length - lineCount;
-  const customInfo = customFeatures.length > 0 ? `, ${customFeatures.length} eigene Elemente beibehalten` : '';
-  setMessage(`${base.length} Bestandselemente geladen (${lineCount} Linien, ${polygonCount} Polygone${customInfo}).`);
+  setMessage(`${base.length} Bestandselemente aus data.js geladen (${lineCount} Linien, ${polygonCount} Polygone).`);
 }
 
 // ================================================
