@@ -362,9 +362,13 @@ umfärben und löschen:
   **„Bestand laden“** übernimmt die bestehenden Abschnittspolygone aus `js/data.js`.
 
 Die Straßendaten für den Snap werden über `roads.php` von OpenStreetMap (Overpass)
-geladen und serverseitig zwischengespeichert. Der PHP-Server benötigt dafür wie bei
-`tile.php` und `proxy.php` ausgehende HTTPS-Verbindungen; ist Overpass nicht erreichbar,
-bleibt freies Zeichnen ohne Snap möglich.
+geladen und serverseitig zwischengespeichert. `roads.php` fragt mehrere Overpass-Spiegel
+parallel ab, verwirft leere oder fehlerhafte Antworten und speichert nur gültige
+Straßendaten; der Browser versucht bei Proxy-Problemen zusätzlich die Spiegel direkt.
+Der Snap ist ab Zoomstufe 12 aktiv und lässt sich über **„↻ Straßen“** jederzeit neu
+laden. Der PHP-Server benötigt dafür wie bei `tile.php` und `proxy.php` ausgehende
+HTTPS-Verbindungen; ist Overpass nicht erreichbar, bleibt freies Zeichnen ohne Snap
+möglich.
 
 ---
 

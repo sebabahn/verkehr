@@ -33,12 +33,15 @@ const L = window.L;
 
 const MAX_HISTORY = 60;
 const ROAD_CACHE_LIMIT = 8;
-const ROAD_ZOOM_MIN = 13;
-const SNAP_PIXELS = 22;
+const ROAD_ZOOM_MIN = 12;
+const SNAP_PIXELS = 24;
 const ROUTE_MAX_METERS = 40000;
+const PROXY_TIMEOUT_MS = 28000;
+const DIRECT_TIMEOUT_MS = 12000;
 const OVERPASS_ENDPOINTS = [
+  'https://overpass.kumi.systems/api/interpreter',
   'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter'
+  'https://overpass.private.coffee/api/interpreter'
 ];
 const HIGHWAY_FILTER = '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|road|track)(_link)?$';
 
@@ -224,16 +227,36 @@ function getPaddedViewBbox() {
   const east = bounds.getEast();
   const padLat = (north - south) * 0.12;
   const padLng = (east - west) * 0.12;
-  return clampBbox({
+  let padded = clampBbox({
     south: south - padLat,
     west: west - padLng,
     north: north + padLat,
     east: east + padLng
   });
+  const maxSpan = 1.9;
+  if (padded.east - padded.west > maxSpan) {
+    const center = (padded.east + padded.west) / 2;
+    padded = { ...padded, west: center - maxSpan / 2, east: center + maxSpan / 2 };
+  }
+  if (padded.north - padded.south > maxSpan) {
+    const center = (padded.north + padded.south) / 2;
+    padded = { ...padded, south: center - maxSpan / 2, north: center + maxSpan / 2 };
+  }
+  return padded;
 }
 
 function bboxKey(bbox) {
   return [bbox.south, bbox.west, bbox.north, bbox.east].map(value => value.toFixed(4)).join(',');
+}
+
+async function fetchWithTimeout(url, options, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function fetchRoadsFromProxy(bbox) {
@@ -243,10 +266,10 @@ async function fetchRoadsFromProxy(bbox) {
     north: bbox.north.toFixed(6),
     east: bbox.east.toFixed(6)
   });
-  const response = await fetch(`./roads.php?${params.toString()}`, {
+  const response = await fetchWithTimeout(`./roads.php?${params.toString()}`, {
     cache: 'no-store',
     headers: { Accept: 'application/json' }
-  });
+  }, PROXY_TIMEOUT_MS);
   if (!response.ok) throw new Error(`roads.php HTTP ${response.status}`);
   const data = await response.json();
   if (!Array.isArray(data?.elements)) throw new Error('Ungültige Straßendaten vom Proxy');
@@ -254,30 +277,47 @@ async function fetchRoadsFromProxy(bbox) {
 }
 
 async function fetchRoadsDirect(bbox) {
-  const query = `[out:json][timeout:25];way["highway"~"${HIGHWAY_FILTER}"](${bbox.south.toFixed(6)},${bbox.west.toFixed(6)},${bbox.north.toFixed(6)},${bbox.east.toFixed(6)});out geom;`;
+  const query = `[out:json][timeout:20];way["highway"~"${HIGHWAY_FILTER}"](${bbox.south.toFixed(6)},${bbox.west.toFixed(6)},${bbox.north.toFixed(6)},${bbox.east.toFixed(6)});out geom;`;
+  let emptyResult = null;
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
-      const response = await fetch(endpoint, {
+      const response = await fetchWithTimeout(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: `data=${encodeURIComponent(query)}`
-      });
+      }, DIRECT_TIMEOUT_MS);
       if (!response.ok) continue;
       const data = await response.json();
-      if (Array.isArray(data?.elements)) return data.elements;
+      const remark = String(data?.remark || '').toLowerCase();
+      if (remark && (remark.includes('error') || remark.includes('timed out') || remark.includes('timeout'))) continue;
+      if (!Array.isArray(data?.elements)) continue;
+      if (data.elements.length > 0) return data.elements;
+      emptyResult = [];
     } catch (error) {
       console.warn(`Overpass-Endpunkt ${endpoint} nicht erreichbar:`, error);
     }
   }
+  if (emptyResult !== null) return emptyResult;
   throw new Error('Straßendaten nicht erreichbar');
 }
 
 async function fetchRoads(bbox) {
+  let proxyWays = null;
+  let proxyError = null;
   try {
-    return await fetchRoadsFromProxy(bbox);
+    proxyWays = await fetchRoadsFromProxy(bbox);
+    if (proxyWays.length > 0) return proxyWays;
   } catch (error) {
+    proxyError = error;
     console.warn('Straßen-Proxy fehlgeschlagen, versuche Overpass direkt:', error);
-    return await fetchRoadsDirect(bbox);
+  }
+  try {
+    const directWays = await fetchRoadsDirect(bbox);
+    if (directWays.length > 0) return directWays;
+    return proxyWays ?? directWays;
+  } catch (error) {
+    if (proxyWays && proxyWays.length > 0) return proxyWays;
+    throw proxyError || error;
   }
 }
 
@@ -290,13 +330,36 @@ function useCachedGraph(key, graph) {
   } else if (graph.segmentCount > 0) {
     setRoadStatus(`Straßen-Snap aktiv (${graph.nodeCount} Knoten)`, 'ok');
   } else {
-    setRoadStatus('Keine Straßen im Ausschnitt – freies Zeichnen', 'warning');
+    setRoadStatus('Keine Straßen im Ausschnitt gefunden – freie Punkte möglich', 'warning');
   }
   if (state.draft) {
+    if (state.snapEnabled && graph.segmentCount > 0) {
+      for (const click of state.draft.clicks) {
+        if (click.snap) continue;
+        const snap = snapToRoad(click.point, graph, getSnapRadiusMeters(click.point));
+        if (snap) {
+          click.point = { lat: snap.lat, lng: snap.lng };
+          click.snap = snap;
+        }
+      }
+    }
     rebuildDraftPoints();
     renderDraftLayer();
   }
   return key;
+}
+
+function forceReloadRoads() {
+  roadState.cache.clear();
+  roadState.requestId++;
+  roadState.loading = false;
+  if (!state.snapEnabled) {
+    state.snapEnabled = true;
+    const snapToggle = document.getElementById('snap-toggle');
+    if (snapToggle) snapToggle.checked = true;
+  }
+  scheduleRoadLoad(0);
+  setMessage('Straßendaten werden neu geladen …');
 }
 
 async function loadRoadsForView() {
@@ -305,7 +368,7 @@ async function loadRoadsForView() {
     return;
   }
   if (map.getZoom() < ROAD_ZOOM_MIN) {
-    setRoadStatus('Straßen-Snap: bitte näher hineinzoomen', 'warning');
+    setRoadStatus(`Straßen-Snap: bitte näher hineinzoomen (mind. Zoom ${ROAD_ZOOM_MIN})`, 'warning');
     return;
   }
 
@@ -325,10 +388,12 @@ async function loadRoadsForView() {
     const ways = await fetchRoads(bbox);
     if (requestId !== roadState.requestId) return;
     const graph = buildRoadGraph(ways);
-    roadState.cache.set(key, graph);
-    while (roadState.cache.size > ROAD_CACHE_LIMIT) {
-      const oldestKey = roadState.cache.keys().next().value;
-      roadState.cache.delete(oldestKey);
+    if (graph.segmentCount > 0) {
+      roadState.cache.set(key, graph);
+      while (roadState.cache.size > ROAD_CACHE_LIMIT) {
+        const oldestKey = roadState.cache.keys().next().value;
+        roadState.cache.delete(oldestKey);
+      }
     }
     useCachedGraph(key, graph);
   } catch (error) {
@@ -337,7 +402,7 @@ async function loadRoadsForView() {
     roadState.loaded = false;
     roadState.graph = createEmptyGraph();
     console.warn('Straßendaten konnten nicht geladen werden:', error);
-    setRoadStatus('Straßen-Snap nicht verfügbar – freies Zeichnen möglich', 'warning');
+    setRoadStatus('Straßen-Snap nicht verfügbar – freie Punkte möglich („↻ Straßen“ lädt neu)', 'warning');
   }
 }
 
@@ -451,6 +516,8 @@ function renderVertices() {
       if (state.snapEnabled && roadState.graph.segmentCount > 0) {
         const snap = snapToRoad(point, roadState.graph, getSnapRadiusMeters(point));
         if (snap) point = { lat: snap.lat, lng: snap.lng };
+      } else if (state.snapEnabled && !roadState.loading) {
+        scheduleRoadLoad(0);
       }
       const updated = moveVertex(current, index, point);
       replaceFeature(updated);
@@ -755,6 +822,9 @@ function rebuildDraftPoints() {
 
 function addDraftPoint(latLng) {
   if (state.mode !== 'line' && state.mode !== 'polygon') return;
+  if (state.snapEnabled && roadState.graph.segmentCount === 0 && !roadState.loading) {
+    scheduleRoadLoad(0);
+  }
   const resolved = resolveSnap(latLng);
   if (!resolved) return;
 
@@ -774,7 +844,13 @@ function addDraftPoint(latLng) {
 
   const needed = minVerticesFor(draft.type);
   if (state.snapEnabled && !resolved.snap && draft.type === 'line') {
-    setMessage('Kein Straßen-Snap an dieser Stelle – Punkt frei gesetzt.', { sticky: true });
+    if (roadState.loading) {
+      setMessage('Straßendaten werden geladen – Punkt frei gesetzt und nach dem Laden automatisch nachgerastet.', { sticky: true });
+    } else if (roadState.graph.segmentCount === 0) {
+      setMessage('Keine Straßendaten verfügbar – Punkt frei gesetzt. Mit „↻ Straßen“ erneut laden.', { sticky: true });
+    } else {
+      setMessage('Kein Straßen-Snap an dieser Stelle – Punkt frei gesetzt.', { sticky: true });
+    }
   } else if (draft.points.length < needed) {
     setMessage(`${needed - draft.points.length} weiteren Punkt setzen …`, { sticky: true });
   } else {
@@ -1074,6 +1150,9 @@ function initEditor() {
     });
   }
 
+  const reloadRoadsBtn = document.getElementById('reload-roads');
+  if (reloadRoadsBtn) reloadRoadsBtn.addEventListener('click', forceReloadRoads);
+
   const undoBtn = document.getElementById('undo-btn');
   if (undoBtn) undoBtn.addEventListener('click', undo);
 
@@ -1111,7 +1190,7 @@ function initEditor() {
     if (state.mode === 'line' || state.mode === 'polygon') finishDraft();
   });
 
-  map.on('moveend zoomend', () => scheduleRoadLoad(450));
+  map.on('moveend zoomend', () => scheduleRoadLoad(300));
 
   document.addEventListener('keydown', event => {
     const target = event.target;
@@ -1153,7 +1232,12 @@ function initEditor() {
   setMode('edit');
   if (state.features.length > 0) {
     const bounds = featuresLayer.getBounds();
-    if (bounds.isValid()) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+      if (map.getZoom() < ROAD_ZOOM_MIN) {
+        map.setView(bounds.getCenter(), ROAD_ZOOM_MIN, { animate: false });
+      }
+    }
   }
   if (seededBase) {
     setMessage('Bestehende Abschnittslinien aus data.js geladen – direkt im Editor bearbeitbar.');
