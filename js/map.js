@@ -59,10 +59,10 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     // Die Karte zeigt ausschließlich die Konfiguration aus js/data.js.
     // Editor-Entwürfe im localStorage werden erst nach Export in data.js übernommen.
     // Die Abschnittslinien sind standardmäßig ausgeblendet und werden über die
-    // Checkbox auf der Karte eingeblendet.
+    // Schaltfläche in der linken Navigation ein- und ausgeblendet.
     addBaseSectionLines();
 
-    // UI-Leiste auf der Karte: Sichtbarkeit der Abschnittslinien + zentraler Einstieg in den Karten-Editor
+    // Einstieg in den Karten-Editor direkt auf der Karte
     const toggleContainer = document.createElement('div');
     toggleContainer.style.position = 'absolute';
     toggleContainer.style.top = '10px';
@@ -74,18 +74,6 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     toggleContainer.style.display = 'flex';
     toggleContainer.style.alignItems = 'center';
     toggleContainer.style.gap = '10px';
-
-    const linesCheckbox = document.createElement('input');
-    linesCheckbox.type = 'checkbox';
-    linesCheckbox.id = 'toggle-section-lines';
-    linesCheckbox.checked = false;
-
-    const linesLabel = document.createElement('label');
-    linesLabel.htmlFor = 'toggle-section-lines';
-    linesLabel.textContent = 'Abschnittslinien';
-    linesLabel.style.margin = '0';
-    toggleContainer.appendChild(linesCheckbox);
-    toggleContainer.appendChild(linesLabel);
 
     const editLink = document.createElement('a');
     editLink.id = 'open-editor-from-map';
@@ -99,12 +87,24 @@ document.addEventListener('DOMContentLoaded', function initMap() {
 
     container.parentNode.appendChild(toggleContainer);
 
-    linesCheckbox.addEventListener('change', () => {
-        if (linesCheckbox.checked) {
+    const linesToggleBtn = document.getElementById('toggle-section-lines');
+
+    function updateLinesToggleButton(visible) {
+        if (!linesToggleBtn) return;
+        linesToggleBtn.classList.toggle('active', visible);
+        linesToggleBtn.setAttribute('aria-pressed', String(visible));
+    }
+
+    updateLinesToggleButton(false);
+
+    linesToggleBtn?.addEventListener('click', () => {
+        const visible = !map.hasLayer(sectionLinesGroup);
+        if (visible) {
             sectionLinesGroup.addTo(map);
         } else {
             map.removeLayer(sectionLinesGroup);
         }
+        updateLinesToggleButton(visible);
     });
 
     (document.documentElement.classList.contains('dark') ? darkLayer : lightLayer).addTo(map);

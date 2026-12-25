@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-test('Abschnittslinien sind standardmäßig ausgeblendet und lassen sich ein- und ausblenden', async () => {
-  const addedLayers = [];
-  const removedLayers = [];
+test('Abschnittslinien sind standardmäßig ausgeblendet und lassen sich über die Navigations-Schaltfläche ein- und ausblenden', async () => {
   const createdElements = [];
+  const activeLayers = new Set();
+  const buttonListeners = new Map();
+  const buttonClasses = new Set();
+  const buttonAttributes = new Map([['aria-pressed', 'false']]);
   let domReadyHandler;
 
   function createElement(tagName) {
@@ -15,7 +17,6 @@ test('Abschnittslinien sind standardmäßig ausgeblendet und lassen sich ein- un
       style: {},
       children: [],
       parentNode: null,
-      checked: false,
       classList: { add() {}, remove() {}, contains: () => false },
       appendChild(child) {
         child.parentNode = this;
@@ -38,13 +39,51 @@ test('Abschnittslinien sind standardmäßig ausgeblendet und lassen sich ein- un
   container.id = 'map-container';
   parent.appendChild(container);
 
+  const sectionLinesButton = {
+    id: 'toggle-section-lines',
+    classList: {
+      toggle(className, force) {
+        const active = force === undefined ? !buttonClasses.has(className) : Boolean(force);
+        if (active) {
+          buttonClasses.add(className);
+        } else {
+          buttonClasses.delete(className);
+        }
+        return active;
+      },
+      add(className) {
+        buttonClasses.add(className);
+      },
+      remove(className) {
+        buttonClasses.delete(className);
+      },
+      contains(className) {
+        return buttonClasses.has(className);
+      }
+    },
+    setAttribute(name, value) {
+      buttonAttributes.set(name, String(value));
+    },
+    getAttribute(name) {
+      return buttonAttributes.get(name) ?? null;
+    },
+    addEventListener(type, handler) {
+      buttonListeners.set(type, handler);
+    },
+    click() {
+      buttonListeners.get('click')?.({ target: sectionLinesButton });
+    }
+  };
+
   const documentMock = {
     documentElement: { classList: { contains: () => false } },
     addEventListener(type, handler) {
       if (type === 'DOMContentLoaded') domReadyHandler = handler;
     },
     getElementById(id) {
-      return id === 'map-container' ? container : null;
+      if (id === 'map-container') return container;
+      if (id === 'toggle-section-lines') return sectionLinesButton;
+      return null;
     },
     createElement
   };
@@ -54,15 +93,15 @@ test('Abschnittslinien sind standardmäßig ausgeblendet und lassen sich ein- un
       return map;
     },
     addLayer(layer) {
-      addedLayers.push(layer);
+      activeLayers.add(layer);
       return map;
     },
     removeLayer(layer) {
-      removedLayers.push(layer);
+      activeLayers.delete(layer);
       return map;
     },
     hasLayer(layer) {
-      return addedLayers.includes(layer) && !removedLayers.includes(layer);
+      return activeLayers.has(layer);
     }
   };
 
@@ -71,7 +110,7 @@ test('Abschnittslinien sind standardmäßig ausgeblendet und lassen sich ein- un
       return map;
     },
     tileLayer() {
-      return { addTo() { return this; } };
+      return { addTo(targetMap) { targetMap.addLayer(this); return this; } };
     },
     layerGroup() {
       const group = {
@@ -115,18 +154,19 @@ test('Abschnittslinien sind standardmäßig ausgeblendet und lassen sich ein- un
     assert.ok(sectionLinesGroup);
     assert.ok(sectionLinesGroup.layers.length > 0);
     assert.equal(map.hasLayer(sectionLinesGroup), false);
+    assert.equal(createdElements.some(element => element.tagName === 'INPUT'), false);
+    assert.equal(sectionLinesButton.classList.contains('active'), false);
+    assert.equal(sectionLinesButton.getAttribute('aria-pressed'), 'false');
 
-    const checkbox = createdElements.find(element => element.id === 'toggle-section-lines');
-    assert.ok(checkbox);
-    assert.equal(checkbox.checked, false);
-
-    checkbox.checked = true;
-    checkbox.dispatch('change');
+    sectionLinesButton.click();
     assert.equal(map.hasLayer(sectionLinesGroup), true);
+    assert.equal(sectionLinesButton.classList.contains('active'), true);
+    assert.equal(sectionLinesButton.getAttribute('aria-pressed'), 'true');
 
-    checkbox.checked = false;
-    checkbox.dispatch('change');
-    assert.equal(removedLayers.includes(sectionLinesGroup), true);
+    sectionLinesButton.click();
+    assert.equal(map.hasLayer(sectionLinesGroup), false);
+    assert.equal(sectionLinesButton.classList.contains('active'), false);
+    assert.equal(sectionLinesButton.getAttribute('aria-pressed'), 'false');
   } finally {
     for (const [name, descriptor] of previous) {
       if (descriptor) {
