@@ -48,7 +48,8 @@ Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen un
 - **Akustischer Alarm** (3x Piep-Signal)
 - **Visueller Alarm** (roter Bildschirm-Blitz + Popup-Puls)
 - **Desktop-Benachrichtigungen** (Browser-Berechtigung)
-- Konfigurierbare Alarm-Trigger pro Kategorie
+- **Warnparameter über UI einstellbar** (⚙️ Warnungen): Alert-Typen (Unfall, Sperrung, Stau-Meldung, Baustelle, Gefahr), schlechtes Wetter, Stau-Level 1–5 und Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop)
+- Einstellungen werden in `localStorage` (`warningSettings`) gespeichert
 
 ### 📱 Responsive Design
 - **Mobile-first** Ansatz
@@ -195,14 +196,22 @@ Koordinaten in `js/data.js` anpassen:
 ```javascript
 export const rawCategories = [{
     name: "A3 RettZufahrt -> RA Spessart Nord (F)",
-    wkt: "POLYGON((lng1 lat1, lng2 lat2, lng3 lat3, lng1 lat1))",
-    notifications: {
-        alerts: ["ACCIDENT", "ROAD_CLOSED", "JAM"],
-        jams: [1, 2, 3, 4, 5],
-        irregularities: ["SMALL", "MEDIUM", "LARGE", "HUGE"]
-    }
+    wkt: "POLYGON((lng1 lat1, lng2 lat2, lng3 lat3, lng1 lat1))"
 }];
 ```
+
+### Warnparameter anpassen
+
+Die Warnparameter werden nicht mehr pro Kategorie im Code gepflegt, sondern über den Button
+**„⚙️ Warnungen“** im Dashboard eingestellt und in `localStorage` unter dem Key `warningSettings`
+gespeichert. Die Logik liegt in `js/settings.js` (Speicherung/Validierung, Defaults) und
+`js/settings-ui.js` (Einstellungsdialog).
+
+Standardwerte:
+- Meldungen: Unfall (`ACCIDENT`), Sperrung (`ROAD_CLOSED`)
+- Schlechtes Wetter: aus (`HAZARD_WEATHER*` und `HAZARD_ON_ROAD_ICE`)
+- Stau-Level: 5 (Sperrung)
+- Benachrichtigungswege: Ton, visueller Alarm, Popup und Desktop-Benachrichtigung aktiv
 
 ### Refresh-Intervall konfigurieren
 
@@ -245,6 +254,8 @@ verkehr/
 │   ├── data.js            # WKT-Polygone, Konstanten
 │   ├── map.js             # Leaflet-Initialisierung
 │   ├── ui.js              # UI-Rendering, Benachrichtigungen
+│   ├── settings.js        # Warnparameter (Defaults, Validierung, localStorage)
+│   ├── settings-ui.js     # Einstellungsdialog für Warnparameter
 │   ├── geometry.js        # Turf.js Polygon-Logik
 │   ├── locale.js          # Lokalisierung, Datumsformat
 │   ├── theme.js           # Dark Mode Toggle
@@ -278,9 +289,17 @@ verkehr/
 3. **Einsatz entdecken**: Meldungen werden farblich markiert
 4. **Alarm auslösen**: Bei wichtigen Meldungen (optional)
 
+### Warnungen einstellen
+
+Klicken Sie auf **"⚙️ Warnungen"**, wählen Sie aus, wann (Meldungstypen, schlechtes Wetter,
+Stau-Level) und wie (Ton, visueller Alarm, Popup, Desktop-Benachrichtigung) Sie informiert werden,
+und bestätigen Sie mit **"Speichern"**. Mit **"Standard wiederherstellen"** lassen sich die
+Standardwerte zurücksetzen.
+
 ### Testalarm
 
-Klicken Sie auf den **"🔔 Testalarm"** Button, um das Alarm-System zu testen.
+Klicken Sie auf den **"🔔 Testalarm"** Button, um das Alarm-System zu testen. Der Testalarm
+verwendet die aktuell eingestellten Benachrichtigungswege.
 
 ### Kartenansicht maximieren
 

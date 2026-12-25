@@ -57,11 +57,13 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 
 | Modul | Datei | Verantwortung | Abhängigkeiten |
 |-------|-------|---------------|----------------|
-| `app.js` | `js/app.js` | Haupt-Entry Point | Alle Module |
-| `main.js` | `js/main.js` | Core-Logik, Data-Fetching | map, ui, data, geometry, locale |
+| `app.js` | `js/app.js` | Haupt-Entry Point | map, theme, main |
+| `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung | data, ui, geometry, locale, settings, settings-ui, utils |
 | `map.js` | `js/map.js` | Leaflet Map, Markers | Leaflet, Turf |
-| `ui.js` | `js/ui.js` | DOM-Manipulation, Notifications | locale, theme, main |
-| `data.js` | `js/data.js` | WKT-Polygone | geometry |
+| `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification` | data, geometry, locale, settings |
+| `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage | - |
+| `settings-ui.js` | `js/settings-ui.js` | Einstellungsdialog für Warnparameter | settings, data |
+| `data.js` | `js/data.js` | WKT-Polygone, Übersetzungen | geometry |
 | `geometry.js` | `js/geometry.js` | Turf.js Helpers | Turf.js |
 | `locale.js` | `js/locale.js` | i18n, Date Formatting | Intl API |
 | `theme.js` | `js/theme.js` | Dark/Light Mode | CSS Variables |
@@ -161,14 +163,13 @@ const wkt = "POLYGON((11.123 49.234, 11.234 49.345, 11.345 49.456, 11.123 49.234
 ```javascript
 {
   name: "A3 RettZufahrt -> RA Spessart Nord (F)",
-  wkt: "POLYGON((...))",
-  notifications: {
-    alerts: ["ACCIDENT", "ROAD_CLOSED", "JAM"],
-    jams: [1, 2, 3, 4, 5],
-    irregularities: ["SMALL", "MEDIUM", "LARGE", "HUGE"]
-  }
+  wkt: "POLYGON((...))"
 }
 ```
+
+> Hinweis: Die früheren `notifications`-Blöcke in `js/data.js` sind für die
+> Benachrichtigungsprüfung nicht mehr maßgeblich. Warnparameter werden global über die UI
+> eingestellt und in `js/settings.js` verwaltet.
 
 ### Validierung
 
@@ -208,98 +209,57 @@ function isValidRing(coords) {
 
 ## 🔔 Alarm-System
 
+### Warnparameter (UI)
+
+Die Warnparameter werden über den Header-Button **„⚙️ Warnungen“** (`#warning-settings`) im
+Modal `#settings-modal` eingestellt und in `localStorage` unter dem Key `warningSettings`
+gespeichert. Verwaltet werden sie in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
+
+```javascript
+{
+  alerts: ['ACCIDENT', 'ROAD_CLOSED'],   // ACCIDENT, ROAD_CLOSED, JAM, CONSTRUCTION, HAZARD
+  weather: false,                        // HAZARD_WEATHER* und HAZARD_ON_ROAD_ICE
+  jams: [5],                             // Stau-Level 1-5
+  methods: {                             // Benachrichtigungswege
+    sound: true,
+    visual: true,
+    popup: true,
+    desktop: true
+  }
+}
+```
+
+- `normalizeWarningSettings()` filtert unbekannte Werte, entfernt Duplikate und füllt ungültige
+  Felder mit Defaults; leere Listen bleiben erhalten.
+- `getWarningSettings()` / `saveWarningSettings()` / `resetWarningSettings()` kapseln den
+  `localStorage`-Zugriff fehlertolerant.
+- `isWeatherAlert(item)` erkennt Wetterwarnungen: `type === 'HAZARD'` und `subtype` beginnt mit
+  `HAZARD_WEATHER` oder ist `HAZARD_ON_ROAD_ICE`.
+
 ### Alarm-Trigger
 
 ```
-1. user clicks "Testalarm" oder
-2. Daten enthalten alarm-worthy Meldung
+1. Nutzer klickt "Testalarm" oder
+2. refreshData() lädt Alerts/Staus von proxy.php
    │
-   ├─► severity >= 3 (Jams)
-   ├─► alert type in config
-   └─► irregularity severity HIGH/HUGE
+   ├─► assignToCategory() → Kategorie
+   ├─► shouldTriggerNotification(item, itemType, warningSettings) → js/ui.js
+   │     ├─► alerts: Wetterwarnung → settings.weather
+   │     │           sonstige → settings.alerts.includes(item.type)
+   │     ├─► jams: settings.jams.includes(item.level)
+   │     └─► irregularities: settings.irregularities (falls mitgeliefert)
    │
-   └─► triggerAlarm()
-       │
-       ├─► audio.play() → Web Audio API
-       │   └─► 3x Beep (440Hz, 500ms)
-       │
-       ├─► visualFlash()
-       │   ├─► Red screen overlay
-       │   └─► Popup pulse animation
-       │
-       └─► sendNotification()
-           └─► Notification API
+   └─► triggerImportantAlert(item, itemType, categoryName) → js/main.js
+         ├─► dedupliziert über appState.notifiedIds
+         ├─► methods.sound   → playAttentionBeep(3) (880 Hz, 3× ca. 350 ms)
+         ├─► methods.visual  → triggerVisualAlarm() (3× roter Blitz + Popup-Puls)
+         ├─► methods.popup   → showImportantPopup() (30 s Countdown)
+         └─► methods.desktop → Notification API (wenn Berechtigung erteilt)
 ```
 
-### Audio-System
-
-```javascript
-// utils.js
-export function playAlertSound() {
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  
-  // 3x Beep
-  for (let i = 0; i < 3; i++) {
-    setTimeout(() => {
-      osc.frequency.value = 440; // A4
-      osc.start();
-      gain.gain.setValueAtTime(0.5, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
-      osc.stop(ctx.currentTime + 0.5);
-    }, i * 1000);
-  }
-}
-```
-
-### Desktop Notifications
-
-```javascript
-// main.js
-export async function sendDesktopNotification(title, message) {
-  if (!("Notification" in window)) {
-    console.warn("Notifications not supported");
-    return;
-  }
-  
-  if (Notification.permission === "granted") {
-    new Notification(title, { body: message });
-  } else if (Notification.permission !== "denied") {
-    const permission = await Notification.requestPermission();
-    if (permission === "granted") {
-      new Notification(title, { body: message });
-    }
-  }
-}
-```
-
-### Alarm-Konfiguration
-
-```javascript
-// main.js
-const ALARM_CONFIG = {
-  jams: {
-    trigger: "any", // "any" or "all"
-    minSeverity: 3,
-    audio: true,
-    visual: true,
-    notification: true
-  },
-  alerts: {
-    trigger: "any",
-    types: ["ACCIDENT", "ROAD_CLOSED"],
-    audio: true,
-    visual: true,
-    notification: true
-  }
-};
-```
-
----
+Ton und visueller Alarm laufen nur nach der ersten Nutzer-Interaktion (Autoplay-Regel) und
+werden über `appState.isAlarmPlaying` gegen Überlagerung geschützt. Der Testalarm verwendet
+ebenfalls die konfigurierten Benachrichtigungswege.
 
 ## 🔌 API-Integration
 
