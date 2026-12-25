@@ -242,7 +242,13 @@ function getPaddedViewBbox() {
     const center = (padded.north + padded.south) / 2;
     padded = { ...padded, south: center - maxSpan / 2, north: center + maxSpan / 2 };
   }
-  return padded;
+  const grid = 0.01;
+  return {
+    south: Math.floor(padded.south / grid) * grid,
+    west: Math.floor(padded.west / grid) * grid,
+    north: Math.ceil(padded.north / grid) * grid,
+    east: Math.ceil(padded.east / grid) * grid
+  };
 }
 
 function bboxKey(bbox) {

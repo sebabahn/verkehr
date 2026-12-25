@@ -14,6 +14,98 @@ function respondJson($status, $payload) {
     exit;
 }
 
+function extractOsmMapWays($response) {
+    if (!is_string($response) || $response === '') {
+        return null;
+    }
+    $decoded = json_decode($response, true);
+    if (!is_array($decoded) || !isset($decoded['elements']) || !is_array($decoded['elements'])) {
+        return null;
+    }
+
+    $nodes = [];
+    foreach ($decoded['elements'] as $element) {
+        if (is_array($element) && ($element['type'] ?? '') === 'node' && isset($element['id'], $element['lat'], $element['lon'])) {
+            $nodes[(string) $element['id']] = ['lat' => (float) $element['lat'], 'lon' => (float) $element['lon']];
+        }
+    }
+
+    $allowedHighway = '/^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|road|track)(_link)?$/';
+    $ways = [];
+    foreach ($decoded['elements'] as $element) {
+        if (!is_array($element) || ($element['type'] ?? '') !== 'way') {
+            continue;
+        }
+        $highway = (string) ($element['tags']['highway'] ?? '');
+        if ($highway === '' || !preg_match($allowedHighway, $highway)) {
+            continue;
+        }
+        $nodeIds = [];
+        $geometry = [];
+        $flushRun = function () use (&$nodeIds, &$geometry, &$ways, $element) {
+            if (count($geometry) >= 2) {
+                $ways[] = [
+                    'type' => 'way',
+                    'id' => $element['id'] ?? null,
+                    'nodes' => $nodeIds,
+                    'geometry' => $geometry,
+                ];
+            }
+            $nodeIds = [];
+            $geometry = [];
+        };
+        foreach (($element['nodes'] ?? []) as $nodeId) {
+            $key = (string) $nodeId;
+            if (!isset($nodes[$key])) {
+                // Lücke (Knoten außerhalb der Bounding-Box): Abschnitt nicht fälschlich verbinden.
+                $flushRun();
+                continue;
+            }
+            $nodeIds[] = $nodeId;
+            $geometry[] = $nodes[$key];
+        }
+        $flushRun();
+    }
+    return count($ways) > 0 ? $ways : null;
+}
+
+function fetchUrlWithCurlOrStream($url) {
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        if ($ch !== false) {
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 12,
+                CURLOPT_CONNECTTIMEOUT => 6,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 2,
+                CURLOPT_USERAGENT => 'Feuerwehr-Oberndorf-Verkehrsdashboard/1.3 (Karten-Editor)',
+                CURLOPT_HTTPHEADER => ['Accept: application/json'],
+            ]);
+            $response = curl_exec($ch);
+            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            if (is_string($response) && $httpCode >= 200 && $httpCode < 300) {
+                return $response;
+            }
+            return false;
+        }
+    }
+
+    $context = stream_context_create([
+        'http' => [
+            'method' => 'GET',
+            'header' => "User-Agent: Feuerwehr-Oberndorf-Verkehrsdashboard/1.3 (Karten-Editor)\r\n" .
+                        "Accept: application/json\r\n",
+            'timeout' => 10,
+            'follow_location' => true,
+            'max_redirects' => 2,
+            'ignore_errors' => true,
+        ],
+    ]);
+    $response = @file_get_contents($url, false, $context);
+    return $response === false ? false : $response;
+}
+
 function extractRoadWays($response) {
     if (!is_string($response) || $response === '') {
         return null;
@@ -54,8 +146,15 @@ if (!is_float($south) || !is_float($west) || !is_float($north) || !is_float($eas
     respondJson(400, ['error' => 'invalid_bbox']);
 }
 
+// Bounding-Box auf ein 0,01°-Raster ausweiten, damit kleine Kartenverschiebungen denselben Cache nutzen.
+$grid = 0.01;
+$south = floor($south / $grid) * $grid;
+$west = floor($west / $grid) * $grid;
+$north = ceil($north / $grid) * $grid;
+$east = ceil($east / $grid) * $grid;
+
 $cacheDir = sys_get_temp_dir() . '/verkehr-roads-' . substr(md5(__DIR__), 0, 8);
-$cacheKey = sha1('v2|' . sprintf('%.4f,%.4f,%.4f,%.4f', $south, $west, $north, $east));
+$cacheKey = sha1('v3|' . sprintf('%.4f,%.4f,%.4f,%.4f', $south, $west, $north, $east));
 $cacheFile = $cacheDir . '/' . $cacheKey . '.json';
 $cacheTtl = 7 * 24 * 60 * 60;
 
@@ -80,7 +179,41 @@ $endpoints = [
 
 $ways = null;
 
-if (function_exists('curl_multi_init')) {
+// Primärquelle: offizielle OSM-API (zuverlässig, liefert Knoten und Ways als JSON).
+$latSpan = $north - $south;
+$lngSpan = $east - $west;
+$scale = 1.0;
+if ($latSpan > 0.8) {
+    $scale = min($scale, 0.8 / $latSpan);
+}
+if ($lngSpan > 0.8) {
+    $scale = min($scale, 0.8 / $lngSpan);
+}
+$area = $latSpan * $lngSpan;
+if ($area > 0.24) {
+    $scale = min($scale, sqrt(0.24 / $area));
+}
+$apiSouth = $south;
+$apiNorth = $north;
+$apiWest = $west;
+$apiEast = $east;
+if ($scale < 1.0) {
+    $centerLat = ($south + $north) / 2;
+    $centerLng = ($west + $east) / 2;
+    $halfLat = ($latSpan * $scale) / 2;
+    $halfLng = ($lngSpan * $scale) / 2;
+    $apiSouth = $centerLat - $halfLat;
+    $apiNorth = $centerLat + $halfLat;
+    $apiWest = $centerLng - $halfLng;
+    $apiEast = $centerLng + $halfLng;
+}
+$osmApiUrl = 'https://api.openstreetmap.org/api/0.6/map.json?bbox=' . rawurlencode(sprintf('%.6f,%.6f,%.6f,%.6f', $apiWest, $apiSouth, $apiEast, $apiNorth));
+$osmApiResponse = fetchUrlWithCurlOrStream($osmApiUrl);
+if (is_string($osmApiResponse)) {
+    $ways = extractOsmMapWays($osmApiResponse);
+}
+
+if ($ways === null && function_exists('curl_multi_init')) {
     $multi = curl_multi_init();
     $handles = [];
     foreach ($endpoints as $endpoint) {
@@ -125,7 +258,7 @@ if (function_exists('curl_multi_init')) {
         curl_multi_remove_handle($multi, $ch);
     }
     curl_multi_close($multi);
-} else {
+} elseif ($ways === null) {
     $context = stream_context_create([
         'http' => [
             'method' => 'POST',
