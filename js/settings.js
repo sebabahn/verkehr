@@ -11,7 +11,7 @@ export const NOTIFICATION_METHODS = ['sound', 'visual', 'popup', 'desktop'];
 export const DEFAULT_WARNING_SETTINGS = Object.freeze({
   alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED']),
   weather: false,
-  jams: Object.freeze([5]),
+  jams: Object.freeze([3,4,5]),
   methods: Object.freeze({
     sound: true,
     visual: true,
