@@ -68,7 +68,7 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     toggleContainer.appendChild(linesCheckbox);
     toggleContainer.appendChild(linesLabel);
 
-    // UI‑Checkbox für Editiermodus
+    // UI‑Checkbox für Editiermodus und Export‑Button
     const editCheckbox = document.createElement('input');
     editCheckbox.type = 'checkbox';
     editCheckbox.id = 'edit-section-lines';
@@ -79,6 +79,38 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     toggleContainer.appendChild(document.createTextNode('  '));
     toggleContainer.appendChild(editCheckbox);
     toggleContainer.appendChild(editLabel);
+
+    // Export‑Button zum Kopieren der bearbeiteten Linien als WKT
+    const exportBtn = document.createElement('button');
+    exportBtn.type = 'button';
+    exportBtn.id = 'export-section-lines';
+    exportBtn.textContent = 'Export WKT';
+    exportBtn.style.marginLeft = '8px';
+    toggleContainer.appendChild(exportBtn);
+
+    // Funktion zum Exportieren der bearbeiteten Polylinien als WKT
+    function exportPolylinesAsWKT() {
+        const wktLines = polylineInfos.map(info => {
+            const latLngs = info.polyline.getLatLngs();
+            // Snap coordinates und konvertiere zu lng lat Reihenfolge
+            const coords = latLngs.map(pt => `${snapCoord(pt.lng)} ${snapCoord(pt.lat)}`).join(', ');
+            return `# ${info.name}\nPOLYGON((${coords}))`;
+        }).join('\n\n');
+        // Kopiere in die Zwischenablage, falls verfügbar
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(wktLines).then(() => {
+                alert('WKT wurde in die Zwischenablage kopiert.');
+            }).catch(err => {
+                console.warn('Kopieren fehlgeschlagen:', err);
+                prompt('WKT (kopiere manuell):', wktLines);
+            });
+        } else {
+            // Fallback: Prompt zum Kopieren
+            prompt('WKT (kopiere manuell):', wktLines);
+        }
+    }
+
+    exportBtn.addEventListener('click', exportPolylinesAsWKT);
 
     container.parentNode.appendChild(toggleContainer);
 
