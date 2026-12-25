@@ -22,6 +22,7 @@ safe-outputs:
   add-comment:
     max: 1
     target: triggering
+    replace-older-comments: true
 ---
 
 # Issue bewerten und Umsetzung planen
@@ -48,8 +49,9 @@ und verwende anschließend diese Abschnitte:
 4. **Risiken und Prüfungen:** Sicherheits- und Betriebsrisiken sowie passende
    Tests und manuelle Prüfungen.
 5. **Nächster Schritt:** Wenn keine wesentlichen offenen Fragen mehr bestehen,
-   schlage vor, das Label `ready-for-agent` zu setzen. Dadurch wird der Copilot
-   Coding Agent automatisch zugewiesen und öffnet einen Draft-PR.
+   schlage vor, das Label `ready-for-agent` manuell zu setzen. Erst dieses Label
+   startet die automatische Umsetzung durch den Copilot Coding Agent.
+   Du selbst setzt niemals Labels und startest niemals die Umsetzung.
 6. **Berücksichtigte Kommentare:** Falls der Workflow durch einen Kommentar
    ausgelöst wurde, liste kurz auf, welche neuen Informationen aus den
    Kommentaren (besonders dem neuesten) in diesen Plan eingeflossen sind.
