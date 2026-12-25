@@ -696,6 +696,48 @@ body.map-expanded #map-container {
   border-color: #4a90e2;
 }
 
+.settings-export-group .settings-hint {
+  margin-bottom: 10px;
+}
+
+.settings-export-btn {
+  width: 100%;
+  min-height: var(--touch-size);
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-list);
+  color: var(--text-primary);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.settings-export-btn:hover:not(:disabled) {
+  background: var(--detailsHover);
+  border-color: #4a90e2;
+}
+
+.settings-export-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.settings-export-status {
+  min-height: 1.2em;
+  margin: 8px 0 0;
+  font-size: 0.88em;
+  color: var(--text-secondary);
+}
+
+.settings-export-status[data-state="error"] {
+  color: var(--error);
+}
+
+.settings-export-status[data-state="success"] {
+  color: var(--success);
+}
+
 /* ====================== MEDIA QUERIES – RESPONSIVE ====================== */
 /* Auf Desktop nebeneinander */
 @media (min-width: 901px) {

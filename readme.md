@@ -50,6 +50,7 @@ Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen un
 - **Desktop-Benachrichtigungen** (Browser-Berechtigung)
 - **Warnparameter über UI einstellbar** (⚙️ Warnungen): Alert-Typen (Unfall, Sperrung, Stau-Meldung, Baustelle, Gefahr), schlechtes Wetter, Stau-Level 1–5 und Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop)
 - Einstellungen werden in `localStorage` (`warningSettings`) gespeichert
+- **Export:** Warnparameter als JSON in die Zwischenablage kopieren (ohne Server, ohne Anmeldung)
 
 ### 📱 Responsive Design
 - **Mobile-first** Ansatz
@@ -213,6 +214,13 @@ Standardwerte:
 - Stau-Level: 5 (Sperrung)
 - Benachrichtigungswege: Ton, visueller Alarm, Popup und Desktop-Benachrichtigung aktiv
 
+### Warnparameter exportieren
+
+Im Abschnitt **„Export“** des Dialogs kopiert **„📋 In Zwischenablage kopieren“** die aktuell
+gewählten Warnparameter als formatiertes JSON in die Zwischenablage. Das funktioniert lokal über die
+Clipboard-API (mit Textarea-Fallback) – ohne Server-Speicherung und ohne Anmeldung. Zum Beispiel
+lassen sich die Einstellungen so an andere Geräte weitergeben.
+
 ### Refresh-Intervall konfigurieren
 
 Standard: 30 Sekunden
@@ -254,8 +262,8 @@ verkehr/
 │   ├── data.js            # WKT-Polygone, Konstanten
 │   ├── map.js             # Leaflet-Initialisierung
 │   ├── ui.js              # UI-Rendering, Benachrichtigungen
-│   ├── settings.js        # Warnparameter (Defaults, Validierung, localStorage)
-│   ├── settings-ui.js     # Einstellungsdialog für Warnparameter
+│   ├── settings.js        # Warnparameter (Defaults, Validierung, localStorage, Export)
+│   ├── settings-ui.js     # Einstellungsdialog inkl. Zwischenablage-Export
 │   ├── geometry.js        # Turf.js Polygon-Logik
 │   ├── locale.js          # Lokalisierung, Datumsformat
 │   ├── theme.js           # Dark Mode Toggle

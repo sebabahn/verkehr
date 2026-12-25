@@ -62,8 +62,8 @@ verkehr/
 │   ├── main.js                    # Core-Logik
 │   ├── map.js                     # Leaflet Map
 │   ├── ui.js                      # UI-Rendering
-│   ├── settings.js                # Warnparameter (Defaults, Validierung, localStorage)
-│   ├── settings-ui.js             # Einstellungsdialog für Warnparameter
+│   ├── settings.js                # Warnparameter (Defaults, Validierung, localStorage, Export)
+│   ├── settings-ui.js             # Einstellungsdialog inkl. Zwischenablage-Export
 │   ├── data.js                    # WKT-Polygone
 │   ├── geometry.js                # Turf.js Helpers
 │   ├── locale.js                  # i18n
@@ -114,6 +114,7 @@ verkehr/
 - Popup mit automatischem Schließen
 - Desktop-Benachrichtigungen
 - Warnparameter über UI einstellbar (Alert-Typen, schlechtes Wetter, Stau-Level, Benachrichtigungswege)
+- Warnparameter-Export als JSON in die Zwischenablage (lokal, ohne Anmeldung)
 - Testalarm-Button (nutzt die eingestellten Benachrichtigungswege)
 
 ### Responsive Design
