@@ -40,6 +40,7 @@ const APP_SHELL_FILES = [
   'vendor/markercluster/leaflet.markercluster.js',
   'js/app.js?v=9',
   'js/main.js',
+  'js/refresh.js',
   'js/map.js',
   'js/data.js',
   'js/theme.js',

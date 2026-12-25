@@ -259,12 +259,16 @@ anstelle des bestehenden `DEFAULT_WARNING_SETTINGS`-Objekts eingefügt werden. D
 
 ### Refresh-Intervall konfigurieren
 
-Standard: 30 Sekunden
+Standard: 30 Sekunden. In der Kopfzeile kann das Intervall zwischen 15, 30, 60, 120 und 300 Sekunden
+gewählt werden; die Auswahl wird in `localStorage` gespeichert und ohne Seitenreload sofort
+angewendet. Bei langsamen Verbindungen (`navigator.connection.effectiveType === 'slow-2g'`) wird das
+effektive Intervall automatisch auf mindestens 60 Sekunden angehoben.
 
-In `js/main.js` anpassen:
+Konstanten in `js/refresh.js`:
 ```javascript
 const REFRESH_INTERVAL_DEFAULT = 30;
 const REFRESH_INTERVAL_OPTIONS = [15, 30, 60, 120, 300];
+const SLOW_CONNECTION_MIN_INTERVAL = 60;
 ```
 
 ### Dark Mode Standard
