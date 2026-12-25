@@ -7,6 +7,7 @@ import {
   ALERT_TRIGGER_TYPES,
   JAM_LEVEL_OPTIONS,
   NOTIFICATION_METHODS,
+  WARNING_AREA_NAMES,
   copyWarningSettingsToClipboard,
   getWarningSettings,
   normalizeWarningSettings,
@@ -31,6 +32,10 @@ const METHOD_LABELS = {
 
 export function getWarningSettingsOptions() {
   return {
+    areas: WARNING_AREA_NAMES.map(value => ({
+      value,
+      label: value === 'Andere' ? 'Außerhalb der Bereiche' : value
+    })),
     alerts: ALERT_TRIGGER_TYPES.map(value => ({
       value,
       label: ALERT_LABELS[value] || value
@@ -38,7 +43,8 @@ export function getWarningSettingsOptions() {
     weather: { value: 'weather', label: 'Schlechtes Wetter' },
     jams: JAM_LEVEL_OPTIONS.map(value => ({
       value,
-      label: `Level ${value} – ${jamLevelsTrans[value] || value}`
+      label: `Level ${value} – ${jamLevelsTrans[value] || value}`,
+      shortLabel: `Level ${value}`
     })),
     methods: NOTIFICATION_METHODS.map(value => ({
       value,
@@ -47,24 +53,67 @@ export function getWarningSettingsOptions() {
   };
 }
 
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function optionMarkup(name, { value, label }) {
   return `<label class="settings-option"><input type="checkbox" name="${name}" value="${value}"><span>${label}</span></label>`;
+}
+
+function matrixCell(area, field, option, ariaLabel) {
+  return `<td class="settings-matrix-cell"><input type="checkbox" data-area="${escapeHtml(area.value)}" data-field="${field}" data-value="${escapeHtml(option.value)}" aria-label="${escapeHtml(ariaLabel)}"></td>`;
 }
 
 export function buildWarningSettingsMarkup() {
   const options = getWarningSettingsOptions();
 
+  const alertHeaders = options.alerts.map(option =>
+    `<th scope="col" class="settings-matrix-col" title="${escapeHtml(option.label)}"><span class="settings-matrix-col-label">${escapeHtml(option.label)}</span></th>`
+  ).join('');
+  const weatherHeader = `<th scope="col" class="settings-matrix-col" title="Schlechtes Wetter"><span class="settings-matrix-col-label">Schlechtes Wetter</span></th>`;
+  const jamHeaders = options.jams.map(option =>
+    `<th scope="col" class="settings-matrix-col" title="${escapeHtml(option.label)}"><span class="settings-matrix-col-label">${escapeHtml(option.shortLabel)}</span></th>`
+  ).join('');
+
+  const rows = options.areas.map(area => {
+    const alertCells = options.alerts
+      .map(option => matrixCell(area, 'alerts', option, `${option.label} – ${area.label}`))
+      .join('');
+    const weatherCell = matrixCell(area, 'weather', options.weather, `Schlechtes Wetter – ${area.label}`);
+    const jamCells = options.jams
+      .map(option => matrixCell(area, 'jams', option, `${option.label} – ${area.label}`))
+      .join('');
+    return `<tr><th scope="row" class="settings-matrix-area">${escapeHtml(area.label)}</th>${alertCells}${weatherCell}${jamCells}</tr>`;
+  }).join('');
+
   return `
     <fieldset class="settings-group">
-      <legend>Wann soll alarmiert werden?</legend>
-      <h3 class="settings-subtitle">Meldungen</h3>
-      <div class="settings-options">
-        ${options.alerts.map(option => optionMarkup('alert', option)).join('')}
-        ${optionMarkup('weather', options.weather)}
-      </div>
-      <h3 class="settings-subtitle">Stau-Level</h3>
-      <div class="settings-options">
-        ${options.jams.map(option => optionMarkup('jam', option)).join('')}
+      <legend>Warnmatrix – was soll wo alarmieren?</legend>
+      <p class="settings-hint">Pro Bereich ankreuzen, welche Ereignisse einen Alarm auslösen. „Außerhalb der Bereiche“ gilt für alles, was keinem angelegten Bereich zugeordnet wird.</p>
+      <div class="settings-matrix-wrap">
+        <table class="settings-matrix" aria-label="Warnmatrix pro Bereich">
+          <thead>
+            <tr>
+              <th scope="col" rowspan="2" class="settings-matrix-area-head">Bereich</th>
+              <th scope="colgroup" colspan="${options.alerts.length + 1}" class="settings-matrix-group">Meldungen</th>
+              <th scope="colgroup" colspan="${options.jams.length}" class="settings-matrix-group">Stau-Level</th>
+            </tr>
+            <tr>
+              ${alertHeaders}
+              ${weatherHeader}
+              ${jamHeaders}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+        </table>
       </div>
     </fieldset>
     <fieldset class="settings-group">
@@ -85,15 +134,21 @@ export function buildWarningSettingsMarkup() {
 export function applyWarningSettingsToForm(form, settings) {
   const normalized = normalizeWarningSettings(settings);
 
-  form.querySelectorAll('input[name="alert"]').forEach(input => {
-    input.checked = normalized.alerts.includes(input.value);
-  });
+  form.querySelectorAll('input[data-area]').forEach(input => {
+    const area = normalized.areas[input.dataset.area];
+    const field = input.dataset.field;
 
-  const weatherInput = form.querySelector('input[name="weather"]');
-  if (weatherInput) weatherInput.checked = normalized.weather;
-
-  form.querySelectorAll('input[name="jam"]').forEach(input => {
-    input.checked = normalized.jams.includes(Number.parseInt(input.value, 10));
+    if (!area) {
+      input.checked = false;
+    } else if (field === 'alerts') {
+      input.checked = area.alerts.includes(input.dataset.value);
+    } else if (field === 'weather') {
+      input.checked = area.weather === true;
+    } else if (field === 'jams') {
+      input.checked = area.jams.includes(Number.parseInt(input.dataset.value, 10));
+    } else {
+      input.checked = false;
+    }
   });
 
   form.querySelectorAll('input[name="method"]').forEach(input => {
@@ -102,21 +157,31 @@ export function applyWarningSettingsToForm(form, settings) {
 }
 
 export function readWarningSettingsFromForm(form) {
-  const checkedValues = name =>
-    Array.from(form.querySelectorAll(`input[name="${name}"]:checked`)).map(input => input.value);
+  const areas = {};
+  for (const areaName of WARNING_AREA_NAMES) {
+    areas[areaName] = { alerts: [], weather: false, jams: [] };
+  }
 
-  const weatherInput = form.querySelector('input[name="weather"]');
+  form.querySelectorAll('input[data-area]').forEach(input => {
+    const area = areas[input.dataset.area];
+    if (!area) return;
+
+    const field = input.dataset.field;
+    if (field === 'weather') {
+      area.weather = input.checked;
+    } else if (input.checked && field === 'alerts') {
+      area.alerts.push(input.dataset.value);
+    } else if (input.checked && field === 'jams') {
+      area.jams.push(Number.parseInt(input.dataset.value, 10));
+    }
+  });
+
   const methods = {};
   form.querySelectorAll('input[name="method"]').forEach(input => {
     methods[input.value] = input.checked;
   });
 
-  return normalizeWarningSettings({
-    alerts: checkedValues('alert'),
-    weather: Boolean(weatherInput?.checked),
-    jams: checkedValues('jam').map(value => Number.parseInt(value, 10)),
-    methods
-  });
+  return normalizeWarningSettings({ areas, methods });
 }
 
 export function initWarningSettingsUI({ onChange } = {}) {

@@ -396,7 +396,7 @@ export async function refreshData() {
         alertMarkers.push(marker);
 
         const category = appState.categories.find(c => c.items.alerts.includes(alert));
-        if (category && shouldTriggerNotification(alert, 'alerts', appState.warningSettings)) {
+        if (category && shouldTriggerNotification(alert, 'alerts', category.name, appState.warningSettings)) {
           triggerImportantAlert(alert, 'alerts', category.name);
         }
       }
@@ -426,7 +426,7 @@ export async function refreshData() {
         jamPolylines.push(polyline);
 
         const category = appState.categories.find(c => c.items.jams.includes(jam));
-        if (category && shouldTriggerNotification(jam, 'jams', appState.warningSettings)) {
+        if (category && shouldTriggerNotification(jam, 'jams', category.name, appState.warningSettings)) {
           triggerImportantAlert(jam, 'jams', category.name);
         }
       }

@@ -212,15 +212,26 @@ function isValidRing(coords) {
 ### Warnparameter (UI)
 
 Die Warnparameter werden über den Header-Button **„⚙️ Warnungen“** (`#warning-settings`) im
-Modal `#settings-modal` eingestellt und in `localStorage` unter dem Key `warningSettings`
-gespeichert. Verwaltet werden sie in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
+Modal `#settings-modal` als **Warnmatrix** (Tabelle mit Bereichszeilen und Auslöser-Spalten)
+eingestellt und in `localStorage` unter dem Key `warningSettings` gespeichert. Verwaltet werden sie
+in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
 
 ```javascript
 {
-  alerts: ['ACCIDENT', 'ROAD_CLOSED'],   // ACCIDENT, ROAD_CLOSED, JAM, CONSTRUCTION, HAZARD
-  weather: false,                        // HAZARD_WEATHER* und HAZARD_ON_ROAD_ICE
-  jams: [5],                             // Stau-Level 1-5
-  methods: {                             // Benachrichtigungswege
+  areas: {
+    'St 2312': {                         // Bereichsname aus rawCategories
+      alerts: ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD'],
+      weather: false,                    // HAZARD_WEATHER* und HAZARD_ON_ROAD_ICE
+      jams: [3, 4, 5]                    // Stau-Level 1-5
+    },
+    'Andere': {                          // alles außerhalb der angelegten Bereiche
+      alerts: ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD'],
+      weather: false,
+      jams: [3, 4, 5]
+    }
+    // ... weitere Bereiche aus WARNING_AREA_NAMES
+  },
+  methods: {                             // globale Benachrichtigungswege
     sound: true,
     visual: true,
     popup: true,
@@ -229,15 +240,18 @@ gespeichert. Verwaltet werden sie in `js/settings.js`, der Dialog liegt in `js/s
 }
 ```
 
-- `normalizeWarningSettings()` filtert unbekannte Werte, entfernt Duplikate und füllt ungültige
-  Felder mit Defaults; leere Listen bleiben erhalten.
+- `WARNING_AREA_NAMES` wird aus `rawCategories` abgeleitet (inkl. `Andere` für den Fallback außerhalb
+  der Polygone). `DEFAULT_WARNING_SETTINGS` enthält pro Bereich `alerts`, `weather`, `jams`.
+- `normalizeWarningSettings()` filtert unbekannte Bereiche/Werte, entfernt Duplikate, füllt
+  fehlende Bereiche aus den Defaults und migriert alte globale Einstellungen (`alerts`/`weather`/`jams`
+  auf oberster Ebene) auf alle Bereiche; leere Listen bleiben erhalten.
 - `getWarningSettings()` / `saveWarningSettings()` / `resetWarningSettings()` kapseln den
   `localStorage`-Zugriff fehlertolerant.
 - `isWeatherAlert(item)` erkennt Wetterwarnungen: `type === 'HAZARD'` und `subtype` beginnt mit
   `HAZARD_WEATHER` oder ist `HAZARD_ON_ROAD_ICE`.
-- `serializeWarningSettings(settings)` liefert die normalisierten Warnparameter als direkt
-  einfügbaren Codeblock `export const DEFAULT_WARNING_SETTINGS = Object.freeze({...});` für
-  `js/settings.js`.
+- `serializeWarningSettings(settings)` liefert die normalisierten Warnparameter pro Bereich
+  (`areas`) und `methods` als direkt einfügbaren Codeblock
+  `export const DEFAULT_WARNING_SETTINGS = Object.freeze({...});` für `js/settings.js`.
 - `copyWarningSettingsToClipboard(settings)` kopiert diesen Codeblock über die Clipboard-API
   (`navigator.clipboard.writeText`), mit Fallback über eine temporäre Textarea und
   `document.execCommand('copy')`. Die Export-Sektion im Dialog kopiert die aktuelle Formularauswahl
@@ -250,12 +264,13 @@ gespeichert. Verwaltet werden sie in `js/settings.js`, der Dialog liegt in `js/s
 1. Nutzer klickt "Testalarm" oder
 2. refreshData() lädt Alerts/Staus von proxy.php
    │
-   ├─► assignToCategory() → Kategorie
-   ├─► shouldTriggerNotification(item, itemType, warningSettings) → js/ui.js
-   │     ├─► alerts: Wetterwarnung → settings.weather
-   │     │           sonstige → settings.alerts.includes(item.type)
-   │     ├─► jams: settings.jams.includes(item.level)
-   │     └─► irregularities: settings.irregularities (falls mitgeliefert)
+   ├─► assignToCategory() → Kategorie (Bereich oder „Andere“)
+   ├─► shouldTriggerNotification(item, itemType, category.name, warningSettings) → js/ui.js
+   │     ├─► Bereichseinstellungen = warningSettings.areas[category.name] (Fallback „Andere“)
+   │     ├─► alerts: Wetterwarnung → bereich.weather
+   │     │           sonstige → bereich.alerts.includes(item.type)
+   │     ├─► jams: bereich.jams.includes(item.level)
+   │     └─► irregularities: bereich.irregularities (falls mitgeliefert)
    │
    └─► triggerImportantAlert(item, itemType, categoryName) → js/main.js
          ├─► dedupliziert über appState.notifiedIds
