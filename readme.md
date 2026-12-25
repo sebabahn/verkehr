@@ -35,6 +35,7 @@ Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen un
 
 ### 🗺️ Interaktive Karte
 - OpenStreetMap Integration mit Leaflet.js
+- **Abschnittslinien** sind standardmäßig ausgeblendet und lassen sich auf der Karte über die Checkbox **„Abschnittslinien“** einblenden
 - **Marker-Cluster** für bessere Übersicht
 - Polygon-basierte Kategorisierung von Verkehrsmeldungen
 - **Routenfarben** basierend auf Stau-Level:

@@ -58,8 +58,9 @@ document.addEventListener('DOMContentLoaded', function initMap() {
 
     // Die Karte zeigt ausschließlich die Konfiguration aus js/data.js.
     // Editor-Entwürfe im localStorage werden erst nach Export in data.js übernommen.
+    // Die Abschnittslinien sind standardmäßig ausgeblendet und werden über die
+    // Checkbox auf der Karte eingeblendet.
     addBaseSectionLines();
-    sectionLinesGroup.addTo(map);
 
     // UI-Leiste auf der Karte: Sichtbarkeit der Abschnittslinien + zentraler Einstieg in den Karten-Editor
     const toggleContainer = document.createElement('div');
@@ -77,7 +78,7 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     const linesCheckbox = document.createElement('input');
     linesCheckbox.type = 'checkbox';
     linesCheckbox.id = 'toggle-section-lines';
-    linesCheckbox.checked = true;
+    linesCheckbox.checked = false;
 
     const linesLabel = document.createElement('label');
     linesLabel.htmlFor = 'toggle-section-lines';

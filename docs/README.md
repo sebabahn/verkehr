@@ -104,6 +104,7 @@ verkehr/
 
 ### Interaktive Karte
 - OpenStreetMap Integration
+- Abschnittslinien standardmäßig ausgeblendet (Checkbox auf der Karte zum Einblenden)
 - Marker-Cluster
 - Polygon-Kategorisierung
 - Fullscreen-Modus
