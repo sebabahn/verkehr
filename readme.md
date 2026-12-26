@@ -37,7 +37,7 @@ Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen un
 - OpenStreetMap Integration mit Leaflet.js
 - **Abschnittslinien** sind standardmäßig ausgeblendet und lassen sich über die Schaltfläche **„🛣️ Abschnittslinien“** in der linken Navigation ein- und ausblenden
 - **Marker-Cluster** für bessere Übersicht
-- Polygon-basierte Kategorisierung von Verkehrsmeldungen
+- Polygon- und linienbasierte Kategorisierung von Verkehrsmeldungen mit Fahrtrichtungserkennung
 - **Routenfarben** basierend auf Stau-Level:
   - 🟡 Zähfließend (Level 1)
   - 🟠 Mäßiger Stau (Level 2)
@@ -60,7 +60,7 @@ Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen un
 - Optimiert für Touch-Interaktionen (48px Touch-Ziele)
 
 ### 🎯 Kategorien-System
-Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen:
+Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen und Linien (inkl. Fahrtrichtungserkennung auf der Autobahn):
 - A3 RettZufahrt → RA Spessart Nord
 - A3 RA Kohlsberg Nord → RettZufahrt
 - A3 AS Marktheidenfeld → RA Kohlsberg Nord
@@ -228,7 +228,11 @@ Der Waze-JSON-Proxy (`proxy.php`) erfordert die Konfiguration der Waze API URL
 
 Koordinaten in `js/data.js` anpassen. Abschnitte können als Polygon oder als Linie
 (`LINESTRING(...)`) definiert werden; für die Zuordnung von Meldungen werden bei Linien
-Punkte/Strecken im Umkreis von 100 m berücksichtigt:
+Punkte/Strecken im Umkreis von 100 m berücksichtigt. Bei richtungsgebundenen Linien (Name enthält
+z. B. `(F)` oder `(Wü)`) entspricht die Punktreihenfolge in `LINESTRING(...)` der Fahrtrichtung; die
+Zuordnung bevorzugt die zur Fahrtrichtung der Meldung passende Linie (Alerts: `magvar`, Staus:
+Richtung und Überdeckungsanteil der Waze-Linie) und wählt bei mehreren Treffern die nächste Linie
+bzw. den größten Überdeckungsanteil:
 
 ```javascript
 export const rawCategories = [{

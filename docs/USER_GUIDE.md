@@ -196,7 +196,12 @@ Benachrichtigungswege (Ton, visuell, Popup, Desktop) sind alle aktiv. „Außerh
 `DEFAULT_WARNING_SETTINGS` in `js/settings.js` und lassen sich über die Matrix anpassen.
 
 Meldungen auf Linien-Bereichen (`LINESTRING`) werden erkannt, wenn sie bis zu 100 m von der Linie
-entfernt liegen.
+entfernt liegen. Liegen mehrere Linien in Reichweite, wird die zur Fahrtrichtung passende Linie
+bevorzugt: bei Alerts über die Waze-Ausrichtung (`magvar`), bei Staus über die Richtung der
+Waze-Linienzüge und den größten Überdeckungsanteil. Bei Linien-Bereichen mit Fahrtrichtungsangabe
+im Namen (z. B. `A3 (F)` oder `A3 (Wü)`) entspricht die Reihenfolge der WKT-Punkte der
+Fahrtrichtung; damit werden auf der Autobahn die beiden Richtungsfahrbahnen getrennt zugeordnet.
+Alerts ohne Ausrichtung werden der nächstgelegenen Linie zugeordnet.
 
 ### Alarm-Features
 

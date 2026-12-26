@@ -248,9 +248,20 @@ in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
   fehlende Bereiche aus den Defaults (bzw. `GENERAL_AREA_SETTINGS` für neue/unbekannte Bereiche) und
   migriert alte globale Einstellungen (`alerts`/`weather`/`jams` auf oberster Ebene) auf alle
   Bereiche; leere Listen bleiben erhalten.
-- Linien-Bereichen (`LINESTRING`) werden Meldungen über `isPointNearLineTurf` /
-  `isLineNearLineTurf` mit `LINE_MATCH_TOLERANCE_METERS = 100` (100 m) zugeordnet; damit werden auch
-  leicht neben der gezeichneten Linie liegende Waze-Meldungen erkannt.
+- Linien-Bereichen (`LINESTRING`) werden Meldungen über `matchPointToLine` / `matchLineToLine`
+  mit `LINE_MATCH_TOLERANCE_METERS = 100` (100 m) zugeordnet; damit werden auch leicht neben der
+  gezeichneten Linie liegende Waze-Meldungen erkannt. `isPointNearLineTurf` / `isLineNearLineTurf`
+  bleiben als boolesche Wrapper erhalten.
+- `assignToCategory()` bewertet alle Kategorien statt beim ersten Treffer abzubrechen. Bei
+  richtungsgebundenen Linien (Name enthält `(F)`, `(Wü)`/`(Wu)`/`(Wue)` oder `(W)`) entspricht die
+  WKT-Punktreihenfolge der Fahrtrichtung; die Fahrtrichtung von Alerts kommt aus `magvar`, die von
+  Staus aus der Reihenfolge der Waze-Liniensegmente. Passende Kandidaten werden gegenüber
+  Gegenrichtungs-Kandidaten bevorzugt, richtungsneutrale Polygone und nicht richtungsgebundene
+  Linien bleiben im Rennen. Alerts werden nach kleinster Distanz, Staus nach größtem
+  Abdeckungsanteil (innerhalb der 100-m-Toleranz bzw. im Polygon) gewählt; Tie-Break ist die
+  Reihenfolge in `rawCategories`. Gibt es nur eine Gegenrichtungs-Linie in Reichweite, wird sie als
+  Fallback weiter verwendet, damit Bereiche ohne eigene Gegenrichtungs-Linie (z. B.
+  Weibersbrunn–Rohrbrunn) weiter alarmieren.
 - `getWarningSettings()` / `saveWarningSettings()` / `resetWarningSettings()` kapseln den
   `localStorage`-Zugriff fehlertolerant.
 - `isWeatherAlert(item)` erkennt Wetterwarnungen: `type === 'HAZARD'` und `subtype` beginnt mit
