@@ -13,6 +13,63 @@ Verkehrsdashboard für die Feuerwehr Oberndorf. Echtzeit-Verkehrslage aus Waze-D
 
 Dokumentation: `docs/ARCHITECTURE.md`, `docs/USER_GUIDE.md`, `docs/DEPLOYMENT.md`, `docs/API.md`.
 
+## Git-Workflow
+
+### Branch-Modell
+
+| Branch | Rolle | Wer pusht hierhin? |
+|--------|------|---------------------|
+| `main` | Stabil / Release | Nur über geprüften PR von `development` |
+| `development` | Integrationsbranch | Nur über PR (nie direkt) |
+| `feat/…`, `fix/…`, `chore/…` | Arbeitsbranches der Agenten | Agenten |
+
+**Immer** von `development` abzweigen → eigenen Branch → PR **gegen** `development`.
+
+### Ablauf pro Aufgabe
+
+1. Issue anlegen oder bestehendes Issue verwenden (klare Beschreibung + Akzeptanzkriterien).
+2. Agent starten und explizit sagen: „Arbeite auf einem neuen Branch von `development`“.
+3. Agent arbeitet:
+   - `git fetch origin && git checkout development && git pull origin development`
+   - `git checkout -b feat/kurze-beschreibung-#123`
+   - kleine, atomare Commits
+   - vor dem PR: Syntax-Checks und Tests ausführen
+   - PR gegen `development` öffnen
+4. Mensch reviewt Diff + CI, gibt Feedback oder merged.
+5. Feature-Branch nach Merge löschen.
+
+### Commit-Konvention
+
+```text
+feat: kurze Beschreibung (#123)
+fix: …
+chore: …
+docs: …
+test: …
+```
+
+- Eine logische Änderung pro Commit
+- Im Body optional: warum und was getestet wurde
+- Keine Secrets, keine unnötig großen Diffs
+
+### Typische Befehle
+
+```bash
+git fetch origin
+git checkout development
+git pull origin development
+git checkout -b feat/xyz-#123
+
+# nach der Arbeit
+git add -A
+git status
+git commit -m "feat: … (#123)"
+git push -u origin feat/xyz-#123
+
+# PR erstellen
+gh pr create --base development --title "feat: …" --body "Closes #123\n\n…"
+```
+
 ## Entwicklung & Prüfungen
 
 ```bash
