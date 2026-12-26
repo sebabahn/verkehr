@@ -55,19 +55,22 @@ body {
   font-weight: 600;
 }
 
+/* Mobile-first: Aktions-Buttons als kompaktes Grid statt hoher Stapelspalte,
+   damit auf kleinen Bildschirmen mehr Platz für Karte und Inhalte bleibt. */
 .header-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  align-items: stretch;
 }
 
 .header-actions button,
 .header-actions .editor-link {
   width: 100%;
-  padding: 10px 12px;
-  font-size: 0.95em;
+  padding: 8px 10px;
+  font-size: 0.9em;
   border-radius: 10px;
-  min-height: var(--touch-size);
+  min-height: 44px;
   font-weight: 500;
   transition: all 0.2s ease;
 }
@@ -473,14 +476,15 @@ html.dark .category-andere {
   flex-direction: column;
   gap: 4px;
   align-items: center;
-  padding: 8px 12px;
+  padding: 8px 10px;
   border-radius: 10px;
-  min-height: var(--touch-size);
+  min-height: 44px;
   font-size: 0.85em;
   transition: all 0.2s ease;
   background: var(--bg-list);
   border: 1px solid var(--border);
   color: var(--text-primary);
+  box-sizing: border-box;
 }
 
 .refresh-interval-control span {
@@ -996,6 +1000,7 @@ body.is-resizing-settings {
   }
 
   .header-actions {
+    display: flex;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
@@ -1035,12 +1040,6 @@ body.is-resizing-settings {
   .toggle-view-btn {
     padding: 8px 10px;
     font-size: 0.85em;
-  }
-}
-
-@media (max-width: 900px) {
-  .header-actions {
-    gap: 10px;
   }
 }
 
