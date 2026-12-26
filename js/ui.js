@@ -398,10 +398,15 @@ function renderUI(categories) {
       return 'color-purple';
     }
 
-    const realAlerts = cat.items.alerts.filter(a => a.type !== 'ROAD_CLOSED');
-    const alertsDetail = createDetail(`Meldungen (${realAlerts.length})`, realAlerts, buildAlertContent, 'Meldungen');
-    if (alertsDetail) section.appendChild(alertsDetail);
+    // Separate accidents to display first
+    const accidentAlerts = cat.items.alerts.filter(a => a.type === 'ACCIDENT');
+    const otherAlerts = cat.items.alerts.filter(a => a.type !== 'ACCIDENT' && a.type !== 'ROAD_CLOSED');
 
+    const accidentsDetail = createDetail(`Unfälle (${accidentAlerts.length})`, accidentAlerts, buildAlertContent, 'Meldungen', 'accident-section');
+    if (accidentsDetail) section.appendChild(accidentsDetail);
+
+    const alertsDetail = createDetail(`Meldungen (${otherAlerts.length})`, otherAlerts, buildAlertContent, 'Meldungen');
+    if (alertsDetail) section.appendChild(alertsDetail);
     const stausDetail = createDetail(`Staus (${realJams.length})`, realJams, buildJamContent, 'Staus');
     if (stausDetail) section.appendChild(stausDetail);
 

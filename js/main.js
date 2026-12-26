@@ -49,6 +49,8 @@ let appState = {
 
 // Web Audio Context für 3x Piep
 let audioContext;
+// Separate layer for accident markers (no clustering)
+let accidentLayerGroup;
 
 function playAttentionBeep(repeat = 3) {
   if (!audioContext) {
@@ -378,7 +380,8 @@ export async function refreshData() {
 
     console.log(`✅ Geladen → Alerts: ${alerts.length}, Jams: ${jams.length}`);
 
-    const alertMarkers = [];
+    const accidentMarkers = [];
+    const otherAlertMarkers = [];
 
     alerts.forEach(alert => {
       if (!alert?.location?.x || !alert?.location?.y) return;
@@ -389,7 +392,11 @@ export async function refreshData() {
           .bindPopup(buildAlertContent(alert));
 
         alert._leafletLayer = marker;
-        alertMarkers.push(marker);
+        if (alert.type === 'ACCIDENT') {
+          accidentMarkers.push(marker);
+        } else {
+          otherAlertMarkers.push(marker);
+        }
 
         const category = appState.categories.find(c => c.items.alerts.includes(alert));
         if (category && shouldTriggerNotification(alert, 'alerts', category.name, appState.warningSettings)) {
@@ -398,8 +405,15 @@ export async function refreshData() {
       }
     });
 
+    // Clear and add layers separately
+    appState.accidentLayerGroup.clearLayers();
+    if (accidentMarkers.length) {
+      appState.accidentLayerGroup.addLayers(accidentMarkers);
+      // Ensure accidents are on top
+      accidentMarkers.forEach(m => m.bringToFront());
+    }
     appState.alertClusterGroup.clearLayers();
-    if (alertMarkers.length) appState.alertClusterGroup.addLayers(alertMarkers);
+    if (otherAlertMarkers.length) appState.alertClusterGroup.addLayers(otherAlertMarkers);
 
     const jamPolylines = [];
     jams.forEach(jam => {
@@ -552,6 +566,8 @@ function setupConnectionAwareRefresh() {
 function initApp() {
   injectAlarmStyles();
 
+  // Separate layer for accident markers (no clustering)
+  appState.accidentLayerGroup = L.layerGroup();
   appState.alertClusterGroup = L.markerClusterGroup({
     chunkedLoading: true,
     showCoverageOnHover: false,
@@ -562,6 +578,8 @@ function initApp() {
   appState.jamLayerGroup = L.layerGroup();
   appState.irregularityLayerGroup = L.layerGroup();
 
+  // Add accident layer first so it appears on top
+  appState.accidentLayerGroup.addTo(appState.map);
   appState.alertClusterGroup.addTo(appState.map);
   appState.jamLayerGroup.addTo(appState.map);
   appState.irregularityLayerGroup.addTo(appState.map);
