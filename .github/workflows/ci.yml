@@ -2,32 +2,48 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, dev]
+    branches: [development, main]
   push:
-    branches: [main, dev]
+    branches: [development, main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   checks:
-    name: Syntax und Workflow-Tests
+    name: Syntax, Lint und Tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
+
       - name: Node.js einrichten
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: "npm"
+
+      - name: Dependencies installieren
+        run: npm ci
+
       - name: JavaScript-Syntax prüfen
         run: |
           for file in js/*.js sw.js .github/scripts/*.mjs; do
             node --check "$file"
           done
+
       - name: PHP-Syntax prüfen
         run: php -l proxy.php && php -l tile.php
-      - name: Workflow-Logik testen
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
         run: node --test .github/scripts/*.test.mjs
