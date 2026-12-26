@@ -106,7 +106,7 @@ verkehr/
 - OpenStreetMap Integration
 - Abschnittslinien standardmäßig ausgeblendet (Schaltfläche **„🛣️ Abschnittslinien“** in der linken Navigation zum Ein-/Ausblenden)
 - Marker-Cluster
-- Polygon-Kategorisierung
+- Polygon- und Linien-Kategorisierung mit Fahrtrichtungserkennung
 - Fullscreen-Modus
 
 ### Alarm-System

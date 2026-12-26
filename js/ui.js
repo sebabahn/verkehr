@@ -12,8 +12,10 @@ import {
 import {
   isPointInPolygonTurf,
   isLineInPolygonTurf,
-  isPointNearLineTurf,
-  isLineNearLineTurf
+  matchPointToLine,
+  matchLineToLine,
+  lineCoverageInPolygon,
+  directionAlignment
 } from './geometry.js';
 
 import { formatDateTime } from './locale.js';
@@ -166,10 +168,24 @@ function addZoomClickEvent(div, itemData) {
 // ================================================
 // Kategorisierung
 // ================================================
+const DIRECTIONAL_LINE_PATTERN = /\((?:wü|wue|wu|w|f)\)/i;
+
+function isDirectionalLineName(name) {
+  return DIRECTIONAL_LINE_PATTERN.test(String(name || ''));
+}
+
+function normalizeHeading(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const numeric = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(numeric)) return null;
+  return ((numeric % 360) + 360) % 360;
+}
+
 function assignToCategory(itemData, itemType, categories, bigPolygonCoords) {
+  const isAlert = itemType === 'alerts';
   let isInBigPolygon = false;
 
-  if (itemType === 'alerts') {
+  if (isAlert) {
     const point = [itemData.location.y, itemData.location.x];
     isInBigPolygon = isPointInPolygonTurf(point, bigPolygonCoords);
   } else {
@@ -178,30 +194,84 @@ function assignToCategory(itemData, itemType, categories, bigPolygonCoords) {
 
   if (!isInBigPolygon && bigPolygonCoords.length > 0) return false;
 
+  const alertHeading = isAlert ? normalizeHeading(itemData?.magvar) : null;
+  const candidates = [];
+
   for (let i = 0; i < categories.length - 1; i++) {
     const cat = categories[i];
     const isLineGeometry = cat.geometryType === 'line';
-    let isInside = false;
+    const directionalLine = isLineGeometry && isDirectionalLineName(cat.name);
 
-    if (itemType === 'alerts') {
+    if (isAlert) {
       const point = [itemData.location.y, itemData.location.x];
-      isInside = isLineGeometry
-        ? isPointNearLineTurf(point, cat.coords)
-        : isPointInPolygonTurf(point, cat.coords);
-    } else {
-      isInside = isLineGeometry
-        ? isLineNearLineTurf(itemData.line, cat.coords)
-        : isLineInPolygonTurf(itemData.line, cat.coords);
+      if (isLineGeometry) {
+        const match = matchPointToLine(point, cat.coords);
+        if (!match) continue;
+        const directionScore = directionalLine && alertHeading !== null && match.direction !== null
+          ? directionAlignment(alertHeading, match.direction)
+          : null;
+        candidates.push({
+          category: cat,
+          order: i,
+          distance: match.distance,
+          coverage: 1,
+          directionScore
+        });
+      } else if (isPointInPolygonTurf(point, cat.coords)) {
+        candidates.push({
+          category: cat,
+          order: i,
+          distance: 0,
+          coverage: 1,
+          directionScore: null
+        });
+      }
+      continue;
     }
 
-    if (isInside) {
-      cat.items[itemType].push(itemData);
-      return true;
+    if (isLineGeometry) {
+      const match = matchLineToLine(itemData.line, cat.coords);
+      if (!match) continue;
+      candidates.push({
+        category: cat,
+        order: i,
+        distance: match.distance,
+        coverage: match.coverage,
+        directionScore: directionalLine ? match.directionScore : null
+      });
+    } else {
+      const coverage = lineCoverageInPolygon(itemData.line, cat.coords);
+      if (coverage > 0) {
+        candidates.push({
+          category: cat,
+          order: i,
+          distance: 0,
+          coverage,
+          directionScore: null
+        });
+      }
     }
   }
 
-  // Fallback → "Andere"
-  categories[categories.length - 1].items[itemType].push(itemData);
+  if (candidates.length === 0) {
+    // Fallback → "Andere"
+    categories[categories.length - 1].items[itemType].push(itemData);
+    return true;
+  }
+
+  const hasAlignedCandidate = candidates.some(candidate => candidate.directionScore !== null && candidate.directionScore > 0);
+  const pool = hasAlignedCandidate
+    ? candidates.filter(candidate => candidate.directionScore === null || candidate.directionScore > 0)
+    : candidates;
+
+  pool.sort((a, b) => {
+    if (isAlert) {
+      return a.distance - b.distance || a.order - b.order;
+    }
+    return b.coverage - a.coverage || a.distance - b.distance || a.order - b.order;
+  });
+
+  pool[0].category.items[itemType].push(itemData);
   return true;
 }
 

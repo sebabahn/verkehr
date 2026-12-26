@@ -150,6 +150,7 @@ export function isLineInPolygonTurf(line, polygonCoords) {
 }
 
 const LINE_MATCH_TOLERANCE_METERS = 100;
+const ZERO_LENGTH_EPSILON = 1e-6;
 
 function coordinateToLatLng(coord) {
   return { lat: coord[1], lng: coord[0] };
@@ -161,16 +162,53 @@ function linePolylinePoints(lineCoords) {
     .map(coordinateToLatLng);
 }
 
-function pointToPolylineDistance(pointLatLng, polylinePoints) {
-  if (polylinePoints.length === 1) {
-    return haversineDistance(pointLatLng, polylinePoints[0]);
+function validLatLng(pointLatLng) {
+  return pointLatLng !== null &&
+    typeof pointLatLng === "object" &&
+    isFiniteNumber(pointLatLng.lat) &&
+    isFiniteNumber(pointLatLng.lng) &&
+    pointLatLng.lat >= -90 && pointLatLng.lat <= 90 &&
+    pointLatLng.lng >= -180 && pointLatLng.lng <= 180;
+}
+
+export function bearingBetween(a, b) {
+  if (!validLatLng(a) || !validLatLng(b)) return null;
+  const lat1 = (a.lat * Math.PI) / 180;
+  const lat2 = (b.lat * Math.PI) / 180;
+  const deltaLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const y = Math.sin(deltaLng) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLng);
+  if (Math.abs(x) < 1e-12 && Math.abs(y) < 1e-12) return null;
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+
+export function directionAlignment(headingDegrees, lineDegrees) {
+  if (!isFiniteNumber(headingDegrees) || !isFiniteNumber(lineDegrees)) return null;
+  return Math.cos(((headingDegrees - lineDegrees) * Math.PI) / 180);
+}
+
+function latitudeLongitudeBounds(points) {
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+  for (const pointLatLng of points) {
+    minLat = Math.min(minLat, pointLatLng.lat);
+    maxLat = Math.max(maxLat, pointLatLng.lat);
+    minLng = Math.min(minLng, pointLatLng.lng);
+    maxLng = Math.max(maxLng, pointLatLng.lng);
   }
-  let best = Infinity;
-  for (let i = 0; i < polylinePoints.length - 1; i++) {
-    const projection = projectPointToSegment(pointLatLng, polylinePoints[i], polylinePoints[i + 1]);
-    if (projection.distance < best) best = projection.distance;
-  }
-  return best;
+  return { minLat, maxLat, minLng, maxLng };
+}
+
+function boundsOverlap(a, b, paddingMeters = 0) {
+  const midLat = (((a.minLat + a.maxLat + b.minLat + b.maxLat) / 4) * Math.PI) / 180;
+  const latPadding = paddingMeters / 110540;
+  const lngPadding = paddingMeters / (111320 * Math.max(Math.cos(midLat), 1e-6));
+  return a.maxLat + latPadding >= b.minLat &&
+    a.minLat - latPadding <= b.maxLat &&
+    a.maxLng + lngPadding >= b.minLng &&
+    a.minLng - lngPadding <= b.maxLng;
 }
 
 function toLocalMeters(pointLatLng, origin) {
@@ -221,34 +259,170 @@ function segmentDistanceMeters(a, b, c, d) {
   );
 }
 
-export function isPointNearLineTurf(coords, lineCoords, maxDistanceMeters = LINE_MATCH_TOLERANCE_METERS) {
+export function matchPointToLine(coords, lineCoords, maxDistanceMeters = LINE_MATCH_TOLERANCE_METERS) {
   if (!Array.isArray(coords) || coords.length < 2 || !isValidCoordinate([coords[1], coords[0]])) {
-    return false;
+    return null;
   }
   const linePoints = linePolylinePoints(lineCoords);
-  if (linePoints.length === 0) return false;
-  return pointToPolylineDistance({ lat: coords[0], lng: coords[1] }, linePoints) <= maxDistanceMeters;
-}
+  if (linePoints.length === 0) return null;
 
-export function isLineNearLineTurf(line, lineCoords, maxDistanceMeters = LINE_MATCH_TOLERANCE_METERS) {
-  if (!Array.isArray(line) || line.length === 0) return false;
-  if (!Array.from(line).every(isValidLinePoint)) return false;
-  const linePoints = linePolylinePoints(lineCoords);
-  if (linePoints.length === 0) return false;
-  const wazePoints = line.map(p => ({ lat: p.y, lng: p.x }));
+  const target = { lat: coords[0], lng: coords[1] };
+  const pointBounds = {
+    minLat: target.lat,
+    maxLat: target.lat,
+    minLng: target.lng,
+    maxLng: target.lng
+  };
+  if (!boundsOverlap(latitudeLongitudeBounds(linePoints), pointBounds, maxDistanceMeters)) {
+    return null;
+  }
 
   if (linePoints.length === 1) {
-    return wazePoints.some(pointLatLng => haversineDistance(pointLatLng, linePoints[0]) <= maxDistanceMeters);
+    const distance = haversineDistance(target, linePoints[0]);
+    return distance <= maxDistanceMeters ? { distance, direction: null } : null;
   }
+
+  let bestDistance = Infinity;
+  let bestDirection = null;
+  for (let i = 0; i < linePoints.length - 1; i++) {
+    const projection = projectPointToSegment(target, linePoints[i], linePoints[i + 1]);
+    if (projection.distance < bestDistance) {
+      bestDistance = projection.distance;
+      bestDirection = bearingBetween(linePoints[i], linePoints[i + 1]);
+    }
+  }
+  if (bestDistance > maxDistanceMeters) return null;
+  return { distance: bestDistance, direction: bestDirection };
+}
+
+export function matchLineToLine(line, lineCoords, maxDistanceMeters = LINE_MATCH_TOLERANCE_METERS) {
+  if (!Array.isArray(line) || line.length === 0) return null;
+  if (!Array.from(line).every(isValidLinePoint)) return null;
+
+  const linePoints = linePolylinePoints(lineCoords);
+  if (linePoints.length === 0) return null;
+
+  const wazePoints = line.map(p => ({ lat: p.y, lng: p.x }));
+  const wazeBounds = latitudeLongitudeBounds(wazePoints);
+  const lineBounds = latitudeLongitudeBounds(linePoints);
+  if (!boundsOverlap(wazeBounds, lineBounds, maxDistanceMeters)) return null;
+
+  if (linePoints.length === 1) {
+    let minDistance = Infinity;
+    for (const pointLatLng of wazePoints) {
+      minDistance = Math.min(minDistance, haversineDistance(pointLatLng, linePoints[0]));
+    }
+    if (minDistance > maxDistanceMeters) return null;
+    return { distance: minDistance, nearLength: 0, totalLength: 0, coverage: 1, directionScore: null };
+  }
+
   if (wazePoints.length === 1) {
-    return pointToPolylineDistance(wazePoints[0], linePoints) <= maxDistanceMeters;
+    const match = matchPointToLine([wazePoints[0].lat, wazePoints[0].lng], lineCoords, maxDistanceMeters);
+    if (!match) return null;
+    return { distance: match.distance, nearLength: 0, totalLength: 0, coverage: 1, directionScore: null };
   }
+
+  let totalLength = 0;
+  let nearLength = 0;
+  let alignedSum = 0;
+  let directionalLength = 0;
+  let minDistance = Infinity;
+
   for (let i = 0; i < wazePoints.length - 1; i++) {
+    const a = wazePoints[i];
+    const b = wazePoints[i + 1];
+    const segmentLength = haversineDistance(a, b);
+    if (segmentLength <= ZERO_LENGTH_EPSILON) continue;
+    totalLength += segmentLength;
+
+    const wazeDirection = bearingBetween(a, b);
+    let bestDistance = Infinity;
+    let bestDirection = null;
     for (let j = 0; j < linePoints.length - 1; j++) {
-      if (segmentDistanceMeters(wazePoints[i], wazePoints[i + 1], linePoints[j], linePoints[j + 1]) <= maxDistanceMeters) {
-        return true;
+      const c = linePoints[j];
+      const d = linePoints[j + 1];
+      const distance = segmentDistanceMeters(a, b, c, d);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestDirection = bearingBetween(c, d);
+      }
+    }
+
+    if (bestDistance <= maxDistanceMeters) {
+      nearLength += segmentLength;
+      if (bestDistance < minDistance) minDistance = bestDistance;
+      if (wazeDirection !== null && bestDirection !== null) {
+        const alignment = directionAlignment(wazeDirection, bestDirection);
+        if (alignment !== null) {
+          alignedSum += segmentLength * alignment;
+          directionalLength += segmentLength;
+        }
       }
     }
   }
-  return false;
+
+  if (nearLength <= ZERO_LENGTH_EPSILON) {
+    const first = wazePoints[0];
+    const hasNonZeroSegment = wazePoints.some(pointLatLng => haversineDistance(first, pointLatLng) > ZERO_LENGTH_EPSILON);
+    if (hasNonZeroSegment) return null;
+    const match = matchPointToLine([first.lat, first.lng], lineCoords, maxDistanceMeters);
+    if (!match) return null;
+    return { distance: match.distance, nearLength: 0, totalLength: 0, coverage: 1, directionScore: null };
+  }
+
+  return {
+    distance: minDistance,
+    nearLength,
+    totalLength,
+    coverage: totalLength > 0 ? nearLength / totalLength : 0,
+    directionScore: directionalLength > 0 ? alignedSum / directionalLength : null
+  };
+}
+
+export function lineCoverageInPolygon(line, polygonCoords) {
+  if (!isValidRing(polygonCoords) || !Array.isArray(line) || line.length < 2) return 0;
+  if (!Array.from(line).every(isValidLinePoint)) return 0;
+
+  const linePoints = line.map(p => ({ lat: p.y, lng: p.x }));
+  const polygonPoints = polygonCoords.map(coordinateToLatLng);
+  if (linePoints.length < 2 || polygonPoints.length < 3) return 0;
+  if (!boundsOverlap(latitudeLongitudeBounds(linePoints), latitudeLongitudeBounds(polygonPoints))) {
+    return 0;
+  }
+
+  try {
+    const poly = polygon([closeRing(polygonCoords)]);
+    const samples = [0.25, 0.5, 0.75];
+    let totalLength = 0;
+    let insideLength = 0;
+
+    for (let i = 0; i < linePoints.length - 1; i++) {
+      const a = linePoints[i];
+      const b = linePoints[i + 1];
+      const segmentLength = haversineDistance(a, b);
+      if (segmentLength <= ZERO_LENGTH_EPSILON) continue;
+      totalLength += segmentLength;
+
+      let insideSamples = 0;
+      for (const t of samples) {
+        const lat = a.lat + (b.lat - a.lat) * t;
+        const lng = a.lng + (b.lng - a.lng) * t;
+        if (booleanPointInPolygon(point([lng, lat]), poly)) insideSamples++;
+      }
+      insideLength += segmentLength * (insideSamples / samples.length);
+    }
+
+    return totalLength > 0 ? insideLength / totalLength : 0;
+  } catch (e) {
+    console.warn("LineCoverageInPolygon Fehler:", e.message);
+    return 0;
+  }
+}
+
+export function isPointNearLineTurf(coords, lineCoords, maxDistanceMeters = LINE_MATCH_TOLERANCE_METERS) {
+  return matchPointToLine(coords, lineCoords, maxDistanceMeters) !== null;
+}
+
+export function isLineNearLineTurf(line, lineCoords, maxDistanceMeters = LINE_MATCH_TOLERANCE_METERS) {
+  return matchLineToLine(line, lineCoords, maxDistanceMeters) !== null;
 }
