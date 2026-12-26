@@ -25,6 +25,8 @@ import {
   isWeatherAlert
 } from './settings.js';
 
+import { sortCategoriesByPriority } from './editor-core.js';
+
 // ================================================
 // HTML Escaping (XSS Protection)
 // ================================================
@@ -318,7 +320,13 @@ function renderUI(categories) {
 
   let rendered = 0;
 
-  categories.forEach(cat => {
+  // Anzeige-Reihenfolge nach Priorität sortieren (kleinere Werte zuerst).
+  // "Andere" bleibt immer zuletzt. Die Original-Reihenfolge von appState.categories
+  // bleibt für die Zuweisungslogik (assignToCategory) erhalten – hier wird nur
+  // eine sortierte Kopie für das Rendering erzeugt.
+  const orderedCategories = sortCategoriesByPriority(categories);
+
+  orderedCategories.forEach(cat => {
     const totalItems = cat.items.alerts.length + cat.items.jams.length + cat.items.irregularities.length;
     if (totalItems === 0) return;
 

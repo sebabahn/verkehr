@@ -25,6 +25,11 @@ export const EDITOR_BASE_SEEDED_KEY = 'verkehrEditorBaseSeeded';
 
 export const MIN_VERTICES = { line: 2, polygon: 3 };
 
+// Prioritäts-Wert für Linien und Polygone. Kleinere Werte stehen weiter oben
+// in der Hauptansicht; der Wertebereich ist offen (ganze Zahlen ab 1).
+export const PRIORITY_MIN = 1;
+export const PRIORITY_DEFAULT = 3;
+
 const EARTH_RADIUS_METERS = 6371000;
 const EPSILON = 1e-9;
 
@@ -333,6 +338,7 @@ export function createFeature(type, options = {}) {
     type: featureType,
     name: String(options.name || (featureType === 'line' ? 'Neue Linie' : 'Neues Polygon')),
     color: normalizeColor(options.color, COLOR_PALETTE[0]),
+    priority: normalizePriority(options.priority),
     points: point ? [point] : []
   };
 }
@@ -364,6 +370,50 @@ export function sortFeaturesAlphabetically(features, locale = 'de-DE') {
         numeric: true
       });
       return comparison !== 0 ? comparison : a.index - b.index;
+    })
+    .map(entry => entry.feature);
+}
+
+// Prioritätswert auf eine ganze Zahl ab PRIORITY_MIN begrenzen.
+// Nicht-numerische oder fehlende Werte fallen auf PRIORITY_DEFAULT zurück.
+export function normalizePriority(value) {
+  // Treat null or undefined as missing value
+  if (value == null) return PRIORITY_DEFAULT;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return PRIORITY_DEFAULT;
+  return Math.max(PRIORITY_MIN, Math.round(number));
+}
+
+// Liefert eine neue, nach Priorität aufsteigend sortierte Kopie der Kategorienliste.
+// Die Original-Reihenfolge bleibt für die Zuweisungslogik (assignToCategory) erhalten.
+// "Andere" ist der Sammel-Filter und wird immer zuletzt einsortiert, unabhängig von der Priorität.
+export function sortCategoriesByPriority(categories) {
+  const list = Array.isArray(categories) ? categories : [];
+  return list
+    .map((category, index) => ({
+      category,
+      index,
+      priority: normalizePriority(category?.priority),
+      isFallback: String(category?.name ?? '').trim() === 'Andere'
+    }))
+    .sort((a, b) => {
+      if (a.isFallback !== b.isFallback) return a.isFallback ? 1 : -1;
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      return a.index - b.index;
+    })
+    .map(entry => entry.category);
+}
+
+// Liefert eine neue, nach Priorität aufsteigend sortierte Kopie der Feature-Liste
+// (gleiche Reihenfolge wie die Hauptansicht). Bei gleicher Priorität bleibt die
+// ursprüngliche Reihenfolge erhalten.
+export function sortFeaturesByPriority(features) {
+  const list = Array.isArray(features) ? features : [];
+  return list
+    .map((feature, index) => ({ feature, index, priority: normalizePriority(feature?.priority) }))
+    .sort((a, b) => {
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      return a.index - b.index;
     })
     .map(entry => entry.feature);
 }
@@ -456,7 +506,7 @@ export function toGeoJSON(features) {
       return {
         type: 'Feature',
         id: feature.id,
-        properties: { id: feature.id, name: feature.name, color: feature.color, type: feature.type },
+        properties: { id: feature.id, name: feature.name, color: feature.color, type: feature.type, priority: normalizePriority(feature.priority) },
         geometry
       };
     })
@@ -508,6 +558,7 @@ export function fromGeoJSON(input) {
       type: featureType,
       name: String(props.name || (featureType === 'line' ? `Linie ${features.length + 1}` : `Polygon ${features.length + 1}`)),
       color: normalizeColor(props.color, nextColor(features)),
+      priority: normalizePriority(props.priority),
       points
     });
   }
@@ -601,6 +652,7 @@ export function serializeRawCategories(features, existingCategories = []) {
     return {
       name: feature.name || 'Unbenannt',
       wkt: toCompactWKT(feature),
+      priority: normalizePriority(feature.priority),
       notifications: normalizeCategoryNotifications(existing?.notifications, DEFAULT_NOTIFICATIONS)
     };
   });
@@ -609,6 +661,7 @@ export function serializeRawCategories(features, existingCategories = []) {
   entries.push({
     name: 'Andere',
     wkt: String(andere?.wkt || FALLBACK_ANDERE_WKT),
+    priority: normalizePriority(andere?.priority),
     notifications: normalizeCategoryNotifications(andere?.notifications, EMPTY_NOTIFICATIONS)
   });
 
@@ -617,6 +670,7 @@ export function serializeRawCategories(features, existingCategories = []) {
     lines.push(index === 0 ? 'export const rawCategories = [{' : '}, {');
     lines.push(`    name: ${JSON.stringify(entry.name)},`);
     lines.push(`    wkt: ${JSON.stringify(entry.wkt)},`);
+    lines.push(`    priority: ${entry.priority},`);
     lines.push('    notifications: {');
     lines.push(`        alerts: [${entry.notifications.alerts.map(value => JSON.stringify(value)).join(', ')}],`);
     lines.push(`        jams: [${entry.notifications.jams.join(', ')}],`);
@@ -649,6 +703,7 @@ export function buildBaseFeaturesFromCategories(categories, parseWkt, palette = 
       type: isLineWkt ? 'line' : 'polygon',
       name: category.name,
       color: palette[index % palette.length],
+      priority: normalizePriority(category.priority),
       points
     });
   });
