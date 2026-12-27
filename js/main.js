@@ -363,22 +363,23 @@ function waitForMap(callback, maxAttempts = 50) {
 // So bleibt die Karte zwischen Refreshes gefüllt; MarkerClusterGroup.addLayers
 // läuft mit chunkedLoading:false vollständig synchron.
 function swapLayerGroupContents(group, nextLayers) {
+  // Remove old layers first to avoid momentary duplication that can cause visual flicker.
   const previousLayers = group.getLayers();
 
-  if (nextLayers.length) {
-    if (typeof group.addLayers === 'function') {
-      group.addLayers(nextLayers);
+  if (previousLayers.length) {
+    if (typeof group.removeLayers === 'function') {
+      group.removeLayers(previousLayers);
     } else {
-      nextLayers.forEach(layer => group.addLayer(layer));
+      previousLayers.forEach(layer => group.removeLayer(layer));
     }
   }
 
-  if (!previousLayers.length) return;
+  if (!nextLayers.length) return;
 
-  if (typeof group.removeLayers === 'function') {
-    group.removeLayers(previousLayers);
+  if (typeof group.addLayers === 'function') {
+    group.addLayers(nextLayers);
   } else {
-    previousLayers.forEach(layer => group.removeLayer(layer));
+    nextLayers.forEach(layer => group.addLayer(layer));
   }
 }
 
