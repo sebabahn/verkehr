@@ -32,6 +32,7 @@ Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen un
 - **Unfälle, Sperrungen & Gefahren** in Echtzeit
 - **Verkehrsstörungen** (Baustellen, Fahrzeuge, Witterung)
 - Zoom-basierte automatische Aktualisierung
+- Statuspunkt neben der Überschrift: grün bei plangerechter Aktualisierung, gelb während des Abrufs, rot bei Ausfall; Stand und Countdown liegen unter **Werkzeuge**
 
 ### 🗺️ Interaktive Karte
 - OpenStreetMap Integration mit Leaflet.js

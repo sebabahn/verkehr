@@ -58,7 +58,7 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 | Modul | Datei | Verantwortung | Abhängigkeiten |
 |-------|-------|---------------|----------------|
 | `app.js` | `js/app.js` | Haupt-Entry Point | map, theme, main |
-| `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung | data, ui, geometry, locale, settings, settings-ui, utils |
+| `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung, Statuspunkt der Aktualisierung | data, ui, geometry, locale, settings, settings-ui, utils, refresh |
 | `map.js` | `js/map.js` | Leaflet Map mit direkten OpenStreetMap-Kacheln (Dark Mode per CSS-Filter auf `.leaflet-tile`, kein API-Key), Markers, Abschnittslinien-Toggle (standardmäßig ausgeblendet, Schaltfläche in der eingeklappten Leiste Werkzeuge) | Leaflet, Turf |
 | `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification`, zentraler `escapeHtml`-Helper (XSS-Schutz) | data, geometry, locale, settings |
 | `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage, Export | - |
@@ -123,7 +123,11 @@ Die tatsächliche Laufzeit nutzt `refreshData()` in `js/main.js`. Der Abruf läu
 im Hintergrund: `#status` erscheint nur beim ersten Laden oder bei einem Fehler.
 Spätere Auto-, Manuell-, Zoom- und Sichtbarkeits-Refreshes lassen die aktuelle
 Liste und Karte stehen, bis die neuen Daten bereit sind. `#last-updated` und der
-Countdown bleiben der sichtbare Refresh-Indikator.
+Countdown liegen in der eingeklappten Leiste **Werkzeuge**. Dauerhaft sichtbar
+bleibt der Statuspunkt `#refresh-status` neben der Überschrift: grün bei
+plangerecht laufender Aktualisierung, gelb während eines Abrufs, rot wenn die
+automatische Aktualisierung nicht funktioniert. Den Zustand berechnet
+`resolveRefreshHealth()` in `js/refresh.js`.
 
 `renderUI()` in `js/ui.js` merkt sich vor dem Neuaufbau die Scrollposition von
 `#list-container` und den Auf-/Zuklappzustand jedes Abschnitts über

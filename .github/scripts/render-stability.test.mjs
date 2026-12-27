@@ -164,6 +164,7 @@ async function waitFor(predicate, timeoutMs = 3000) {
 test('main.js zeigt #status beim ersten Laden, nicht bei späteren Refreshes', async () => {
   installDom(`<!DOCTYPE html><html><body>
     <div id="list-container">
+      <span id="refresh-status" data-state="updating"><span class="visually-hidden">Aktualisierung läuft</span></span>
       <div id="last-updated">Lade Daten...</div>
       <div id="countdown-timer"></div>
       <div id="status" class="loading">Daten werden vom Proxy geladen...</div>
@@ -209,24 +210,29 @@ test('main.js zeigt #status beim ersten Laden, nicht bei späteren Refreshes', a
 
     const statusEl = document.getElementById('status');
     const lastUpdated = document.getElementById('last-updated');
+    const refreshStatus = document.getElementById('refresh-status');
 
     await waitFor(() => statusEl.textContent.includes('Daten werden frisch vom Proxy geladen'));
     assert.equal(statusEl.style.display, 'block', 'erstes Laden zeigt das Statusbanner');
     assert.equal(statusEl.className, 'loading');
+    assert.equal(refreshStatus.dataset.state, 'updating', 'während des ersten Ladens ist der Statuspunkt gelb');
 
     releaseFetch();
     await waitFor(() => String(lastUpdated.textContent).includes('Aktueller Stand'));
     assert.equal(statusEl.style.display, 'none', 'nach dem ersten erfolgreichen Laden ist das Banner ausgeblendet');
+    assert.equal(refreshStatus.dataset.state, 'ok', 'nach erfolgreichem Laden ist der Statuspunkt grün');
     assert.equal(getClusterOptions()?.chunkedLoading, false, 'Cluster laden Marker synchron');
 
     fetchGate = new Promise(resolve => { releaseFetch = resolve; });
     const secondRefresh = window.refreshTrafficData();
     await new Promise(resolve => setTimeout(resolve, 40));
     assert.equal(statusEl.style.display, 'none', 'spätere Refreshes zeigen #status nicht erneut');
+    assert.equal(refreshStatus.dataset.state, 'updating', 'während eines späteren Refreshs ist der Statuspunkt gelb');
 
     releaseFetch();
     await secondRefresh;
     assert.equal(statusEl.style.display, 'none', 'nach dem zweiten Refresh bleibt #status ausgeblendet');
+    assert.equal(refreshStatus.dataset.state, 'ok', 'nach erfolgreichem späteren Refresh ist der Statuspunkt wieder grün');
     assert.match(String(lastUpdated.textContent), /Aktueller Stand/);
   } finally {
     intervalIds.forEach(id => clearInterval(id));
