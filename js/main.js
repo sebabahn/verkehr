@@ -11,6 +11,7 @@ import {
 
 import { renderUI, assignToCategory, getJamMapColor, buildAlertContent, buildJamContent, buildIrregularityContent, shouldTriggerNotification, escapeHtml } from './ui.js';
 import { parseWKT } from './geometry.js';
+import { normalizePriority } from './editor-core.js';
 import { alertTypesTrans } from './data.js';
 import { debounce } from './utils.js'; 
 import { formatDateTime } from './locale.js';
@@ -655,6 +656,7 @@ function initApp() {
       name: cat.name,
       coords: parseWKT(cat.wkt),
       geometryType: /^LINESTRING/i.test(wkt) ? 'line' : 'polygon',
+      priority: normalizePriority(cat.priority),
       notifications: cat.notifications,
       items: { alerts: [], jams: [], irregularities: [] }
     };

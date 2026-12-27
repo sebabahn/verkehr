@@ -31,7 +31,10 @@ import {
   serializeRawCategories,
   buildBaseFeaturesFromCategories,
   sortFeaturesAlphabetically,
-  getDuplicateFeatureIds
+  getDuplicateFeatureIds,
+  normalizePriority,
+  PRIORITY_MIN,
+  PRIORITY_DEFAULT
 } from './editor-core.js';
 
 const L = window.L;
@@ -721,12 +724,20 @@ function renderFeatureList() {
     badge.textContent = feature.type === 'polygon' ? 'Polygon' : 'Linie';
     const pointCount = document.createElement('span');
     pointCount.textContent = `${feature.points.length} Knoten`;
+    // priority input
+    const priorityInput = document.createElement('input');
+    priorityInput.type = 'number';
+    priorityInput.min = String(PRIORITY_MIN);
+    priorityInput.className = 'feature-priority';
+    priorityInput.value = feature.priority ?? PRIORITY_DEFAULT;
+    priorityInput.title = 'Priorität ändern (kleinere Werte oben)';
+    priorityInput.setAttribute('aria-label', `Priorität von ${feature.name}`);
     const duplicateBadge = document.createElement('span');
     duplicateBadge.className = 'feature-duplicate-badge';
     duplicateBadge.textContent = '⚠️ Doppelt';
     duplicateBadge.title = 'Bezeichnung mehrfach vergeben – bitte eindeutig benennen';
     duplicateBadge.hidden = true;
-    meta.append(badge, pointCount, duplicateBadge);
+    meta.append(badge, pointCount, priorityInput, duplicateBadge);
 
     item.append(colorInput, nameInput, meta, deleteBtn);
 
@@ -784,6 +795,29 @@ function renderFeatureList() {
         event.preventDefault();
         nameInput.blur();
       }
+    });
+
+    // priority input event listeners
+    let prioritySnapshot = null;
+    let priorityBeforeEdit = '';
+    priorityInput.addEventListener('focus', () => {
+      prioritySnapshot = cloneFeatures(state.features);
+      const cur = getFeatureById(feature.id);
+      priorityBeforeEdit = cur ? String(cur.priority ?? PRIORITY_DEFAULT) : '';
+    });
+    priorityInput.addEventListener('input', () => {
+      const current = getFeatureById(feature.id);
+      if (!current) return;
+      current.priority = normalizePriority(priorityInput.value);
+      saveFeatures();
+    });
+    priorityInput.addEventListener('change', () => {
+      const current = getFeatureById(feature.id);
+      if (prioritySnapshot && current && String(current.priority) !== priorityBeforeEdit) {
+        pushHistorySnapshot(prioritySnapshot);
+      }
+      prioritySnapshot = null;
+      renderFeatureList();
     });
 
     deleteBtn.addEventListener('click', event => {
