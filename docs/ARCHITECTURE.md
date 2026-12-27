@@ -132,7 +132,10 @@ automatische Aktualisierung nicht funktioniert. Den Zustand berechnet
 `renderUI()` in `js/ui.js` merkt sich vor dem Neuaufbau die Scrollposition von
 `#list-container` und den Auf-/Zuklappzustand jedes Abschnitts über
 `data-category` und `data-section`. Nach `replaceChildren` werden beide wiederhergestellt.
-Neue Abschnitte verwenden die bisherigen Standardwerte.
+Neue Abschnitte verwenden die bisherigen Standardwerte. Die früheren Meldungen
+eines Bereichs haben keine eigene Zwischenüberschrift mehr: der Bereichsname
+selbst klappt diese Karten auf und zu. Unfälle, Staus, Sperrungen und
+Verkehrsstörungen behalten ihre eigenen Abschnitte.
 
 Kartenlayer werden ohne leeren Zwischenzustand getauscht: neue Unfallmarker,
 Cluster-Marker und Stau-Linien werden zuerst gebaut, dann hinzugefügt und die

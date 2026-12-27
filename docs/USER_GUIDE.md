@@ -88,6 +88,8 @@ Die Liste zeigt aktuelle Meldungen sortiert nach:
 1. Schwere (Severity)
 2. Zeitstempel
 
+Jeder Bereich beginnt mit dem Bereichsnamen. Liegen dort Meldungen außer Unfällen und Sperrungen, klappt ein Klick auf den Bereichsnamen diese Karten auf oder zu. Unfälle, Staus, Sperrungen und Verkehrsstörungen bleiben eigene, weiterhin ausklappbare Abschnitte.
+
 ---
 
 ## ⚡ Funktionen

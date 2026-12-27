@@ -397,8 +397,39 @@ html.dark .leaflet-container {
   padding: 4px 0;
 }
 
+details.category-details {
+  margin-bottom: 6px;
+}
+
+details.category-details > summary.category-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+details.category-details > summary.category-header::-webkit-details-marker {
+  display: none;
+}
+
+details.category-details > summary.category-header::before {
+  content: "▸";
+  flex: 0 0 auto;
+  font-size: 0.85em;
+  transition: transform 0.15s ease;
+}
+
+details.category-details[open] > summary.category-header::before {
+  transform: rotate(90deg);
+}
+
+.category-details:not([open]) ~ .category-reports {
+  display: none;
+}
+
 .category-header .item-count {
-  float: right;
+  margin-left: auto;
   background: var(--info);
   color: #fff;
   padding: 2px 8px;

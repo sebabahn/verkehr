@@ -75,9 +75,14 @@ test('zweites renderUI behält Details-Zustand und Listen-Scroll', async () => {
   const jams = detailsBySection(container, 'Staus');
   const closures = detailsBySection(container, 'Sperrungen');
   const disturbances = detailsBySection(container, 'Verkehrsstörungen');
+  const reportCards = container.querySelector('.category-reports');
 
+  assert.equal(container.querySelectorAll('summary').length > 0, true);
+  assert.doesNotMatch(container.textContent, /Meldungen \(/, 'die Zwischenüberschrift Meldungen entfällt');
+  assert.match(reports?.querySelector('summary')?.textContent ?? '', /Testbereich/);
+  assert.ok(reportCards?.textContent.includes('Bischbrunn'), 'die bisherigen Meldungsinhalte bleiben sichtbar');
   assert.ok(accidents?.open, 'Unfälle sind beim ersten Rendern geöffnet');
-  assert.ok(reports?.open, 'Meldungen sind beim ersten Rendern geöffnet');
+  assert.ok(reports?.open, 'der Bereich ist beim ersten Rendern für Meldungen geöffnet');
   assert.ok(jams?.open, 'Staus sind beim ersten Rendern geöffnet');
   assert.equal(closures?.open, false, 'Sperrungen sind beim ersten Rendern geschlossen');
   assert.equal(disturbances?.open, false, 'Verkehrsstörungen sind beim ersten Rendern geschlossen');
@@ -95,7 +100,7 @@ test('zweites renderUI behält Details-Zustand und Listen-Scroll', async () => {
   const disturbancesAfter = detailsBySection(container, 'Verkehrsstörungen');
 
   assert.ok(accidentsAfter?.open, 'Unfälle bleiben nach dem zweiten Rendern geöffnet');
-  assert.equal(reportsAfter?.open, false, 'zugeklappte Meldungen bleiben geschlossen');
+  assert.equal(reportsAfter?.open, false, 'zugeklappte Bereichsmeldungen bleiben geschlossen');
   assert.ok(jamsAfter?.open, 'Staus bleiben nach dem zweiten Rendern geöffnet');
   assert.equal(closuresAfter?.open, true, 'aufgeklappte Sperrungen bleiben offen');
   assert.equal(disturbancesAfter?.open, false, 'Verkehrsstörungen bleiben geschlossen');
