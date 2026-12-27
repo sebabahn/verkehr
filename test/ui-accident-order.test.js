@@ -28,9 +28,16 @@ renderUI([mockCategory]);
 const container = document.getElementById('categories-container');
 assert.ok(container, 'Container exists');
 // First details should be accidents section (class includes accident-section)
-const firstDetail = container.querySelector('.category-section details');
-assert.ok(firstDetail, 'First detail element found');
+const accidentDetail = container.querySelector('details[data-section="Unfälle"]');
+const otherReport = container.querySelector('.category-reports .report-item');
+assert.ok(accidentDetail, 'Unfall-Abschnitt gefunden');
+assert.ok(otherReport, 'weitere Meldung gefunden');
 console.log('Rendered HTML:', container.innerHTML);
-const summary = firstDetail.querySelector('summary');
-assert.ok(summary && summary.textContent.includes('Unfälle'), "Accidents rendered first");
+const summary = accidentDetail.querySelector('summary');
+assert.ok(summary && summary.textContent.includes('Unfälle'), "Accidents section exists");
+assert.ok(
+  accidentDetail.compareDocumentPosition(otherReport) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+  'Accidents rendered before other alerts'
+);
+assert.doesNotMatch(container.textContent, /Meldungen \(/, 'keine Zwischenüberschrift Meldungen');
 console.log('✅ Accident ordering test passed');
