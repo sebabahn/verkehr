@@ -335,12 +335,16 @@ verkehr/
 │   ├── editor-core.js     # Editor-Geometrie (Snap, Routing, GeoJSON/WKT)
 │   ├── locale.js          # Lokalisierung, Datumsformat
 │   ├── theme.js           # Dark Mode Toggle
-│   ├── utils.js           # Helper-Funktionen
-│   └── test/              # Tests (nur dev)
+│   └── utils.js           # Helper-Funktionen
 ├── vendor/                # Externe Bibliotheken
 │   ├── leaflet/           # Leaflet.js
 │   ├── markercluster/     # Leaflet.markercluster
 │   └── turf/              # Turf.js
+├── .github/
+│   ├── workflows/         # GitHub-Actions (CI, Deploy)
+│   └── scripts/           # Tests (*.test.mjs)
+├── tests/
+│   └── proxy.test.php     # PHP-Test für den Proxy
 ├── sw.js                  # Service Worker (PWA)
 ├── manifest.json          # PWA Manifest
 ├── proxy.php              # Waze API Proxy

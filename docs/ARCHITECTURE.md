@@ -577,13 +577,19 @@ npx prettier --write js/*.css css/*.css
 
 ### Testen
 
-```bash
-# Tests ausführen
-npx mocha test/*.js
+Die Tests liegen als `*.test.mjs` unter `.github/scripts/` und nutzen die eingebaute
+`node:test`-Laufzeit — es gibt keine externe Test-Framework-Abhängigkeit.
 
-# Coverage
-npx nyc mocha test/*.js
+```bash
+# Alle Tests ausführen
+node --test .github/scripts/*.test.mjs
+
+# Einzelne Testdatei ausführen
+node --test .github/scripts/geometry.test.mjs
 ```
+
+Der PHP-Test `tests/proxy.test.php` (CORS-Validierung für `proxy.php`) läuft separat
+und setzt einen laufenden Server voraus; er wird nicht in der CI ausgeführt.
 
 ### Debugging
 

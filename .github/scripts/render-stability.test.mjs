@@ -107,6 +107,43 @@ test('zweites renderUI behält Details-Zustand und Listen-Scroll', async () => {
   assert.equal(listContainer.scrollTop, 180, 'die Listen-Scrollposition bleibt erhalten');
 });
 
+test('Unfälle werden vor anderen Meldungen gerendert', async () => {
+  installDom(`<!DOCTYPE html><html><body>
+    <div id="categories-container"></div>
+  </body></html>`);
+
+  const { renderUI } = await import('../../js/ui.js');
+  const category = {
+    name: 'Testbereich',
+    items: {
+      alerts: [
+        { type: 'ACCIDENT', street: 'A', city: 'C' },
+        { type: 'JAM', street: 'B', city: 'D' }
+      ],
+      jams: [],
+      irregularities: []
+    }
+  };
+
+  renderUI([category]);
+
+  const container = document.getElementById('categories-container');
+  assert.ok(container, 'Container existiert');
+
+  const accidentDetail = container.querySelector('details[data-section="Unfälle"]');
+  const otherReport = container.querySelector('.category-reports .report-item');
+  assert.ok(accidentDetail, 'Unfälle-Abschnitt gefunden');
+  assert.ok(otherReport, 'weitere Meldung gefunden');
+
+  const summary = accidentDetail.querySelector('summary');
+  assert.ok(summary && summary.textContent.includes('Unfälle'), 'Unfälle-Abschnitt existiert');
+  assert.ok(
+    accidentDetail.compareDocumentPosition(otherReport) & window.Node.DOCUMENT_POSITION_FOLLOWING,
+    'Unfälle werden vor anderen Meldungen gerendert'
+  );
+  assert.doesNotMatch(container.textContent, /Meldungen \(/, 'keine Zwischenüberschrift Meldungen');
+});
+
 function createLayerGroup() {
   const layers = [];
   return {
