@@ -1,0 +1,429 @@
+# 📱 Benutzerhandbuch - Verkehrsdashboard
+
+Eine Anleitung zur Verwendung des Verkehrsdashboards für Feuerwehr Oberndorf.
+
+---
+
+## 📖 Inhalt
+
+- [Dashboard-Übersicht](#dashboard-übersicht)
+- [Schnellstart](#schnellstart)
+- [Funktionen](#funktionen)
+- [Alarm-System](#alarm-system)
+- [Karten-Features](#karten-features)
+- [Einstellungen](#einstellungen)
+- [Häufige Probleme](#häufige-probleme)
+
+---
+
+## 🎯 Dashboard-Übersicht
+
+### Layout
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ Verkehrsansicht                                                              │
+│ ▸ Werkzeuge  (standardmäßig eingeklappt)                                     │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  🔴 A3 RettZufahrt (3)  🟠 St 2312 (2)  🟡 Bischbrunn (1)                 │
+│  ─────────────────────────────────────────────────────────────────────────  │
+│  🚨 3 Unfälle, 🚧 2 Baustellen, 🚗 15 Staus                               │
+└──────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────┐
+│  🗺️  Kartenansicht mit aktuellen Verkehrsmeldungen                        │
+│     (Zum Vergrößern klicken)                                               │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+Die Aktionsleiste (Karten-Editor, Testalarm, Aktualisieren, Dark Mode, Warnungen, Karte vergrößern, Abschnittslinien, Auto-Refresh) liegt unter **Werkzeuge**. Sie ist beim Laden geschlossen, damit mehr Ereignisse sichtbar sind. Ein Klick auf **Werkzeuge** klappt die Leiste auf, ein weiterer Klick wieder zu. Der Zustand wird nicht gespeichert.
+
+### Kategorien
+
+| Symbol | Kategorie | Beschreibung |
+|--------|-----------|--------------|
+| 🔴 | A3 (Autobahn) | Alle Autobahn-Abschnitte |
+| 🟠 | St 2312 (Strecke) | Landesstraßen |
+| 🟡 | Bischbrunn (Ort) |lokale Straßen |
+| ⚪ | Other (Fallback) | Alle anderen Meldungen |
+
+---
+
+## 🚀 Schnellstart
+
+### 1. Dashboard öffnen
+
+```
+https://verkehr.example.com
+```
+
+### 2. Daten laden
+
+Das Dashboard lädt automatisch beim Öffnen.
+
+**Manuell aktualisieren:**
+- Klappen Sie **Werkzeuge** auf und klicken Sie auf "↻ Aktualisieren"
+
+### 3. Kategorie wählen
+
+Wählen Sie die relevante Route:
+- **A3** - Autobahnverkehr
+- **St 2312** - Landesstraßen
+- **Bischbrunn** - Lokale Straßen
+
+### 4. Meldungen anzeigen
+
+Die Liste zeigt aktuelle Meldungen sortiert nach:
+1. Schwere (Severity)
+2. Zeitstempel
+
+---
+
+## ⚡ Funktionen
+
+### 🔔 Testalarm
+
+**Zweck:** Alarm-System für Schulungen testen.
+
+**Verwendung:**
+1. Klappen Sie **Werkzeuge** auf und klicken Sie auf "🔔 Testalarm"
+2. Der Alarm wird ausgeführt:
+   - Akustisch (3x Beep)
+   - Visuell (roter Bildschirm)
+   - Desktop-Benachrichtigung
+
+**Wichtig:** Browser-Berechtigung erforderlich!
+
+### 📱 Karte vergrößern
+
+**Zweck:** Fullscreen-Kartenansicht für Monitore.
+
+**Verwendung:**
+1. Klappen Sie **Werkzeuge** auf und klicken Sie auf "📱 Karte vergrößern"
+2. Karte füllt den gesamten Bildschirm
+3. Drücken Sie ESC oder klicken Sie auf "🏠 Karte verkleinern"
+
+### 🛣️ Abschnittslinien
+
+**Zweck:** Ein- und Ausblenden der Abschnittslinien auf der Karte.
+
+**Verwendung:**
+1. Die Abschnittslinien sind beim Laden standardmäßig ausgeblendet.
+2. Klappen Sie **Werkzeuge** auf und klicken Sie auf **„🛣️ Abschnittslinien“**, um sie einzublenden.
+3. Ein erneuter Klick blendet sie wieder aus; die aktive Schaltfläche ist orange hinterlegt.
+
+### 🌙 Dark Mode
+
+**Zweck:** Augenfreundliches Design für Nacht-Einsätze.
+
+**Verwendung:**
+1. Klappen Sie **Werkzeuge** auf und klicken Sie auf "🌙 Dark Mode"
+2. Theme wechselt zwischen Hell/Dunkel
+3. Einstellung wird gespeichert (localStorage)
+
+Die Grundkarte wird im Dark Mode über einen CSS-Filter auf den OpenStreetMap-Kacheln abgedunkelt. Dafür ist kein API-Key und kein zusätzlicher Kartenanbieter nötig; Marker, Abschnittslinien und Popups behalten ihre Farben.
+
+### ⏱️ Auto-Refresh
+
+**Zweck:** Automatische Datenaktualisierung.
+
+**Verfügbare Intervalle:**
+- 15s - Sehr häufig (für aktive Einsätze)
+- 30s - Standard
+- 60s - Normal
+- 120s - Selten
+- 300s - Minimal (Energie sparen)
+
+**Verwendung:**
+1. Klappen Sie **Werkzeuge** auf und wählen Sie unter **„Automatische Aktualisierung“** das gewünschte Intervall
+2. Die Änderung wird gespeichert und sofort ohne Seitenreload angewendet
+
+Bei einer langsamen Verbindung (`slow-2g`) wird automatisch auf mindestens 60 Sekunden gedrosselt.
+Das aktuell effektive Intervall ist im Countdown sichtbar.
+
+### ⚙️ Warnungen
+
+**Zweck:** Einstellen, wann und wie aktiv alarmiert wird.
+
+**Verwendung:**
+1. Klappen Sie **Werkzeuge** auf und klicken Sie auf **"⚙️ Warnungen"**
+2. In der **Warnmatrix** kreuzen Sie pro Bereich an, was dort einen Alarm auslösen soll:
+   - **Zeilen (Bereiche):** jeder angelegte Bereich (z. B. Bettingen – Altfeld, St 2312, Bischbrunn) sowie **„Außerhalb der Bereiche“** für Meldungen, die keinem Bereich zugeordnet werden können
+   - **Spalten (Meldungen):** Unfall, Sperrung, Stau (Meldung), Baustelle, Gefahr (sonstige) sowie **Schlechtes Wetter** (Wetterwarnungen wie Nebel, Starkregen, Schnee, Hagel oder Blitzeis)
+   - **Spalten (Stau-Level):** Level 1 (Zähfließender Verkehr) bis Level 5 (Sperrung)
+3. Unter **Benachrichtigungswege** wählen Sie global, wie informiert wird: Akustischer Alarm, visueller Alarm, Popup, Desktop-Benachrichtigung
+4. Klicken Sie auf **"Speichern"**
+5. Mit **"Standard wiederherstellen"** setzen Sie die Einstellungen zurück
+6. Schließen mit **"×"**, Klick außerhalb des Dialogs oder **ESC**
+
+Die Auswahl wird in `localStorage` unter dem Key `warningSettings` gespeichert – pro Bereich mit den Einstellungen `alerts`, `weather` und `jams` sowie global `methods`.
+
+### 📋 Warnparameter exportieren
+
+Die aktuell im Dialog gewählten Warnparameter lassen sich als fertiger Block
+`export const DEFAULT_WARNING_SETTINGS = ...` in die Zwischenablage kopieren:
+
+1. Im Dialog **„⚙️ Warnungen“** die gewünschten Optionen wählen
+2. Im Abschnitt **„Export“** auf **„📋 DEFAULT_WARNING_SETTINGS kopieren“** klicken
+3. Bei Erfolg erscheint „DEFAULT_WARNING_SETTINGS in die Zwischenablage kopiert.“
+4. Den kopierten Block in `js/settings.js` einfügen und damit das bestehende
+   `DEFAULT_WARNING_SETTINGS`-Objekt ersetzen
+
+Der Export enthält die normalisierten Warnparameter pro Bereich (`areas` mit `alerts`, `weather`, `jams`)
+und die globalen `methods` als `Object.freeze`-Codeblock. Es werden keine Anmeldedaten benötigt und
+nichts an einen Server gesendet.
+
+---
+
+## 🔔 Alarm-System
+
+### Alarm-Auslöser
+
+Welche Meldungen einen Alarm auslösen, legen Sie pro Bereich über die **Warnmatrix** unter
+**"⚙️ Warnungen"** fest (siehe [Einstellungen](#einstellungen)). Eine Meldung wird dem Bereich
+zugeordnet, in dessen Fläche sie liegt; alles andere fällt unter **„Außerhalb der Bereiche“**.
+Ein Alarm wird nur ausgelöst, wenn die Meldung den Kriterien ihres Bereichs entspricht:
+
+| Typ | Bedingung im Bereich |
+|-----|----------------------|
+| **Alerts (Unfall, Sperrung, Baustelle, Gefahr)** | Typ ist in der Zeile des Bereichs angekreuzt |
+| **Schlechtes Wetter** | HAZARD-Wetterwarnung (`HAZARD_WEATHER*`, `HAZARD_ON_ROAD_ICE`) und „Schlechtes Wetter“ ist in der Zeile des Bereichs angekreuzt |
+| **Stau-Meldung** | Alert-Typ `JAM` ist in der Zeile des Bereichs angekreuzt |
+| **Jams (Staus)** | Stau-Level ist in der Zeile des Bereichs angekreuzt |
+
+**Standardwerte:** Allgemeine Bereiche (und neu hinzugekommene Bereiche) warnen standardmäßig bei
+Unfall, Sperrung, Stau-Meldung, Gefahr, schlechtem Wetter sowie Stau-Level 3, 4 und 5; die
+Benachrichtigungswege (Ton, visuell, Popup, Desktop) sind alle aktiv. „Außerhalb der Bereiche“
+(`Andere`) ist standardmäßig auf Unfall beschränkt. Die Werte pro Bereich stehen in
+`DEFAULT_WARNING_SETTINGS` in `js/settings.js` und lassen sich über die Matrix anpassen.
+
+Meldungen auf Linien-Bereichen (`LINESTRING`) werden erkannt, wenn sie bis zu 100 m von der Linie
+entfernt liegen. Liegen mehrere Linien in Reichweite, wird die zur Fahrtrichtung passende Linie
+bevorzugt: bei Alerts über die Waze-Ausrichtung (`magvar`), bei Staus über die Richtung der
+Waze-Linienzüge und den größten Überdeckungsanteil. Bei Linien-Bereichen mit Fahrtrichtungsangabe
+im Namen (z. B. `A3 (F)` oder `A3 (Wü)`) entspricht die Reihenfolge der WKT-Punkte der
+Fahrtrichtung; damit werden auf der Autobahn die beiden Richtungsfahrbahnen getrennt zugeordnet.
+Alerts ohne Ausrichtung werden der nächstgelegenen Linie zugeordnet.
+
+### Alarm-Features
+
+#### 1. Akustisch
+- 3x Piep-Signal (880 Hz, ca. 350 ms pro Signal, 450 ms Abstand)
+- Abspielbar, sobald der Nutzer die Seite einmal angeklickt hat (Browser-Autoplay-Regel)
+
+#### 2. Visuell
+- Dreimaliger roter Bildschirm-Blitz
+- Pulsierendes Popup
+
+#### 3. Popup
+- Automatisch schließendes Hinweis-Popup (30 Sekunden) mit Details zur Meldung
+
+#### 4. Desktop-Benachrichtigung
+- Browser-Benachrichtigung (Berechtigung des Browsers erforderlich)
+- Titel und Inhalt aus dem Meldungstyp, z. B. „Unfall – A3“
+
+> **Hinweis:** Die Desktop-Benachrichtigung setzt voraus, dass der Browser die Notification API
+> unterstützt. In Browsern ohne Unterstützung wird dieser Benachrichtigungsweg übersprungen;
+> akustischer Alarm, visueller Alarm und Popup bleiben verfügbar.
+
+### Alarm-Deaktivierung
+
+Alle Benachrichtigungswege lassen sich über **"⚙️ Warnungen"** einzeln abschalten. Alternativ
+können die Werte in `localStorage` zurückgesetzt werden:
+
+```javascript
+localStorage.removeItem('warningSettings');
+```
+
+Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachrichtigungswege.
+
+---
+
+## 🗺️ Karten-Features
+
+---
+
+### 🔧 Kompakte Meldungsnavigation (linke Navigation)
+
+Die linke Navigationsleiste für die Meldungen wurde kompakter gestaltet:
+- Abstand zwischen Listenelementen reduziert.
+- Padding und Margin von `.report-item`, `.summary` und Kategorien verringert.
+- Grid‑Abstände (`gap`) verkleinert, um mehr Meldungen gleichzeitig sichtbar zu machen.
+- Alle bisherigen Informationen (Ort, Zeitstempel, Typ, etc.) bleiben erhalten.
+
+Damit passen nun mehr Meldungen in den sichtbaren Bereich, besonders auf kleineren Bildschirmen.
+
+Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmäßig eingeklappt. So bleibt der obere Bereich der linken Navigation frei für Ereignisse; die Schaltflächen erscheinen erst nach dem Aufklappen.
+
+### Marker-Interaktion
+
+#### Marker klicken
+- Zeigt Details zur Meldung
+- Entfernung anzeigen
+- Option zum Zoomen
+
+#### Marker-Cluster
+- Gruppen von Markern bei Zoom-Out
+- Anzahl der Marker im Cluster
+- Klicken zum Entclusteren
+
+### Zoom-Features
+
+#### Automatische Aktualisierung
+- Zoom-In: Neu laden (2s Debounce)
+- Zoom-Out: Neu laden (2s Debounce)
+
+#### Handeling
+- Drag zum Verschieben
+- Scroll zum Zoomen
+- Touch-Gesten (Mobile)
+
+### Karten-Schichten
+
+- **Standard & Dark Mode:** direkte OpenStreetMap-Kacheln (`tile.openstreetmap.org`), im Dark Mode per CSS-Filter abgedunkelt
+- **Kein API-Key:** Die Karte verwendet keinen Schlüssel und keinen kostenpflichtigen Kartenanbieter; `tile.php` bleibt nur als optionaler Proxy für eigene Zwecke bestehen
+- **Abschnittslinien:** Standardmäßig ausgeblendet; nach dem Aufklappen von **Werkzeuge** blendet die Schaltfläche **„🛣️ Abschnittslinien“** sie ein oder aus
+
+---
+
+## ⚙️ Einstellungen
+
+### LOCAL Storage Keys
+
+| Key | Type | Standard | Beschreibung |
+|-----|------|----------|--------------|
+| `userLocale` | string | `de-DE` | Sprache |
+| `refreshInterval` | number | 30 | Auto-Refresh (Sekunden); effektiv mindestens 60 s bei `slow-2g` |
+| `theme` | string | `light` | Dark Mode (`dark`/`light`) |
+| `warningSettings` | object (JSON) | siehe unten | Warnparameter (UI: „⚙️ Warnungen“) |
+
+#### `warningSettings` (JSON)
+
+```json
+{
+  "areas": {
+    "St 2312": {
+      "alerts": ["ACCIDENT", "ROAD_CLOSED", "JAM", "HAZARD"],
+      "weather": false,
+      "jams": [3, 4, 5]
+    },
+    "Andere": {
+      "alerts": ["ACCIDENT", "ROAD_CLOSED", "JAM", "HAZARD"],
+      "weather": false,
+      "jams": [3, 4, 5]
+    }
+  },
+  "methods": {
+    "sound": true,
+    "visual": true,
+    "popup": true,
+    "desktop": true
+  }
+}
+```
+
+- `areas`: Objekt pro Bereich (alle Namen aus `rawCategories`, inkl. `Andere` für außerhalb der Bereiche)
+  - `alerts`: beliebige Teilmenge aus `ACCIDENT`, `ROAD_CLOSED`, `JAM`, `CONSTRUCTION`, `HAZARD`
+  - `weather`: `true` aktiviert Alarm bei HAZARD-Wetterwarnungen (`HAZARD_WEATHER*`, `HAZARD_ON_ROAD_ICE`)
+  - `jams`: beliebige Teilmenge aus `1`–`5`
+- `methods`: globale Benachrichtigungswege (`sound`, `visual`, `popup`, `desktop`)
+
+Ungültige oder fehlende Werte werden beim Laden automatisch durch sichere Standardwerte ersetzt.
+Ältere gespeicherte Einstellungen ohne `areas` (globales Format) werden automatisch auf alle Bereiche
+übernommen.
+
+### Einstellungen ändern
+
+Am einfachsten über die Oberfläche: zuerst **Werkzeuge** aufklappen, dann **„⚙️ Warnungen“** bzw. das Refresh-Intervall-Dropdown.
+Alternativ in der Browser-Konsole (F12):
+
+```javascript
+localStorage.setItem('refreshInterval', 60);
+localStorage.setItem('theme', 'dark');
+```
+
+### Einstellungen zurücksetzen
+
+```javascript
+localStorage.clear();
+```
+
+---
+
+## 🐛 Häufige Probleme
+
+### Problem: Keine Daten angezeigt
+
+**Ursachen:**
+1. CORS-Fehler
+2. Waze API nicht erreichbar
+3. Browser-Cache
+
+**Lösung:**
+```javascript
+// Console prüfen
+console.log(appState.error);
+
+// Cache leeren
+localStorage.clear();
+```
+
+### Problem: Alarm funktioniert nicht
+
+**Ursachen:**
+1. Keine Browser-Berechtigung
+2. Audio-Context blockiert
+3. In **„⚙️ Warnungen“** sind die passenden Auslöser oder Benachrichtigungswege deaktiviert
+
+**Lösung:**
+1. Klicken Sie irgendwo auf die Seite (Interaction erforderlich)
+2. Berechtigung für Benachrichtigungen erteilen
+3. Prüfen Sie die eingestellten Warnparameter unter **„⚙️ Warnungen“**
+4. Browser neu laden
+
+### Problem: Service Worker Cache-Probleme
+
+**Lösung:**
+```javascript
+// Console
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(registrations => {
+    for (let registration of registrations) {
+      registration.unregister();
+    }
+  });
+}
+```
+
+### Problem: Dark Mode nicht speichern
+
+**Lösung:**
+- localStorage aktivieren
+- Kein Privatmodus verwenden
+- Berechtigungen prüfen
+
+---
+
+## 📞 Support
+
+### Hilfe suchen
+
+1. Browser-Konsole (F12) prüfen
+2. Browser-Cache leeren
+3. Service Worker deinstallieren
+4. GitHub Issues besuchen
+
+### Feedback geben
+
+GitHub Issues: https://github.com/sebabahn/verkehr/issues
+
+---
+
+## 📚 Referenzen
+
+- [Technische Dokumentation](docs/ARCHITECTURE.md)
+- [API-Dokumentation](docs/API.md)
+- [Deployment-Guide](docs/DEPLOYMENT.md)
+
+---
+
+**Viel Erfolg beim Einsatz!**

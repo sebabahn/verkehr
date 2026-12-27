@@ -2,6 +2,11 @@
 
 "use strict";
 
+// Import für Abschnittslinien und Geometrie‑Hilfen
+import { rawCategories } from './data.js';
+import { parseWKT } from './geometry.js';
+import { COLOR_PALETTE } from './editor-core.js';
+
 document.addEventListener('DOMContentLoaded', function initMap() {
     const container = document.getElementById('map-container');
     if (!container) {
@@ -14,16 +19,67 @@ document.addEventListener('DOMContentLoaded', function initMap() {
         attributionControl: true
     }).setView([49.83, 9.50], 12);
 
-    // Tile Layers
-    const lightLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const osmTileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const osmTileOptions = {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        maxZoom: 19
-    });
-
-    const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
         maxZoom: 19,
-        subdomains: 'abcd'
+        subdomains: 'abc'
+    };
+
+    // Light Layer: Direct OSM tiles (kein API-Key nötig)
+    const lightLayer = L.tileLayer(osmTileUrl, osmTileOptions);
+
+    // Dark Layer: gleiche OSM-Kacheln, im Dark Mode dunkelt css/design.css
+    // die Kacheln per Filter ab (kein externer Anbieter, kein API-Key nötig).
+    const darkLayer = L.tileLayer(osmTileUrl, { ...osmTileOptions });
+
+    window.lightTileLayer = lightLayer;
+    window.darkTileLayer = darkLayer;
+
+    // LayerGroup für Abschnittslinien (ein-/ausschaltbar)
+    const sectionLinesGroup = L.layerGroup();
+    window.sectionLinesGroup = sectionLinesGroup;
+
+    function addBaseSectionLines() {
+        rawCategories.forEach((category, index) => {
+            if (!category?.wkt) return;
+            const coords = parseWKT(category.wkt);
+            if (!coords || coords.length === 0) return;
+            const latLngs = coords.map(coord => [coord[1], coord[0]]);
+            const color = COLOR_PALETTE[index % COLOR_PALETTE.length];
+            const polyline = L.polyline(latLngs, {
+                color,
+                weight: 2,
+                opacity: 0.75
+            }).bindTooltip(category.name, { permanent: false, direction: 'top' });
+            sectionLinesGroup.addLayer(polyline);
+        });
+    }
+
+    // Die Karte zeigt ausschließlich die Konfiguration aus js/data.js.
+    // Editor-Entwürfe im localStorage werden erst nach Export in data.js übernommen.
+    // Die Abschnittslinien sind standardmäßig ausgeblendet und werden über die
+    // Schaltfläche in der linken Navigation ein- und ausgeblendet.
+    addBaseSectionLines();
+
+    const linesToggleBtn = document.getElementById('toggle-section-lines');
+
+    function updateLinesToggleButton(visible) {
+        if (!linesToggleBtn) return;
+        linesToggleBtn.classList.toggle('active', visible);
+        linesToggleBtn.setAttribute('aria-pressed', String(visible));
+    }
+
+    updateLinesToggleButton(false);
+
+    linesToggleBtn?.addEventListener('click', () => {
+        const visible = !map.hasLayer(sectionLinesGroup);
+        if (visible) {
+            sectionLinesGroup.addTo(map);
+        } else {
+            map.removeLayer(sectionLinesGroup);
+        }
+        updateLinesToggleButton(visible);
     });
 
     (document.documentElement.classList.contains('dark') ? darkLayer : lightLayer).addTo(map);
@@ -60,7 +116,7 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     window.alertIcons = icons;
     window.defaultAlertIcon = defaultAlertIcon;
 
-    console.log("✅ Leaflet Map erfolgreich initialisiert");
+    console.log("✅ Leaflet Map erfolgreich initialisiert – Abschnittslinien bereit");
 
     // WICHTIG: Starte main.js erst, wenn die Karte fertig ist
     if (typeof window.startMain === 'function') {

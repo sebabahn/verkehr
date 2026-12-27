@@ -11,15 +11,41 @@ import {
 
 import {
   isPointInPolygonTurf,
-  isLineInPolygonTurf
+  isLineInPolygonTurf,
+  matchPointToLine,
+  matchLineToLine,
+  lineCoverageInPolygon,
+  directionAlignment
 } from './geometry.js';
+
+import { formatDateTime } from './locale.js';
+
+import {
+  DEFAULT_WARNING_SETTINGS,
+  isWeatherAlert
+} from './settings.js';
+
+import { sortCategoriesByPriority } from './editor-core.js';
+
+// ================================================
+// HTML Escaping (XSS Protection)
+// ================================================
+function escapeHtml(unsafe) {
+  if (!unsafe) return '';
+  return String(unsafe)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
 
 // ================================================
 // Formatierungen
 // ================================================
 function formatDate(millis) {
   if (!millis) return 'Keine Angabe';
-  return new Date(millis).toLocaleString('de-DE') + ' Uhr';
+  return formatDateTime(millis) + ' Uhr';
 }
 
 function getJamColorClass(level) {
@@ -45,7 +71,7 @@ function getJamMapColor(level) {
 }
 
 function formatCategoryName(name) {
-  let n = (name || '').trim();
+  let n = escapeHtml((name || '').trim());
 
   if (n === 'Andere') {
     return '<span style="color:#777;">Andere <small style="font-weight:normal;">(nicht zugeordnete Meldungen)</small></span>';
@@ -74,19 +100,21 @@ function buildAlertContent(d) {
   else if (d.type === 'ROAD_CLOSED') iconFile = '../assets/sperrung.png';
   else if (d.type === 'HAZARD') iconFile = '../assets/hazard.png';
 
-  const iconHtml = iconFile ? `<img src="${iconFile}" alt="${typeText}" style="height:1.2em; margin-right:6px;">` : '';
+  const iconHtml = iconFile ? `<img src="${iconFile}" alt="${escapeHtml(typeText)}" style="height:1.2em; margin-right:6px;">` : '';
   const thumbsUp = (d.numberOfThumbsUp && d.numberOfThumbsUp > 0)
-    ? `<span style="margin-left:8px; color:#e74c3c; font-weight:bold;">👍 ${d.numberOfThumbsUp}</span>`
+    ? `<span style="margin-left:8px; color:#e74c3c; font-weight:bold;">👍 ${escapeHtml(d.numberOfThumbsUp)}</span>`
     : '';
 
+  // Compact layout: max three lines, combine location with orientation and include kilometer placeholder (km) if available.
+  const locationLine = `${escapeHtml(d.street || 'N/A')}, ${escapeHtml(d.city || 'N/A')} ${d.kilometer ? '(' + d.kilometer + ' km)' : ''} – ${d.magvar != null ? escapeHtml(d.magvar + '°') : 'N/A'}`;
+  const infoLine = `${escapeHtml(subtypeText)} / ${escapeHtml(d.confidence || 'N/A')}`;
+
   return `
-    <div class="report-title">${iconHtml}${typeText}${thumbsUp}</div>
+    <div class="report-title">${iconHtml}${escapeHtml(typeText)}${thumbsUp}</div>
     <div class="report-grid">
-      <span>Ort:</span> <strong>${d.street || 'N/A'}, ${d.city || 'N/A'}</strong>
+      <span>Ort & Ausrichtung:</span> <strong>${locationLine}</strong>
       <span>Zeitstempel:</span> <strong>${formatDate(d.pubMillis)}</strong>
-      <span>Subtype:</span> <strong>${subtypeText}</strong>
-      <span>Ausrichtung:</span> <strong>${d.magvar != null ? d.magvar + '°' : 'N/A'}</strong>
-      <span>Zuverlässigkeit:</span> <strong>${d.confidence || 'N/A'}</strong>
+      <span>Info:</span> <strong>${infoLine}</strong>
     </div>
   `;
 }
@@ -95,14 +123,16 @@ function buildJamContent(d) {
   const titleText = jamLevelsTrans[d.level] || `Stau (Level ${d.level})`;
   const iconFile = d.level === 5 ? '../assets/sperrung.png' : '../assets/stau.png';
 
+  // Compact layout: combine location, orientation and kilometer; summarize length, speed, delay in info line.
+  const locationLine = `${escapeHtml(d.street || 'N/A')}, ${escapeHtml(d.city || 'N/A')} ${d.kilometer ? '(' + d.kilometer + ' km)' : ''} – ${d.magvar != null ? escapeHtml(d.magvar + '°') : 'N/A'}`;
+  const infoLine = `Länge: ${escapeHtml(d.length)} m / Geschwindigkeit: ${escapeHtml(d.speedKMH)} km/h / Verzögerung: ${d.delay > -1 ? Math.round(d.delay / 60) + ' min' : 'N/A'}`;
+
   return `
-    <div class="report-title"><img src="${iconFile}" alt="${titleText}" style="height:1.2em; margin-right:6px;">${titleText}</div>
+    <div class="report-title"><img src="${iconFile}" alt="${escapeHtml(titleText)}" style="height:1.2em; margin-right:6px;">${escapeHtml(titleText)}</div>
     <div class="report-grid">
-      <span>Ort:</span> <strong>${d.street || 'N/A'}, ${d.city || 'N/A'}</strong>
+      <span>Ort & Ausrichtung:</span> <strong>${locationLine}</strong>
       <span>Zeitstempel:</span> <strong>${formatDate(d.pubMillis)}</strong>
-      <span>Länge:</span> <strong>${d.length} m</strong>
-      <span>Geschwindigkeit:</span> <strong>${d.speedKMH} km/h</strong>
-      <span>Verzögerung:</span> <strong>${d.delay > -1 ? Math.round(d.delay / 60) + ' min' : 'N/A'}</strong>
+      <span>Info:</span> <strong>${infoLine}</strong>
     </div>
   `;
 }
@@ -111,14 +141,14 @@ function buildIrregularityContent(d) {
   const typeText = irrTypesTrans[d.type] || d.type;
 
   return `
-    <div class="report-title">${typeText}</div>
+    <div class="report-title">${escapeHtml(typeText)}</div>
     <div class="report-grid">
-      <span>Ort:</span> <strong>${d.street || 'N/A'}, ${d.city || 'N/A'}</strong>
+      <span>Ort:</span> <strong>${escapeHtml(d.street || 'N/A')}, ${escapeHtml(d.city || 'N/A')}</strong>
       <span>Zeitstempel:</span> <strong>${formatDate(d.updateDateMillis)}</strong>
-      <span>Länge:</span> <strong>${d.length} m</strong>
-      <span>Geschwindigkeit:</span> <strong>${d.speed ? Math.round(d.speed) : 0} km/h</strong>
-      <span>Verzögerung:</span> <strong>${Math.round(d.delaySeconds / 60)} min</strong>
-      <span>Fahrer / Alerts:</span> <strong>${d.driversCount || 0} / ${d.alertsCount || 0}</strong>
+      <span>Länge:</span> <strong>${escapeHtml(d.length)} m</strong>
+      <span>Geschwindigkeit:</span> <strong>${escapeHtml(d.speed ? Math.round(d.speed) : 0)} km/h</strong>
+      <span>Verzögerung:</span> <strong>${escapeHtml(Math.round(d.delaySeconds / 60))} min</strong>
+      <span>Fahrer / Alerts:</span> <strong>${escapeHtml(d.driversCount || 0)} / ${escapeHtml(d.alertsCount || 0)}</strong>
     </div>
   `;
 }
@@ -144,10 +174,24 @@ function addZoomClickEvent(div, itemData) {
 // ================================================
 // Kategorisierung
 // ================================================
+const DIRECTIONAL_LINE_PATTERN = /\((?:wü|wue|wu|w|f)\)/i;
+
+function isDirectionalLineName(name) {
+  return DIRECTIONAL_LINE_PATTERN.test(String(name || ''));
+}
+
+function normalizeHeading(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const numeric = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(numeric)) return null;
+  return ((numeric % 360) + 360) % 360;
+}
+
 function assignToCategory(itemData, itemType, categories, bigPolygonCoords) {
+  const isAlert = itemType === 'alerts';
   let isInBigPolygon = false;
 
-  if (itemType === 'alerts') {
+  if (isAlert) {
     const point = [itemData.location.y, itemData.location.x];
     isInBigPolygon = isPointInPolygonTurf(point, bigPolygonCoords);
   } else {
@@ -156,44 +200,105 @@ function assignToCategory(itemData, itemType, categories, bigPolygonCoords) {
 
   if (!isInBigPolygon && bigPolygonCoords.length > 0) return false;
 
+  const alertHeading = isAlert ? normalizeHeading(itemData?.magvar) : null;
+  const candidates = [];
+
   for (let i = 0; i < categories.length - 1; i++) {
     const cat = categories[i];
-    let isInside = false;
+    const isLineGeometry = cat.geometryType === 'line';
+    const directionalLine = isLineGeometry && isDirectionalLineName(cat.name);
 
-    if (itemType === 'alerts') {
+    if (isAlert) {
       const point = [itemData.location.y, itemData.location.x];
-      isInside = isPointInPolygonTurf(point, cat.coords);
-    } else {
-      isInside = isLineInPolygonTurf(itemData.line, cat.coords);
+      if (isLineGeometry) {
+        const match = matchPointToLine(point, cat.coords);
+        if (!match) continue;
+        const directionScore = directionalLine && alertHeading !== null && match.direction !== null
+          ? directionAlignment(alertHeading, match.direction)
+          : null;
+        candidates.push({
+          category: cat,
+          order: i,
+          distance: match.distance,
+          coverage: 1,
+          directionScore
+        });
+      } else if (isPointInPolygonTurf(point, cat.coords)) {
+        candidates.push({
+          category: cat,
+          order: i,
+          distance: 0,
+          coverage: 1,
+          directionScore: null
+        });
+      }
+      continue;
     }
 
-    if (isInside) {
-      cat.items[itemType].push(itemData);
-      return true;
+    if (isLineGeometry) {
+      const match = matchLineToLine(itemData.line, cat.coords);
+      if (!match) continue;
+      candidates.push({
+        category: cat,
+        order: i,
+        distance: match.distance,
+        coverage: match.coverage,
+        directionScore: directionalLine ? match.directionScore : null
+      });
+    } else {
+      const coverage = lineCoverageInPolygon(itemData.line, cat.coords);
+      if (coverage > 0) {
+        candidates.push({
+          category: cat,
+          order: i,
+          distance: 0,
+          coverage,
+          directionScore: null
+        });
+      }
     }
   }
 
-  // Fallback → "Andere"
-  categories[categories.length - 1].items[itemType].push(itemData);
+  if (candidates.length === 0) {
+    // Fallback → "Andere"
+    categories[categories.length - 1].items[itemType].push(itemData);
+    return true;
+  }
+
+  const hasAlignedCandidate = candidates.some(candidate => candidate.directionScore !== null && candidate.directionScore > 0);
+  const pool = hasAlignedCandidate
+    ? candidates.filter(candidate => candidate.directionScore === null || candidate.directionScore > 0)
+    : candidates;
+
+  pool.sort((a, b) => {
+    if (isAlert) {
+      return a.distance - b.distance || a.order - b.order;
+    }
+    return b.coverage - a.coverage || a.distance - b.distance || a.order - b.order;
+  });
+
+  pool[0].category.items[itemType].push(itemData);
   return true;
 }
 
 // ================================================
 // Benachrichtigungs-Prüfung
 // ================================================
-function shouldTriggerNotification(itemData, itemType, category) {
-  if (!category || !category.notifications) return false;
+function shouldTriggerNotification(itemData, itemType, areaName, settings = DEFAULT_WARNING_SETTINGS) {
+  if (!itemData || !settings || !settings.areas || typeof settings.areas !== 'object') return false;
 
-  const notif = category.notifications;
+  const area = settings.areas[areaName] || settings.areas.Andere;
+  if (!area) return false;
 
   if (itemType === 'alerts') {
-    return Array.isArray(notif.alerts) && notif.alerts.includes(itemData.type);
+    if (isWeatherAlert(itemData)) return area.weather === true;
+    return Array.isArray(area.alerts) && area.alerts.includes(itemData.type);
   }
   if (itemType === 'jams') {
-    return Array.isArray(notif.jams) && notif.jams.includes(itemData.level);
+    return Array.isArray(area.jams) && area.jams.includes(itemData.level);
   }
   if (itemType === 'irregularities') {
-    return Array.isArray(notif.irregularities) && notif.irregularities.includes(itemData.type);
+    return Array.isArray(area.irregularities) && area.irregularities.includes(itemData.type);
   }
   return false;
 }
@@ -219,7 +324,13 @@ function renderUI(categories) {
 
   let rendered = 0;
 
-  categories.forEach(cat => {
+  // Anzeige-Reihenfolge nach Priorität sortieren (kleinere Werte zuerst).
+  // "Andere" bleibt immer zuletzt. Die Original-Reihenfolge von appState.categories
+  // bleibt für die Zuweisungslogik (assignToCategory) erhalten – hier wird nur
+  // eine sortierte Kopie für das Rendering erzeugt.
+  const orderedCategories = sortCategoriesByPriority(categories);
+
+  orderedCategories.forEach(cat => {
     const totalItems = cat.items.alerts.length + cat.items.jams.length + cat.items.irregularities.length;
     if (totalItems === 0) return;
 
@@ -299,10 +410,15 @@ function renderUI(categories) {
       return 'color-purple';
     }
 
-    const realAlerts = cat.items.alerts.filter(a => a.type !== 'ROAD_CLOSED');
-    const alertsDetail = createDetail(`Meldungen (${realAlerts.length})`, realAlerts, buildAlertContent, 'Meldungen');
-    if (alertsDetail) section.appendChild(alertsDetail);
+    // Separate accidents to display first
+    const accidentAlerts = cat.items.alerts.filter(a => a.type === 'ACCIDENT');
+    const otherAlerts = cat.items.alerts.filter(a => a.type !== 'ACCIDENT' && a.type !== 'ROAD_CLOSED');
 
+    const accidentsDetail = createDetail(`Unfälle (${accidentAlerts.length})`, accidentAlerts, buildAlertContent, 'Meldungen', 'accident-section');
+    if (accidentsDetail) section.appendChild(accidentsDetail);
+
+    const alertsDetail = createDetail(`Meldungen (${otherAlerts.length})`, otherAlerts, buildAlertContent, 'Meldungen');
+    if (alertsDetail) section.appendChild(alertsDetail);
     const stausDetail = createDetail(`Staus (${realJams.length})`, realJams, buildJamContent, 'Staus');
     if (stausDetail) section.appendChild(stausDetail);
 
@@ -335,6 +451,7 @@ function renderUI(categories) {
 // EINZIGER Export-Block
 // ================================================
 export {
+  escapeHtml,
   formatDate,
   getJamColorClass,
   getJamMapColor,
