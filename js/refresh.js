@@ -71,3 +71,19 @@ export function getAdaptiveRefreshInterval(configuredInterval = REFRESH_INTERVAL
   }
   return baseInterval;
 }
+
+// Ein Refresh-Intervall in einen absoluten Zeitstempel (ms) umrechnen.
+// Ein absoluter Deadline-Zeitstempel wird gegenüber einem reinen Tick-Zähler bevorzugt,
+// weil er die Wand-Uhrzeit respektiert und sich nicht verschiebt, wenn der Browser
+// Timer in Hintergrund-Tabs drosselt (weniger als 1 Tick pro Sekunde).
+export function computeRefreshDeadline(now, intervalSeconds) {
+  const interval = Number(intervalSeconds);
+  const safeInterval = Number.isFinite(interval) && interval > 0 ? interval : REFRESH_INTERVAL_DEFAULT;
+  return now + safeInterval * 1000;
+}
+
+// Verbleibende Millisekunden bis zum Deadline-Zeitstempel (0, wenn bereits erreicht/abgelaufen).
+export function getRemainingMs(now, deadline) {
+  const remaining = Number(deadline) - Number(now);
+  return Number.isFinite(remaining) ? Math.max(0, remaining) : 0;
+}

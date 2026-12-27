@@ -20,6 +20,8 @@ import { initWarningSettingsUI } from './settings-ui.js';
 import {
   getAdaptiveRefreshInterval,
   getConfiguredRefreshInterval,
+  getRemainingMs,
+  computeRefreshDeadline,
   normalizeRefreshInterval,
   saveConfiguredRefreshInterval
 } from './refresh.js';
@@ -37,6 +39,7 @@ let appState = {
   bigPolygonCoords: [],
   countdownInterval: null,
   countdown: refreshInterval,
+  refreshDeadline: computeRefreshDeadline(Date.now(), refreshInterval),
   isLoading: false,
   userHasInteracted: false,
   notifiedIds: new Set(),
@@ -48,45 +51,74 @@ let appState = {
   warningSettings: getWarningSettings()
 };
 
-// Web Audio Context für 3x Piep
+// Web Audio Context für den Alarm
 let audioContext;
+// Separate layer for accident markers (no clustering)
+let accidentLayerGroup;
 
-function playAttentionBeep(repeat = 3) {
+function getAudioContext() {
   if (!audioContext) {
     audioContext = new (window.AudioContext || window.webkitAudioContext)();
   }
+  return audioContext;
+}
 
-  let count = 0;
+// Dauer eines einzelnen Tons (Sekunden)
+const BEEP_TONE_SECONDS = 0.35;
+// Pause zwischen zwei Tönen (Sekunden)
+const BEEP_GAP_SECONDS = 0.1;
+// Gesamtdauer einer Ton-Sequenz (Ton + Restpause), für isAlarmPlaying
+function beepSequenceDuration(repeat) {
+  const count = Number(repeat) > 0 ? Number(repeat) : 3;
+  return count * BEEP_TONE_SECONDS + (count - 1) * BEEP_GAP_SECONDS;
+}
 
-  function playSingleBeep() {
-    try {
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
+// Ein einzelner Ton, der ab einem absoluten Web-Audio-Zeitstempel (audioTime) startet.
+// Alle Töne werden auf der Web-Audio-Uhr vorgplant, damit die Sequenz auch läuft,
+// wenn der Main-Thread-Timer im Hintergrund gedrosselt wird.
+function scheduleSingleBeep(ctx, audioTime) {
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
 
-      oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+  oscillator.type = 'sine';
+  oscillator.frequency.setValueAtTime(880, audioTime);
 
-      gain.gain.value = 0.35;
-      gain.gain.setValueAtTime(0.35, audioContext.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.35);
+  gain.gain.setValueAtTime(0.35, audioTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioTime + BEEP_TONE_SECONDS);
 
-      oscillator.connect(gain);
-      gain.connect(audioContext.destination);
+  oscillator.connect(gain);
+  gain.connect(ctx.destination);
 
-      oscillator.start();
-      oscillator.stop(audioContext.currentTime + 0.35);
+  oscillator.start(audioTime);
+  oscillator.stop(audioTime + BEEP_TONE_SECONDS);
+}
 
-      count++;
-      if (count < repeat) {
-        setTimeout(playSingleBeep, 450);
+// Spielt eine wiederholte Alarm-Sequenz vollständig auf der Web-Audio-Uhr ab,
+// ohne auf gedrosselte setTimeout-Timer zurückzugreifen.
+function playAttentionBeep(repeat = 3) {
+  const count = Number(repeat) > 0 ? Number(repeat) : 3;
+  try {
+    const ctx = getAudioContext();
+
+    // Autoplay-Richtlinie: bei Bedarf das Audio-Unlock-Handling starten
+    if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+      const resumed = ctx.resume();
+      if (resumed && typeof resumed.then === 'function') {
+        resumed.catch(() => {});
       }
-    } catch (e) {
-      console.warn("Web Audio Piep konnte nicht abgespielt werden:", e);
-      appState.isAlarmPlaying = false;
     }
-  }
 
-  playSingleBeep();
+    // Alle Töne werden auf der Audio-Uhr vorgplant (Start in der Zukunft erlaubt),
+    // damit keine setTimeout-Kette zum Trigger wird.
+    let audioTime = ctx.currentTime + 0.02;
+    for (let i = 0; i < count; i++) {
+      scheduleSingleBeep(ctx, audioTime);
+      audioTime += BEEP_TONE_SECONDS + BEEP_GAP_SECONDS;
+    }
+  } catch (e) {
+    console.warn("Web Audio Piep konnte nicht abgespielt werden:", e);
+    appState.isAlarmPlaying = false;
+  }
 }
 
 // Visueller Alarm (roter Blitz + Popup-Puls)
@@ -210,7 +242,9 @@ function triggerImportantAlert(item, itemType, categoryName) {
     appState.isAlarmPlaying = true;
     if (methods.sound) playAttentionBeep(3);
     if (methods.visual) triggerVisualAlarm();
-    setTimeout(() => appState.isAlarmPlaying = false, 2200);
+    // Der Alarm-Block wird auf der Web-Audio-Uhr vorplanen; das Flag wird erst
+    // nach Ablauf der Ton-Sequenz zurückgesetzt (Puffer für den Nachhall).
+    setTimeout(() => appState.isAlarmPlaying = false, beepSequenceDuration(3) * 1000 + 200);
   }
 
   if (methods.popup) showImportantPopup(item, itemType, categoryName);
@@ -379,7 +413,8 @@ export async function refreshData() {
 
     console.log(`✅ Geladen → Alerts: ${alerts.length}, Jams: ${jams.length}`);
 
-    const alertMarkers = [];
+    const accidentMarkers = [];
+    const otherAlertMarkers = [];
 
     alerts.forEach(alert => {
       if (!alert?.location?.x || !alert?.location?.y) return;
@@ -390,7 +425,11 @@ export async function refreshData() {
           .bindPopup(buildAlertContent(alert));
 
         alert._leafletLayer = marker;
-        alertMarkers.push(marker);
+        if (alert.type === 'ACCIDENT') {
+          accidentMarkers.push(marker);
+        } else {
+          otherAlertMarkers.push(marker);
+        }
 
         const category = appState.categories.find(c => c.items.alerts.includes(alert));
         if (category && shouldTriggerNotification(alert, 'alerts', category.name, appState.warningSettings)) {
@@ -399,8 +438,15 @@ export async function refreshData() {
       }
     });
 
+    // Clear and add layers separately
+    appState.accidentLayerGroup.clearLayers();
+    if (accidentMarkers.length) {
+      appState.accidentLayerGroup.addLayers(accidentMarkers);
+      // Ensure accidents are on top
+      accidentMarkers.forEach(m => m.bringToFront());
+    }
     appState.alertClusterGroup.clearLayers();
-    if (alertMarkers.length) appState.alertClusterGroup.addLayers(alertMarkers);
+    if (otherAlertMarkers.length) appState.alertClusterGroup.addLayers(otherAlertMarkers);
 
     const jamPolylines = [];
     jams.forEach(jam => {
@@ -447,10 +493,22 @@ export async function refreshData() {
   }
 }
 
-// Countdown
+// ================================================
+// Refresh-Scheduler (auf Basis absoluter Deadlines)
+// ================================================
+// Ein absoluter Deadline-Zeitstempel (Wand-Uhrzeit) wird gegenüber einem reinen
+// Tick-Zähler bevorzugt: Ein Tick-Zähler verliert bei gedrosselten Timern in
+// Hintergrund-Tabs Zeit (weniger als 1 Tick pro Sekunde), ein absoluter
+// Deadline-Zeitstempel nicht. So wird das konfigurierte Intervall auch dann
+// eingehalten, wenn der Browser Timer in Hintergrund-Tabs drosselt.
+
+function getRemainingSeconds() {
+  return Math.ceil(getRemainingMs(Date.now(), appState.refreshDeadline) / 1000);
+}
+
 function updateCountdownText(countdownEl) {
   if (countdownEl) {
-    countdownEl.textContent = `Nächste Aktualisierung in ${appState.countdown} Sekunden`;
+    countdownEl.textContent = `Nächste Aktualisierung in ${getRemainingSeconds()} Sekunden`;
   }
 }
 
@@ -467,19 +525,38 @@ function getEffectiveRefreshInterval() {
 function startCountdown() {
   if (appState.countdownInterval) clearInterval(appState.countdownInterval);
 
+  // Nächsten Refresh als absoluten Zeitstempel festlegen (nicht als Tick-Zähler).
+  appState.refreshDeadline = computeRefreshDeadline(Date.now(), getEffectiveRefreshInterval());
   appState.countdown = getEffectiveRefreshInterval();
   const countdownEl = document.getElementById('countdown-timer');
   updateCountdownText(countdownEl);
 
+  // Der 1-Sekunden-Timer dient nur der Anzeige; die Entscheidung, wann aktualisiert
+  // wird, stammt aus dem absoluten Deadline. So bleibt der Trigger auch bei
+  // drosselten Timern in Hintergrund-Tabs auf der richtigen Wand-Uhrzeit.
   appState.countdownInterval = setInterval(() => {
-    appState.countdown--;
-    if (appState.countdown <= 0) {
+    if (getRemainingMs(Date.now(), appState.refreshDeadline) <= 0) {
       clearInterval(appState.countdownInterval);
+      appState.countdownInterval = null;
       refreshData();
     } else {
+      appState.countdown = getRemainingSeconds();
       updateCountdownText(countdownEl);
     }
   }, 1000);
+}
+
+// Wenn der Tab wieder sichtbar wird, sofort aktualisieren und den Scheduler neu
+// synchronisieren, damit zurückkehrende Nutzer nie veraltete Daten sehen.
+function setupVisibilityAwareRefresh() {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (appState.countdownInterval) {
+      clearInterval(appState.countdownInterval);
+      appState.countdownInterval = null;
+    }
+    refreshData();
+  });
 }
 
 // Button-Setup
@@ -553,6 +630,8 @@ function setupConnectionAwareRefresh() {
 function initApp() {
   injectAlarmStyles();
 
+  // Separate layer for accident markers (no clustering)
+  appState.accidentLayerGroup = L.layerGroup();
   appState.alertClusterGroup = L.markerClusterGroup({
     chunkedLoading: true,
     showCoverageOnHover: false,
@@ -563,6 +642,8 @@ function initApp() {
   appState.jamLayerGroup = L.layerGroup();
   appState.irregularityLayerGroup = L.layerGroup();
 
+  // Add accident layer first so it appears on top
+  appState.accidentLayerGroup.addTo(appState.map);
   appState.alertClusterGroup.addTo(appState.map);
   appState.jamLayerGroup.addTo(appState.map);
   appState.irregularityLayerGroup.addTo(appState.map);
@@ -613,6 +694,7 @@ function initApp() {
   setupTestAlarmButton();
   setupRefreshIntervalControl();
   setupConnectionAwareRefresh();
+  setupVisibilityAwareRefresh();
   initWarningSettingsUI({
     onChange: settings => {
       appState.warningSettings = settings;

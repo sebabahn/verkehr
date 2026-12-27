@@ -239,6 +239,18 @@ Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachr
 
 ## 🗺️ Karten-Features
 
+---
+
+### 🔧 Kompakte Meldungsnavigation (linke Navigation)
+
+Die linke Navigationsleiste für die Meldungen wurde kompakter gestaltet:
+- Abstand zwischen Listenelementen reduziert.
+- Padding und Margin von `.report-item`, `.summary` und Kategorien verringert.
+- Grid‑Abstände (`gap`) verkleinert, um mehr Meldungen gleichzeitig sichtbar zu machen.
+- Alle bisherigen Informationen (Ort, Zeitstempel, Typ, etc.) bleiben erhalten.
+
+Damit passen nun mehr Meldungen in den sichtbaren Bereich, besonders auf kleineren Bildschirmen.
+
 ### Marker-Interaktion
 
 #### Marker klicken
