@@ -105,14 +105,16 @@ function buildAlertContent(d) {
     ? `<span style="margin-left:8px; color:#e74c3c; font-weight:bold;">👍 ${escapeHtml(d.numberOfThumbsUp)}</span>`
     : '';
 
+  // Compact layout: max three lines, combine location with orientation and include kilometer placeholder (km) if available.
+  const locationLine = `${escapeHtml(d.street || 'N/A')}, ${escapeHtml(d.city || 'N/A')} ${d.kilometer ? '(' + d.kilometer + ' km)' : ''} – ${d.magvar != null ? escapeHtml(d.magvar + '°') : 'N/A'}`;
+  const infoLine = `${escapeHtml(subtypeText)} / ${escapeHtml(d.confidence || 'N/A')}`;
+
   return `
     <div class="report-title">${iconHtml}${escapeHtml(typeText)}${thumbsUp}</div>
     <div class="report-grid">
-      <span>Ort:</span> <strong>${escapeHtml(d.street || 'N/A')}, ${escapeHtml(d.city || 'N/A')}</strong>
+      <span>Ort & Ausrichtung:</span> <strong>${locationLine}</strong>
       <span>Zeitstempel:</span> <strong>${formatDate(d.pubMillis)}</strong>
-      <span>Subtype:</span> <strong>${escapeHtml(subtypeText)}</strong>
-      <span>Ausrichtung:</span> <strong>${d.magvar != null ? escapeHtml(d.magvar + '°') : 'N/A'}</strong>
-      <span>Zuverlässigkeit:</span> <strong>${escapeHtml(d.confidence || 'N/A')}</strong>
+      <span>Info:</span> <strong>${infoLine}</strong>
     </div>
   `;
 }
@@ -121,14 +123,16 @@ function buildJamContent(d) {
   const titleText = jamLevelsTrans[d.level] || `Stau (Level ${d.level})`;
   const iconFile = d.level === 5 ? '../assets/sperrung.png' : '../assets/stau.png';
 
+  // Compact layout: combine location, orientation and kilometer; summarize length, speed, delay in info line.
+  const locationLine = `${escapeHtml(d.street || 'N/A')}, ${escapeHtml(d.city || 'N/A')} ${d.kilometer ? '(' + d.kilometer + ' km)' : ''} – ${d.magvar != null ? escapeHtml(d.magvar + '°') : 'N/A'}`;
+  const infoLine = `Länge: ${escapeHtml(d.length)} m / Geschwindigkeit: ${escapeHtml(d.speedKMH)} km/h / Verzögerung: ${d.delay > -1 ? Math.round(d.delay / 60) + ' min' : 'N/A'}`;
+
   return `
     <div class="report-title"><img src="${iconFile}" alt="${escapeHtml(titleText)}" style="height:1.2em; margin-right:6px;">${escapeHtml(titleText)}</div>
     <div class="report-grid">
-      <span>Ort:</span> <strong>${escapeHtml(d.street || 'N/A')}, ${escapeHtml(d.city || 'N/A')}</strong>
+      <span>Ort & Ausrichtung:</span> <strong>${locationLine}</strong>
       <span>Zeitstempel:</span> <strong>${formatDate(d.pubMillis)}</strong>
-      <span>Länge:</span> <strong>${escapeHtml(d.length)} m</strong>
-      <span>Geschwindigkeit:</span> <strong>${escapeHtml(d.speedKMH)} km/h</strong>
-      <span>Verzögerung:</span> <strong>${d.delay > -1 ? Math.round(d.delay / 60) + ' min' : 'N/A'}</strong>
+      <span>Info:</span> <strong>${infoLine}</strong>
     </div>
   `;
 }
