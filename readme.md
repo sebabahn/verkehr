@@ -73,7 +73,7 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen und Linien (
 
 ### ✏️ Grafischer Karten-Editor
 
-- Aufruf über `editor.html` oder die Schaltfläche „✏️ Karten-Editor“ ganz links in der Navigation; der frühere separate „Editieren“-Modus auf der Karte ist darin aufgegangen
+- Aufruf über `editor.html` oder die Schaltfläche „✏️ Karten-Editor“ in der eingeklappten Leiste **Werkzeuge**; der frühere separate „Editieren“-Modus auf der Karte ist darin aufgegangen
 - Übersichtliche Sidebar: Breite zwischen Liste und Karte frei ziehbar (Doppelklick setzt zurück), Liste nach Name und Typ filterbar (Tastenkürzel `/`), Hilfe einklappbar
 - Die bestehenden Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind direkt im Editor bearbeitbar; die Verkehrskarte zeigt ausschließlich die Konfiguration aus `js/data.js`
 - Linien und Polygone im Browser anlegen, über ziehbare Knoten bearbeiten und löschen
@@ -283,7 +283,7 @@ anstelle des bestehenden `DEFAULT_WARNING_SETTINGS`-Objekts eingefügt werden. D
 
 ### Refresh-Intervall konfigurieren
 
-Standard: 30 Sekunden. In der Kopfzeile kann das Intervall zwischen 15, 30, 60, 120 und 300 Sekunden
+Standard: 30 Sekunden. Nach dem Aufklappen von **Werkzeuge** kann das Intervall zwischen 15, 30, 60, 120 und 300 Sekunden
 gewählt werden; die Auswahl wird in `localStorage` gespeichert und ohne Seitenreload sofort
 angewendet. Bei langsamen Verbindungen (`navigator.connection.effectiveType === 'slow-2g'`) wird das
 effektive Intervall automatisch auf mindestens 60 Sekunden angehoben.
@@ -368,7 +368,7 @@ verkehr/
 
 ### Warnungen einstellen
 
-Klicken Sie auf **"⚙️ Warnungen"** und kreuzen Sie in der Warnmatrix pro Bereich (inkl. „Außerhalb
+Klappen Sie **Werkzeuge** auf, klicken Sie auf **"⚙️ Warnungen"** und kreuzen Sie in der Warnmatrix pro Bereich (inkl. „Außerhalb
 der Bereiche“) an, welche Meldungen, schlechtes Wetter und Stau-Level alarmieren. Die
 Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop-Benachrichtigung) gelten global.
 Bestätigen Sie mit **"Speichern"**; mit **"Standard wiederherstellen"** lassen sich die
@@ -376,23 +376,23 @@ Standardwerte zurücksetzen.
 
 ### Testalarm
 
-Klicken Sie auf den **"🔔 Testalarm"** Button, um das Alarm-System zu testen. Der Testalarm
-verwendet die aktuell eingestellten Benachrichtigungswege.
+Klappen Sie **Werkzeuge** auf und klicken Sie auf **"🔔 Testalarm"**, um das Alarm-System zu testen. Der Testalarm
+verwendet die aktuell eingestellten Benachrichtigungswege. Die Leiste ist beim Laden geschlossen.
 
 ### Kartenansicht maximieren
 
-Klicken Sie auf **"📱 Karte vergrößern"** für den Fullscreen-Modus.
+Klappen Sie **Werkzeuge** auf und klicken Sie auf **"📱 Karte vergrößern"** für den Fullscreen-Modus.
 
 ### Dark Mode aktivieren
 
-Klicken Sie auf **"🌙 Dark Mode"** um zwischen Hell/Dunkel zu wechseln. Die Grundkarte
+Klappen Sie **Werkzeuge** auf und klicken Sie auf **"🌙 Dark Mode"** um zwischen Hell/Dunkel zu wechseln. Die Grundkarte
 nutzt in beiden Modi direkte OpenStreetMap-Kacheln; im Dark Mode werden die Kacheln
 per CSS-Filter (`css/design.css`, `.leaflet-tile`) abgedunkelt. Dadurch werden weder
 ein API-Key noch ein zusätzlicher Kartenanbieter benötigt.
 
 ### Karten-Editor verwenden
 
-Öffnen Sie den Editor über die Schaltfläche „✏️ Karten-Editor“ ganz links in der
+Öffnen Sie den Editor über die Schaltfläche „✏️ Karten-Editor“ in der aufgeklappten Leiste **Werkzeuge** ganz links in der
 Navigation oder unter `editor.html`. Der frühere separate Schalter „Editieren“ auf der
 Karte ist in diesem Editor aufgegangen. Die bestehenden
 Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind

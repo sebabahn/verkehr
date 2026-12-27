@@ -22,8 +22,8 @@ Eine Anleitung zur Verwendung des Verkehrsdashboards für Feuerwehr Oberndorf.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ 🔔 Testalarm  ↻ Aktualisieren  🌙 Dark Mode  ⚙️ Warnungen  📱 Karte vergrößern │
-│ ⏱️ Auto-Refresh [30s]                                                      │
+│ Verkehrsansicht                                                              │
+│ ▸ Werkzeuge  (standardmäßig eingeklappt)                                     │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │  🔴 A3 RettZufahrt (3)  🟠 St 2312 (2)  🟡 Bischbrunn (1)                 │
 │  ─────────────────────────────────────────────────────────────────────────  │
@@ -34,6 +34,8 @@ Eine Anleitung zur Verwendung des Verkehrsdashboards für Feuerwehr Oberndorf.
 │     (Zum Vergrößern klicken)                                               │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
+
+Die Aktionsleiste (Karten-Editor, Testalarm, Aktualisieren, Dark Mode, Warnungen, Karte vergrößern, Abschnittslinien, Auto-Refresh) liegt unter **Werkzeuge**. Sie ist beim Laden geschlossen, damit mehr Ereignisse sichtbar sind. Ein Klick auf **Werkzeuge** klappt die Leiste auf, ein weiterer Klick wieder zu. Der Zustand wird nicht gespeichert.
 
 ### Kategorien
 
@@ -65,8 +67,7 @@ Der Zeitstempel „Aktueller Stand“ und der Countdown zeigen die Aktualisierun
 Der Ladehinweis erscheint nur beim ersten Laden oder bei einem Fehler.
 
 **Manuell aktualisieren:**
-- Klicken Sie auf "🔄 Aktualisieren"
-- Oder nutzen Sie den Button in der Kopfzeile
+- Klappen Sie **Werkzeuge** auf und klicken Sie auf "↻ Aktualisieren"
 - Der Button zeigt kurz „Lädt...“; die Seite wird dabei nicht neu aufgebaut
 
 ### 3. Kategorie wählen
@@ -91,7 +92,7 @@ Die Liste zeigt aktuelle Meldungen sortiert nach:
 **Zweck:** Alarm-System für Schulungen testen.
 
 **Verwendung:**
-1. Klicken Sie auf "🔔 Testalarm"
+1. Klappen Sie **Werkzeuge** auf und klicken Sie auf "🔔 Testalarm"
 2. Der Alarm wird ausgeführt:
    - Akustisch (3x Beep)
    - Visuell (roter Bildschirm)
@@ -104,7 +105,7 @@ Die Liste zeigt aktuelle Meldungen sortiert nach:
 **Zweck:** Fullscreen-Kartenansicht für Monitore.
 
 **Verwendung:**
-1. Klicken Sie auf "📱 Karte vergrößern"
+1. Klappen Sie **Werkzeuge** auf und klicken Sie auf "📱 Karte vergrößern"
 2. Karte füllt den gesamten Bildschirm
 3. Drücken Sie ESC oder klicken Sie auf "🏠 Karte verkleinern"
 
@@ -114,7 +115,7 @@ Die Liste zeigt aktuelle Meldungen sortiert nach:
 
 **Verwendung:**
 1. Die Abschnittslinien sind beim Laden standardmäßig ausgeblendet.
-2. Klicken Sie auf **„🛣️ Abschnittslinien“** in der linken Navigation, um sie einzublenden.
+2. Klappen Sie **Werkzeuge** auf und klicken Sie auf **„🛣️ Abschnittslinien“**, um sie einzublenden.
 3. Ein erneuter Klick blendet sie wieder aus; die aktive Schaltfläche ist orange hinterlegt.
 
 ### 🌙 Dark Mode
@@ -122,7 +123,7 @@ Die Liste zeigt aktuelle Meldungen sortiert nach:
 **Zweck:** Augenfreundliches Design für Nacht-Einsätze.
 
 **Verwendung:**
-1. Klicken Sie auf "🌙 Dark Mode"
+1. Klappen Sie **Werkzeuge** auf und klicken Sie auf "🌙 Dark Mode"
 2. Theme wechselt zwischen Hell/Dunkel
 3. Einstellung wird gespeichert (localStorage)
 
@@ -140,7 +141,7 @@ Die Grundkarte wird im Dark Mode über einen CSS-Filter auf den OpenStreetMap-Ka
 - 300s - Minimal (Energie sparen)
 
 **Verwendung:**
-1. Wählen Sie unter **„Automatische Aktualisierung“** in der Kopfzeile das gewünschte Intervall
+1. Klappen Sie **Werkzeuge** auf und wählen Sie unter **„Automatische Aktualisierung“** das gewünschte Intervall
 2. Die Änderung wird gespeichert und sofort ohne Seitenreload angewendet
 
 Jede automatische Aktualisierung ersetzt die Daten an Ort und Stelle. Scrollposition,
@@ -155,7 +156,7 @@ Das aktuell effektive Intervall ist im Countdown sichtbar.
 **Zweck:** Einstellen, wann und wie aktiv alarmiert wird.
 
 **Verwendung:**
-1. Klicken Sie auf **"⚙️ Warnungen"** in der Kopfzeile
+1. Klappen Sie **Werkzeuge** auf und klicken Sie auf **"⚙️ Warnungen"**
 2. In der **Warnmatrix** kreuzen Sie pro Bereich an, was dort einen Alarm auslösen soll:
    - **Zeilen (Bereiche):** jeder angelegte Bereich (z. B. Bettingen – Altfeld, St 2312, Bischbrunn) sowie **„Außerhalb der Bereiche“** für Meldungen, die keinem Bereich zugeordnet werden können
    - **Spalten (Meldungen):** Unfall, Sperrung, Stau (Meldung), Baustelle, Gefahr (sonstige) sowie **Schlechtes Wetter** (Wetterwarnungen wie Nebel, Starkregen, Schnee, Hagel oder Blitzeis)
@@ -262,6 +263,8 @@ Die linke Navigationsleiste für die Meldungen wurde kompakter gestaltet:
 
 Damit passen nun mehr Meldungen in den sichtbaren Bereich, besonders auf kleineren Bildschirmen.
 
+Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmäßig eingeklappt. So bleibt der obere Bereich der linken Navigation frei für Ereignisse; die Schaltflächen erscheinen erst nach dem Aufklappen.
+
 ### Marker-Interaktion
 
 #### Marker klicken
@@ -290,7 +293,7 @@ Damit passen nun mehr Meldungen in den sichtbaren Bereich, besonders auf kleiner
 
 - **Standard & Dark Mode:** direkte OpenStreetMap-Kacheln (`tile.openstreetmap.org`), im Dark Mode per CSS-Filter abgedunkelt
 - **Kein API-Key:** Die Karte verwendet keinen Schlüssel und keinen kostenpflichtigen Kartenanbieter; `tile.php` bleibt nur als optionaler Proxy für eigene Zwecke bestehen
-- **Abschnittslinien:** Standardmäßig ausgeblendet; die Schaltfläche **„🛣️ Abschnittslinien“** in der linken Navigation blendet sie ein oder aus
+- **Abschnittslinien:** Standardmäßig ausgeblendet; nach dem Aufklappen von **Werkzeuge** blendet die Schaltfläche **„🛣️ Abschnittslinien“** sie ein oder aus
 
 ---
 
@@ -342,8 +345,8 @@ Ungültige oder fehlende Werte werden beim Laden automatisch durch sichere Stand
 
 ### Einstellungen ändern
 
-Am einfachsten über die Oberfläche: **„⚙️ Warnungen“** bzw. das Refresh-Intervall-Dropdown in der
-Kopfzeile. Alternativ in der Browser-Konsole (F12):
+Am einfachsten über die Oberfläche: zuerst **Werkzeuge** aufklappen, dann **„⚙️ Warnungen“** bzw. das Refresh-Intervall-Dropdown.
+Alternativ in der Browser-Konsole (F12):
 
 ```javascript
 localStorage.setItem('refreshInterval', 60);

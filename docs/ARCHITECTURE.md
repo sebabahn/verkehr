@@ -59,7 +59,7 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 |-------|-------|---------------|----------------|
 | `app.js` | `js/app.js` | Haupt-Entry Point | map, theme, main |
 | `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung | data, ui, geometry, locale, settings, settings-ui, utils |
-| `map.js` | `js/map.js` | Leaflet Map mit direkten OpenStreetMap-Kacheln (Dark Mode per CSS-Filter auf `.leaflet-tile`, kein API-Key), Markers, Abschnittslinien-Toggle (standardmäßig ausgeblendet, Schaltfläche in der linken Navigation) | Leaflet, Turf |
+| `map.js` | `js/map.js` | Leaflet Map mit direkten OpenStreetMap-Kacheln (Dark Mode per CSS-Filter auf `.leaflet-tile`, kein API-Key), Markers, Abschnittslinien-Toggle (standardmäßig ausgeblendet, Schaltfläche in der eingeklappten Leiste Werkzeuge) | Leaflet, Turf |
 | `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification`, zentraler `escapeHtml`-Helper (XSS-Schutz) | data, geometry, locale, settings |
 | `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage, Export | - |
 | `settings-ui.js` | `js/settings-ui.js` | Einstellungsdialog inkl. Zwischenablage-Export | settings, data, locale |
@@ -227,7 +227,8 @@ function isValidRing(coords) {
 
 ### Warnparameter (UI)
 
-Die Warnparameter werden über den Header-Button **„⚙️ Warnungen“** (`#warning-settings`) im
+Die Warnparameter werden über den Button **„⚙️ Warnungen“** (`#warning-settings`) in der
+standardmäßig eingeklappten Leiste **Werkzeuge** (`details.header-tools`) im
 Modal `#settings-modal` als **Warnmatrix** (Tabelle mit Bereichszeilen und Auslöser-Spalten)
 eingestellt und in `localStorage` unter dem Key `warningSettings` gespeichert. Verwaltet werden sie
 in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
