@@ -43,16 +43,68 @@ body {
 
 /* ====================== HEADER ====================== */
 .header-section {
-  margin-bottom: 20px;
-  padding-bottom: 16px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
   border-bottom: 2px solid var(--border);
 }
 
 .header-section h1 {
   font-size: 1.75em;
-  margin: 0 0 18px 0;
+  margin: 0 0 8px 0;
   text-align: center;
   font-weight: 600;
+}
+
+/* Aktionsleiste standardmäßig eingeklappt, damit mehr Ereignisse sichtbar sind. */
+.header-tools {
+  margin: 0;
+}
+
+.header-tools > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-list);
+  color: var(--text-primary);
+  font-size: 0.95em;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.header-tools > summary::-webkit-details-marker {
+  display: none;
+}
+
+.header-tools > summary::after {
+  content: "▸";
+  font-size: 0.9em;
+  transition: transform 0.15s ease;
+}
+
+.header-tools[open] > summary::after {
+  transform: rotate(90deg);
+}
+
+.header-tools > summary:hover {
+  background: var(--detailsHover);
+  border-color: #4a90e2;
+}
+
+.header-tools > summary:focus-visible {
+  outline: 3px solid rgba(52, 152, 219, 0.45);
+  outline-offset: 2px;
+}
+
+.header-tools[open] .header-actions {
+  margin-top: 8px;
 }
 
 /* Mobile-first: Aktions-Buttons als kompaktes Grid statt hoher Stapelspalte,
@@ -558,7 +610,8 @@ body.map-expanded #list-container {
 body.map-expanded #categories-container,
 body.map-expanded #last-updated,
 body.map-expanded #countdown-timer,
-body.map-expanded #status {
+body.map-expanded #status,
+body.map-expanded .header-tools {
   display: none;
 }
 
@@ -996,6 +1049,7 @@ body.is-resizing-settings {
   .header-section h1 {
     text-align: left;
     font-size: 1.9em;
+    margin-bottom: 8px;
   }
 
   .header-actions {
