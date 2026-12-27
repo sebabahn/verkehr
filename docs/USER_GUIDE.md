@@ -58,10 +58,17 @@ https://verkehr.example.com
 
 ### 2. Daten laden
 
-Das Dashboard lädt automatisch beim Öffnen.
+Das Dashboard lädt automatisch beim Öffnen. Beim ersten Laden erscheint der Hinweis
+„Daten werden vom Proxy geladen...“.
+
+Spätere automatische und manuelle Aktualisierungen laufen im Hintergrund: Die aktuelle
+Liste, die Scrollposition, aufgeklappte Abschnitte und die Kartenmarker bleiben sichtbar.
+Der Zeitstempel „Aktueller Stand“ und der Countdown zeigen die Aktualisierung an.
+Der Ladehinweis erscheint nur beim ersten Laden oder bei einem Fehler.
 
 **Manuell aktualisieren:**
 - Klappen Sie **Werkzeuge** auf und klicken Sie auf "↻ Aktualisieren"
+- Der Button zeigt kurz „Lädt...“; die Seite wird dabei nicht neu aufgebaut
 
 ### 3. Kategorie wählen
 
@@ -136,6 +143,10 @@ Die Grundkarte wird im Dark Mode über einen CSS-Filter auf den OpenStreetMap-Ka
 **Verwendung:**
 1. Klappen Sie **Werkzeuge** auf und wählen Sie unter **„Automatische Aktualisierung“** das gewünschte Intervall
 2. Die Änderung wird gespeichert und sofort ohne Seitenreload angewendet
+
+Jede automatische Aktualisierung ersetzt die Daten an Ort und Stelle. Scrollposition,
+aufgeklappte Listenabschnitte und Kartenmarker bleiben erhalten. Das Ladebanner erscheint
+dabei nicht erneut.
 
 Bei einer langsamen Verbindung (`slow-2g`) wird automatisch auf mindestens 60 Sekunden gedrosselt.
 Das aktuell effektive Intervall ist im Countdown sichtbar.
@@ -271,6 +282,7 @@ Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmä�
 #### Automatische Aktualisierung
 - Zoom-In: Neu laden (2s Debounce)
 - Zoom-Out: Neu laden (2s Debounce)
+- Auch dieser Refresh läuft im Hintergrund; Liste und Marker bleiben sichtbar, das Ladebanner erscheint nicht erneut
 
 #### Handeling
 - Drag zum Verschieben

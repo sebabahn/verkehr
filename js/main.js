@@ -41,6 +41,7 @@ let appState = {
   countdown: refreshInterval,
   refreshDeadline: computeRefreshDeadline(Date.now(), refreshInterval),
   isLoading: false,
+  hasCompletedInitialLoad: false,
   userHasInteracted: false,
   notifiedIds: new Set(),
   isAlarmPlaying: false,
@@ -361,6 +362,29 @@ function waitForMap(callback, maxAttempts = 50) {
   }, 80);
 }
 
+// Neue Layer zuerst auf die Karte, danach die vorherigen entfernen.
+// So bleibt die Karte zwischen Refreshes gefüllt; MarkerClusterGroup.addLayers
+// läuft mit chunkedLoading:false vollständig synchron.
+function swapLayerGroupContents(group, nextLayers) {
+  const previousLayers = group.getLayers();
+
+  if (nextLayers.length) {
+    if (typeof group.addLayers === 'function') {
+      group.addLayers(nextLayers);
+    } else {
+      nextLayers.forEach(layer => group.addLayer(layer));
+    }
+  }
+
+  if (!previousLayers.length) return;
+
+  if (typeof group.removeLayers === 'function') {
+    group.removeLayers(previousLayers);
+  } else {
+    previousLayers.forEach(layer => group.removeLayer(layer));
+  }
+}
+
 // ================================================
 // Haupt-Fetch-Funktion mit aggressivem No-Cache
 // ================================================
@@ -373,7 +397,10 @@ export async function refreshData() {
   appState.isLoading = true;
 
   const statusEl = document.getElementById('status');
-  if (statusEl) {
+  // Ladebanner nur bis zum ersten erfolgreichen Laden. Spätere Auto-, Manuell-,
+  // Zoom- und Sichtbarkeits-Refreshes lassen Liste und Karte stehen;
+  // #last-updated und der Countdown bleiben der Refresh-Indikator.
+  if (statusEl && !appState.hasCompletedInitialLoad) {
     statusEl.style.display = 'block';
     statusEl.className = 'loading';
     statusEl.textContent = 'Daten werden frisch vom Proxy geladen...';
@@ -438,16 +465,6 @@ export async function refreshData() {
       }
     });
 
-    // Clear and add layers separately
-    appState.accidentLayerGroup.clearLayers();
-    if (accidentMarkers.length) {
-      appState.accidentLayerGroup.addLayers(accidentMarkers);
-      // Ensure accidents are on top
-      accidentMarkers.forEach(m => m.bringToFront());
-    }
-    appState.alertClusterGroup.clearLayers();
-    if (otherAlertMarkers.length) appState.alertClusterGroup.addLayers(otherAlertMarkers);
-
     const jamPolylines = [];
     jams.forEach(jam => {
       if (!Array.isArray(jam?.line) || jam.line.length < 2) return;
@@ -475,15 +492,25 @@ export async function refreshData() {
       }
     });
 
-    appState.jamLayerGroup.clearLayers();
-    jamPolylines.forEach(p => appState.jamLayerGroup.addLayer(p));
+    // Alle neuen Layer sind gebaut; Austausch in einem synchronen Durchlauf.
+    swapLayerGroupContents(appState.accidentLayerGroup, accidentMarkers);
+    if (accidentMarkers.length) {
+      // Ensure accidents are on top (Marker nutzt setZIndexOffset, nicht bringToFront)
+      accidentMarkers.forEach(m => {
+        if (typeof m.setZIndexOffset === 'function') m.setZIndexOffset(1000);
+      });
+    }
+    swapLayerGroupContents(appState.alertClusterGroup, otherAlertMarkers);
+    swapLayerGroupContents(appState.jamLayerGroup, jamPolylines);
 
     renderUI(appState.categories);
+    appState.hasCompletedInitialLoad = true;
 
   } catch (err) {
     console.error("❌ Daten-Ladefehler:", err);
     const statusEl = document.getElementById('status');
     if (statusEl) {
+      statusEl.style.display = 'block';
       statusEl.className = 'error';
       statusEl.textContent = `Fehler beim Laden: ${err.message}`;
     }
@@ -570,12 +597,6 @@ function setupManualRefresh() {
     btn.classList.add('loading');
     btn.textContent = 'Lädt...';
 
-    const statusEl = document.getElementById('status');
-    if (statusEl) {
-      statusEl.className = 'loading';
-      statusEl.textContent = 'Daten werden frisch vom Proxy geladen...';
-    }
-
     try {
       await refreshData();
     } finally {
@@ -633,7 +654,7 @@ function initApp() {
   // Separate layer for accident markers (no clustering)
   appState.accidentLayerGroup = L.layerGroup();
   appState.alertClusterGroup = L.markerClusterGroup({
-    chunkedLoading: true,
+    chunkedLoading: false,
     showCoverageOnHover: false,
     maxClusterRadius: 45,
     spiderfyOnMaxZoom: true

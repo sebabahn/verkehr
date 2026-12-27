@@ -119,6 +119,22 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
        └─► renderMarkers()  → js/map.js
 ```
 
+Die tatsächliche Laufzeit nutzt `refreshData()` in `js/main.js`. Der Abruf läuft
+im Hintergrund: `#status` erscheint nur beim ersten Laden oder bei einem Fehler.
+Spätere Auto-, Manuell-, Zoom- und Sichtbarkeits-Refreshes lassen die aktuelle
+Liste und Karte stehen, bis die neuen Daten bereit sind. `#last-updated` und der
+Countdown bleiben der sichtbare Refresh-Indikator.
+
+`renderUI()` in `js/ui.js` merkt sich vor dem Neuaufbau die Scrollposition von
+`#list-container` und den Auf-/Zuklappzustand jedes Abschnitts über
+`data-category` und `data-section`. Nach `replaceChildren` werden beide wiederhergestellt.
+Neue Abschnitte verwenden die bisherigen Standardwerte.
+
+Kartenlayer werden ohne leeren Zwischenzustand getauscht: neue Unfallmarker,
+Cluster-Marker und Stau-Linien werden zuerst gebaut, dann hinzugefügt und die
+vorherigen Layer entfernt. `alertClusterGroup` verwendet `chunkedLoading: false`,
+damit Marker nicht in Chunks neu erscheinen.
+
 ### 3. Polygon-zuordnung
 
 ```
