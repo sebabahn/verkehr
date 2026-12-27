@@ -5,7 +5,7 @@
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox-sw.js');
 
 const APP_CACHE_PREFIX = 'feuerwehr-verkehr';
-const CACHE_VERSION = 'v16';
+const CACHE_VERSION = 'v17';
 const STATIC_CACHE_NAME = `${APP_CACHE_PREFIX}-static-${CACHE_VERSION}`;
 const EXTERNAL_CACHE_NAME = `${APP_CACHE_PREFIX}-external-${CACHE_VERSION}`;
 const APP_SHELL_FILES = [

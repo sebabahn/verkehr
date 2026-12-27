@@ -22,7 +22,7 @@ Eine Anleitung zur Verwendung des Verkehrsdashboards für Feuerwehr Oberndorf.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ Verkehrsansicht                                                              │
+│ Verkehrsansicht ●                                                            │
 │ ▸ Werkzeuge  (standardmäßig eingeklappt)                                     │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │  🔴 A3 RettZufahrt (3)  🟠 St 2312 (2)  🟡 Bischbrunn (1)                 │
@@ -35,7 +35,12 @@ Eine Anleitung zur Verwendung des Verkehrsdashboards für Feuerwehr Oberndorf.
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Die Aktionsleiste (Karten-Editor, Testalarm, Aktualisieren, Dark Mode, Warnungen, Karte vergrößern, Abschnittslinien, Auto-Refresh) liegt unter **Werkzeuge**. Sie ist beim Laden geschlossen, damit mehr Ereignisse sichtbar sind. Ein Klick auf **Werkzeuge** klappt die Leiste auf, ein weiterer Klick wieder zu. Der Zustand wird nicht gespeichert.
+Die Aktionsleiste (Karten-Editor, Testalarm, Aktualisieren, Dark Mode, Warnungen, Karte vergrößern, Abschnittslinien, Auto-Refresh) sowie **Aktueller Stand** und **Nächste Aktualisierung** liegen unter **Werkzeuge**. Sie ist beim Laden geschlossen, damit mehr Ereignisse sichtbar sind. Ein Klick auf **Werkzeuge** klappt die Leiste auf, ein weiterer Klick wieder zu. Der Zustand wird nicht gespeichert.
+
+Neben der Überschrift bleibt ein kleiner Statuspunkt dauerhaft sichtbar:
+- **Grün:** Die automatische Aktualisierung läuft plangerecht und die letzte Abfrage war erfolgreich.
+- **Gelb:** Eine Aktualisierung läuft gerade.
+- **Rot:** Die automatische Aktualisierung funktioniert nicht (fehlgeschlagene Abfrage, Offline-Zustand oder ausbleibender Refresh).
 
 ### Kategorien
 
@@ -149,7 +154,8 @@ aufgeklappte Listenabschnitte und Kartenmarker bleiben erhalten. Das Ladebanner 
 dabei nicht erneut.
 
 Bei einer langsamen Verbindung (`slow-2g`) wird automatisch auf mindestens 60 Sekunden gedrosselt.
-Das aktuell effektive Intervall ist im Countdown sichtbar.
+Das aktuell effektive Intervall ist nach dem Aufklappen von **Werkzeuge** im Countdown sichtbar.
+Der Statuspunkt neben der Überschrift zeigt unabhängig davon, ob die automatische Aktualisierung gerade läuft.
 
 ### ⚙️ Warnungen
 
@@ -263,7 +269,7 @@ Die linke Navigationsleiste für die Meldungen wurde kompakter gestaltet:
 
 Damit passen nun mehr Meldungen in den sichtbaren Bereich, besonders auf kleineren Bildschirmen.
 
-Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmäßig eingeklappt. So bleibt der obere Bereich der linken Navigation frei für Ereignisse; die Schaltflächen erscheinen erst nach dem Aufklappen.
+Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmäßig eingeklappt. So bleibt der obere Bereich der linken Navigation frei für Ereignisse; die Schaltflächen sowie der aktuelle Stand und der Countdown erscheinen erst nach dem Aufklappen. Der Statuspunkt neben der Überschrift bleibt dabei sichtbar.
 
 ### Marker-Interaktion
 

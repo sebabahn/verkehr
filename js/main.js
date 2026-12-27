@@ -23,7 +23,9 @@ import {
   getRemainingMs,
   computeRefreshDeadline,
   normalizeRefreshInterval,
-  saveConfiguredRefreshInterval
+  saveConfiguredRefreshInterval,
+  resolveRefreshHealth,
+  refreshHealthLabel
 } from './refresh.js';
 
 const L = window.L;
@@ -42,6 +44,8 @@ let appState = {
   refreshDeadline: computeRefreshDeadline(Date.now(), refreshInterval),
   isLoading: false,
   hasCompletedInitialLoad: false,
+  hasAttemptedRefresh: false,
+  lastRefreshOk: false,
   userHasInteracted: false,
   notifiedIds: new Set(),
   isAlarmPlaying: false,
@@ -327,13 +331,6 @@ function showBackButton() {
     backBtn = document.createElement('button');
     backBtn.id = 'back-to-list-btn';
     backBtn.innerHTML = '📋 Liste wiederherstellen';
-    backBtn.style.cssText = `
-      position: fixed; top: 12px; right: 12px; z-index: 100000;
-      padding: 12px 18px; background: #27ae60; color: white;
-      border: none; border-radius: 8px; font-size: 1.02em; font-weight: 600;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.4); min-height: 52px;
-      touch-action: manipulation;
-    `;
     backBtn.addEventListener('click', toggleView);
     document.body.appendChild(backBtn);
   }
@@ -395,11 +392,13 @@ export async function refreshData() {
   }
 
   appState.isLoading = true;
+  appState.hasAttemptedRefresh = true;
+  updateRefreshStatus();
 
   const statusEl = document.getElementById('status');
   // Ladebanner nur bis zum ersten erfolgreichen Laden. Spätere Auto-, Manuell-,
   // Zoom- und Sichtbarkeits-Refreshes lassen Liste und Karte stehen;
-  // #last-updated und der Countdown bleiben der Refresh-Indikator.
+  // der Statuspunkt neben dem Titel bleibt der dauerhaft sichtbare Refresh-Indikator.
   if (statusEl && !appState.hasCompletedInitialLoad) {
     statusEl.style.display = 'block';
     statusEl.className = 'loading';
@@ -505,9 +504,11 @@ export async function refreshData() {
 
     renderUI(appState.categories);
     appState.hasCompletedInitialLoad = true;
+    appState.lastRefreshOk = true;
 
   } catch (err) {
     console.error("❌ Daten-Ladefehler:", err);
+    appState.lastRefreshOk = false;
     const statusEl = document.getElementById('status');
     if (statusEl) {
       statusEl.style.display = 'block';
@@ -517,6 +518,7 @@ export async function refreshData() {
   } finally {
     appState.isLoading = false;
     startCountdown();
+    updateRefreshStatus();
   }
 }
 
@@ -539,6 +541,34 @@ function updateCountdownText(countdownEl) {
   }
 }
 
+function isBrowserOnline() {
+  try {
+    return globalThis.navigator?.onLine !== false;
+  } catch {
+    return true;
+  }
+}
+
+function updateRefreshStatus() {
+  const statusDot = document.getElementById('refresh-status');
+  if (!statusDot) return;
+
+  const state = resolveRefreshHealth({
+    isLoading: appState.isLoading,
+    hasAttemptedRefresh: appState.hasAttemptedRefresh,
+    lastRefreshOk: appState.lastRefreshOk,
+    now: Date.now(),
+    refreshDeadline: appState.refreshDeadline,
+    online: isBrowserOnline()
+  });
+  const label = refreshHealthLabel(state);
+
+  statusDot.dataset.state = state;
+  statusDot.title = label;
+  const hiddenLabel = statusDot.querySelector('.visually-hidden');
+  if (hiddenLabel) hiddenLabel.textContent = label;
+}
+
 function getEffectiveRefreshInterval() {
   let connection;
   try {
@@ -557,6 +587,7 @@ function startCountdown() {
   appState.countdown = getEffectiveRefreshInterval();
   const countdownEl = document.getElementById('countdown-timer');
   updateCountdownText(countdownEl);
+  updateRefreshStatus();
 
   // Der 1-Sekunden-Timer dient nur der Anzeige; die Entscheidung, wann aktualisiert
   // wird, stammt aus dem absoluten Deadline. So bleibt der Trigger auch bei
@@ -569,6 +600,7 @@ function startCountdown() {
     } else {
       appState.countdown = getRemainingSeconds();
       updateCountdownText(countdownEl);
+      updateRefreshStatus();
     }
   }, 1000);
 }
@@ -629,6 +661,17 @@ function setupRefreshIntervalControl() {
     refreshInterval = selectedInterval;
     saveConfiguredRefreshInterval(selectedInterval);
     startCountdown();
+  });
+}
+
+function setupNetworkStatusRefresh() {
+  window.addEventListener('offline', () => {
+    appState.lastRefreshOk = false;
+    updateRefreshStatus();
+  });
+  window.addEventListener('online', () => {
+    updateRefreshStatus();
+    refreshData();
   });
 }
 
@@ -709,12 +752,14 @@ function initApp() {
   document.getElementById('toggle-view')?.addEventListener('click', toggleView);
   document.getElementById('test-alarm')?.addEventListener('click', triggerTestAlarm);
 
+  updateRefreshStatus();
   refreshData();
   startCountdown();
   setupManualRefresh();
   setupTestAlarmButton();
   setupRefreshIntervalControl();
   setupConnectionAwareRefresh();
+  setupNetworkStatusRefresh();
   setupVisibilityAwareRefresh();
   initWarningSettingsUI({
     onChange: settings => {

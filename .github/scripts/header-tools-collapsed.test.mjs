@@ -42,6 +42,26 @@ test('index.html klappt die Aktionsleiste standardmäßig als Werkzeuge ein', as
       `#${id} muss innerhalb der eingeklappten Werkzeugleiste liegen`
     );
   }
+
+  assert.match(details, /id="last-updated"/, 'Aktueller Stand muss in den Werkzeugen liegen');
+  assert.match(details, /id="countdown-timer"/, 'Nächste Aktualisierung muss in den Werkzeugen liegen');
+  assert.doesNotMatch(
+    html.replace(details, ''),
+    /id="last-updated"|id="countdown-timer"/,
+    'Aktueller Stand und Countdown dürfen außerhalb der Werkzeuge nicht mehr stehen'
+  );
+});
+
+test('index.html zeigt neben der Überschrift einen dauerhaft sichtbaren Statuspunkt', async () => {
+  const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
+  const details = extractHeaderTools(html);
+  const header = html.match(/<div class="header-section">[\s\S]*?<\/details>/)?.[0] ?? '';
+
+  assert.match(header, /class="header-title-row"/);
+  assert.match(header, /<h1>\s*Verkehrsansicht\s*<\/h1>/);
+  assert.match(header, /id="refresh-status"/);
+  assert.doesNotMatch(details, /id="refresh-status"/, 'Der Statuspunkt darf nicht in den eingeklappten Werkzeugen liegen');
+  assert.match(html, /id="refresh-status"[^>]*data-state="updating"/);
 });
 
 test('Aufklappzustand der Werkzeuge wird nicht in localStorage gespeichert', async () => {
@@ -77,5 +97,30 @@ test('CSS hält die Werkzeugleiste kompakt und blendet sie bei vergrößerter Ka
     css,
     /body\.map-expanded[\s\S]*\.header-tools[\s\S]*display:\s*none/,
     'Im Modus Karte vergrößern muss die Werkzeugleiste ausgeblendet sein'
+  );
+  assert.match(
+    css,
+    /\.refresh-status\[data-state="ok"\]/,
+    'Der Statuspunkt braucht einen grünen Zustand'
+  );
+  assert.match(
+    css,
+    /\.refresh-status\[data-state="updating"\]/,
+    'Der Statuspunkt braucht einen gelben Zustand'
+  );
+  assert.match(
+    css,
+    /\.refresh-status\[data-state="error"\]/,
+    'Der Statuspunkt braucht einen roten Zustand'
+  );
+  assert.match(
+    css,
+    /body\.map-expanded[\s\S]*\.refresh-status[\s\S]*display:\s*inline-block/,
+    'Der Statuspunkt muss auch bei vergrößerter Karte sichtbar bleiben'
+  );
+  assert.match(
+    css,
+    /#back-to-list-btn\s*\{[^}]*top:\s*80px[^}]*\}/s,
+    'Der Zurück-Button muss unter der Titelleiste auf der Karte sitzen, damit der Statuspunkt sichtbar bleibt'
   );
 });
