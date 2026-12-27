@@ -41,6 +41,7 @@ let appState = {
   countdown: refreshInterval,
   refreshDeadline: computeRefreshDeadline(Date.now(), refreshInterval),
   isLoading: false,
+  hasCompletedInitialLoad: false,
   userHasInteracted: false,
   notifiedIds: new Set(),
   isAlarmPlaying: false,
@@ -373,7 +374,10 @@ export async function refreshData() {
   appState.isLoading = true;
 
   const statusEl = document.getElementById('status');
-  if (statusEl) {
+  // Ladebanner nur bis zum ersten erfolgreichen Laden. Spätere Auto-, Manuell-,
+  // Zoom- und Sichtbarkeits-Refreshes lassen Liste und Karte stehen;
+  // #last-updated und der Countdown bleiben der Refresh-Indikator.
+  if (statusEl && !appState.hasCompletedInitialLoad) {
     statusEl.style.display = 'block';
     statusEl.className = 'loading';
     statusEl.textContent = 'Daten werden frisch vom Proxy geladen...';
@@ -479,11 +483,13 @@ export async function refreshData() {
     jamPolylines.forEach(p => appState.jamLayerGroup.addLayer(p));
 
     renderUI(appState.categories);
+    appState.hasCompletedInitialLoad = true;
 
   } catch (err) {
     console.error("❌ Daten-Ladefehler:", err);
     const statusEl = document.getElementById('status');
     if (statusEl) {
+      statusEl.style.display = 'block';
       statusEl.className = 'error';
       statusEl.textContent = `Fehler beim Laden: ${err.message}`;
     }
@@ -569,12 +575,6 @@ function setupManualRefresh() {
     btn.disabled = true;
     btn.classList.add('loading');
     btn.textContent = 'Lädt...';
-
-    const statusEl = document.getElementById('status');
-    if (statusEl) {
-      statusEl.className = 'loading';
-      statusEl.textContent = 'Daten werden frisch vom Proxy geladen...';
-    }
 
     try {
       await refreshData();
