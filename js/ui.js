@@ -306,6 +306,10 @@ function shouldTriggerNotification(itemData, itemType, areaName, settings = DEFA
 // ================================================
 // Haupt-Render Funktion mit visueller Markierung für "Andere"
 // ================================================
+function detailsSectionKey(categoryName, sectionName) {
+  return `${categoryName}\0${sectionName}`;
+}
+
 function renderUI(categories) {
   const container = document.getElementById('categories-container');
   if (!container) {
@@ -313,9 +317,21 @@ function renderUI(categories) {
     return;
   }
 
+  const listContainer = document.getElementById('list-container');
+  const previousScrollTop = listContainer ? listContainer.scrollTop : 0;
+  const previousDetailsState = new Map();
+
+  container.querySelectorAll('details[data-category][data-section]').forEach((details) => {
+    previousDetailsState.set(
+      detailsSectionKey(details.dataset.category, details.dataset.section),
+      details.open
+    );
+  });
+
   const fragment = document.createDocumentFragment();
 
   const sectionConfig = {
+    'Unfälle': { open: true },
     'Meldungen': { open: true },
     'Staus': { open: true },
     'Sperrungen': { open: false },
@@ -382,7 +398,14 @@ function renderUI(categories) {
       if (items.length === 0) return null;
 
       const det = document.createElement('details');
-      if (sectionConfig[sectionKey]?.open) det.setAttribute('open', '');
+      det.dataset.category = cat.name;
+      det.dataset.section = sectionKey;
+
+      const savedKey = detailsSectionKey(cat.name, sectionKey);
+      const isOpen = previousDetailsState.has(savedKey)
+        ? previousDetailsState.get(savedKey)
+        : Boolean(sectionConfig[sectionKey]?.open);
+      if (isOpen) det.setAttribute('open', '');
 
       const summaryHTML = sectionKey === 'Sperrungen' ? `<strong>${title}</strong>` : title;
       det.innerHTML = `<summary>${summaryHTML}</summary>`;
@@ -414,7 +437,7 @@ function renderUI(categories) {
     const accidentAlerts = cat.items.alerts.filter(a => a.type === 'ACCIDENT');
     const otherAlerts = cat.items.alerts.filter(a => a.type !== 'ACCIDENT' && a.type !== 'ROAD_CLOSED');
 
-    const accidentsDetail = createDetail(`Unfälle (${accidentAlerts.length})`, accidentAlerts, buildAlertContent, 'Meldungen', 'accident-section');
+    const accidentsDetail = createDetail(`Unfälle (${accidentAlerts.length})`, accidentAlerts, buildAlertContent, 'Unfälle', 'accident-section');
     if (accidentsDetail) section.appendChild(accidentsDetail);
 
     const alertsDetail = createDetail(`Meldungen (${otherAlerts.length})`, otherAlerts, buildAlertContent, 'Meldungen');
@@ -441,8 +464,11 @@ function renderUI(categories) {
     fragment.appendChild(section);
   });
 
-  container.innerHTML = '';
-  container.appendChild(fragment);
+  container.replaceChildren(fragment);
+
+  if (listContainer) {
+    listContainer.scrollTop = previousScrollTop;
+  }
 
   console.log(`✅ renderUI fertig – ${rendered} Kategorien angezeigt`);
 }
