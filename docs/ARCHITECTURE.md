@@ -368,6 +368,31 @@ Beispiel für den Wert in `.env`:
 WAZE_API_URL=https://www.waze.com/row-partnerhub-api/partners/{PARTNER_ID}/waze-feeds/{FEED_UUID}
 ```
 
+### Rate Limiting
+
+`proxy.php` limitiert Anfragen pro Client, damit die Upstream-Waze-API nicht geflutet
+wird. Die Konfiguration erfolgt über Umgebungsvariablen (siehe `.env.example`):
+
+| Variable | Bedeutung | Default |
+|---|---|---|
+| `RATE_LIMIT_MAX_REQUESTS` | Maximale Requests pro Zeitfenster | `120` |
+| `RATE_LIMIT_WINDOW_SECONDS` | Länge des Zeitfensters | `300` |
+| `RATE_LIMIT_SECRET_KEY` | Server-seitiger Secret für den Client-Key | (entfällt) |
+
+Der Client-Key ist ein HMAC aus IP-Endpunkt und Secret – die rohe IP wird nicht
+auf der Platte gespeichert. Die Zählung lebt in einer JSON-Datei unter
+`sys_get_temp_dir()`, gesichert gegen parallele Zugriffe mit `flock()`.
+
+Bei Überschreitung antwortet `proxy.php` mit HTTP `429` und einem `Retry-After`-Header:
+
+```json
+{
+  "error": "rate_limit_exceeded",
+  "message": "Rate-Limit überschritten. Bitte später erneut versuchen.",
+  "retryAfter": 246
+}
+```
+
 #### Antwort-Format
 
 ```json
