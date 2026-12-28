@@ -766,5 +766,5 @@ function initApp() {
 }
 
 // Start
-window.refreshTrafficData = refreshData;
+export { refreshData as refreshTrafficData };
 waitForMap(initApp);
