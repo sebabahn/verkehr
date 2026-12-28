@@ -10,16 +10,7 @@ const STATE_STORAGE_FILE = 'alert_seen_ids.json';
  */
 function stateLoad(): array
 {
-    $handle = stateOpenFile(stateStoragePath());
-    if ($handle === false) {
-        return [];
-    }
-
-    stateLock($handle);
-    $seen = stateReadSeen($handle);
-    stateUnlock($handle);
-
-    return $seen;
+    return stateReadFile(stateStoragePath());
 }
 
 /**
@@ -27,25 +18,7 @@ function stateLoad(): array
  */
 function stateSave(array $seen): bool
 {
-    $normalized = [];
-    foreach ($seen as $id) {
-        $id = trim((string) $id);
-        if ($id !== '') {
-            $normalized[] = $id;
-        }
-    }
-    $normalized = array_values(array_unique($normalized));
-
-    $handle = stateOpenFile(stateStoragePath());
-    if ($handle === false) {
-        return false;
-    }
-
-    stateLock($handle);
-    $ok = stateWriteSeen($handle, $normalized);
-    stateUnlock($handle);
-
-    return $ok;
+    return stateWriteFile(stateStoragePath(), stateNormalizeIds($seen));
 }
 
 function stateIsNew(string $id): bool
@@ -55,64 +28,119 @@ function stateIsNew(string $id): bool
         return false;
     }
 
-    $handle = stateOpenFile(stateStoragePath());
+    $handle = stateOpenLockedFile(stateStoragePath());
     if ($handle === false) {
-        // Storage-Fehler: im Zweifel als neu behandeln (Durchlassen wie rate-limit.php)
         return true;
     }
 
-    stateLock($handle);
     $seen = stateReadSeen($handle);
     stateUnlock($handle);
 
     return !in_array($id, $seen, true);
 }
 
-function stateMarkSeen(string $id): void
+function stateMarkSeen(string $id): bool
 {
     $id = trim($id);
     if ($id === '') {
-        return;
+        return false;
     }
 
-    $handle = stateOpenFile(stateStoragePath());
+    $path = stateStoragePath();
+    $handle = stateOpenLockedFile($path);
     if ($handle === false) {
-        return;
+        return false;
     }
 
-    stateLock($handle);
     $seen = stateReadSeen($handle);
-    if (!in_array($id, $seen, true)) {
-        $seen[] = $id;
-        stateWriteSeen($handle, $seen);
+    if (in_array($id, $seen, true)) {
+        stateUnlock($handle);
+
+        return true;
     }
+
+    $seen[] = $id;
+    $ok = stateWriteSeen($handle, $seen);
     stateUnlock($handle);
+
+    return $ok;
 }
 
 function stateStoragePath(): string
 {
-    return sys_get_temp_dir() . '/verkehr_' . STATE_STORAGE_FILE;
+    $dir = dirname(__DIR__) . '/data';
+    if (!is_dir($dir) && @mkdir($dir, 0770, true) === false && !is_dir($dir)) {
+        $dir = sys_get_temp_dir();
+    }
+
+    return $dir . '/verkehr_' . STATE_STORAGE_FILE;
+}
+
+/**
+ * @param list<string> $ids
+ * @return list<string>
+ */
+function stateNormalizeIds(array $ids): array
+{
+    $normalized = [];
+    foreach ($ids as $id) {
+        $id = trim((string) $id);
+        if ($id !== '') {
+            $normalized[] = $id;
+        }
+    }
+
+    return array_values(array_unique($normalized));
+}
+
+/**
+ * @return list<string>
+ */
+function stateReadFile(string $file): array
+{
+    if (is_link($file) || !is_file($file)) {
+        return [];
+    }
+
+    $raw = @file_get_contents($file);
+    if (!is_string($raw) || $raw === '') {
+        return [];
+    }
+
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded)) {
+        return [];
+    }
+
+    return stateNormalizeIds($decoded);
 }
 
 /**
  * @return resource|false
  */
-function stateOpenFile(string $file)
+function stateOpenLockedFile(string $file)
 {
     $dir = dirname($file);
     if (!is_dir($dir) && @mkdir($dir, 0770, true) === false) {
         return false;
     }
 
-    return @fopen($file, 'c+');
-}
+    if (is_link($file)) {
+        return false;
+    }
 
-/**
- * @param resource $handle
- */
-function stateLock($handle): void
-{
-    flock($handle, LOCK_EX);
+    $handle = @fopen($file, 'c+');
+    if ($handle === false) {
+        return false;
+    }
+
+    if (!flock($handle, LOCK_EX)) {
+        fclose($handle);
+
+        return false;
+    }
+
+    return $handle;
 }
 
 /**
@@ -132,14 +160,7 @@ function stateReadSeen($handle): array
         return [];
     }
 
-    $seen = [];
-    foreach ($decoded as $id) {
-        if (is_string($id) && $id !== '') {
-            $seen[] = $id;
-        }
-    }
-
-    return $seen;
+    return stateNormalizeIds($decoded);
 }
 
 /**
@@ -148,14 +169,59 @@ function stateReadSeen($handle): array
  */
 function stateWriteSeen($handle, array $seen): bool
 {
+    $payload = json_encode(array_values($seen), JSON_UNESCAPED_SLASHES);
+    if (!is_string($payload)) {
+        return false;
+    }
+
     rewind($handle);
     if (ftruncate($handle, 0) === false) {
         return false;
     }
-    $written = fwrite($handle, (string) json_encode(array_values($seen), JSON_UNESCAPED_SLASHES));
-    fflush($handle);
 
-    return $written !== false;
+    $written = fwrite($handle, $payload);
+    if ($written === false || $written !== strlen($payload)) {
+        return false;
+    }
+
+    return fflush($handle);
+}
+
+/**
+ * @param list<string> $seen
+ */
+function stateWriteFile(string $file, array $seen): bool
+{
+    $dir = dirname($file);
+    if (!is_dir($dir) && @mkdir($dir, 0770, true) === false) {
+        return false;
+    }
+    if (is_link($file)) {
+        return false;
+    }
+
+    $payload = json_encode(array_values($seen), JSON_UNESCAPED_SLASHES);
+    if (!is_string($payload)) {
+        return false;
+    }
+
+    $temp = $file . '.tmp.' . bin2hex(random_bytes(4));
+    $written = @file_put_contents($temp, $payload, LOCK_EX);
+    if ($written === false || $written !== strlen($payload)) {
+        @unlink($temp);
+
+        return false;
+    }
+
+    if (!@rename($temp, $file)) {
+        @unlink($temp);
+
+        return false;
+    }
+
+    @chmod($file, 0660);
+
+    return true;
 }
 
 /**

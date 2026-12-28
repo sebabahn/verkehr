@@ -10,3 +10,6 @@ _notes/
 .env
 .env.local
 .env.*.local
+
+/data/verkehr_alert_seen_ids.json
+/data/verkehr_alert_seen_ids.json.tmp.*
