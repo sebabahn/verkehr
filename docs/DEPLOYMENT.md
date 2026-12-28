@@ -590,7 +590,7 @@ if ('serviceWorker' in navigator) {
 **Lösung:**
 - Alle URLs auf HTTPS umstellen
 - Relative Pfade verwenden
-- `Content-Security-Policy` prüfen
+- `Content-Security-Policy` prüfen: `connect-src` muss `'self'` sowie die Overpass-Spiegel des Editors enthalten (`https://overpass.kumi.systems`, `https://overpass-api.de`, `https://overpass.private.coffee`), sonst schlägt der Straßen-Snap-Fallback fehl, wenn `roads.php` keine Wege liefert
 
 ---
 

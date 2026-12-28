@@ -27,6 +27,7 @@ import {
   resolveRefreshHealth,
   refreshHealthLabel
 } from './refresh.js';
+import { fetchJson } from './fetch-helper.js';
 
 const L = window.L;
 
@@ -409,7 +410,8 @@ export async function refreshData() {
   try {
     console.log("🔄 Starte Fetch von proxy.php mit no-store...");
 
-    const res = await fetch(WAZE_URL, { 
+    // Use robust fetch helper with validation
+    const data = await fetchJson(WAZE_URL, { 
       cache: 'no-store',                    // Browser-Cache komplett umgehen
       headers: { 
         'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -417,12 +419,6 @@ export async function refreshData() {
         'Expires': '0'
       }
     });
-
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status} – ${res.statusText}`);
-    }
-
-    const data = await res.json();
 
     if (statusEl) statusEl.style.display = 'none';
     document.getElementById('last-updated').textContent = 
