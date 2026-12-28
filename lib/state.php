@@ -39,6 +39,41 @@ function stateIsNew(string $id): bool
     return !in_array($id, $seen, true);
 }
 
+/**
+ * Reserviert eine ID atomar (Deduplizierung paralleler Poller). Bei fehlgeschlagenem ntfy
+ * mit stateReleaseClaim wieder freigeben.
+ */
+function stateTryClaim(string $id): bool
+{
+    return stateMarkSeen($id);
+}
+
+function stateReleaseClaim(string $id): bool
+{
+    $id = trim($id);
+    if ($id === '') {
+        return false;
+    }
+
+    $handle = stateOpenLockedFile(stateStoragePath());
+    if ($handle === false) {
+        return false;
+    }
+
+    $seen = stateReadSeen($handle);
+    $next = array_values(array_filter($seen, static fn (string $value): bool => $value !== $id));
+    if (count($next) === count($seen)) {
+        stateUnlock($handle);
+
+        return true;
+    }
+
+    $ok = stateWriteSeen($handle, $next);
+    stateUnlock($handle);
+
+    return $ok;
+}
+
 function stateMarkSeen(string $id): bool
 {
     $id = trim($id);

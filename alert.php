@@ -68,7 +68,7 @@ function alertFetchWazeFeed(string $url): ?array
 
     $content = @file_get_contents($url . '?format=1&thumbsup=true', false, $context);
     $status = alertLastHttpStatus($http_response_header ?? []);
-    if ($status < 200 || $status >= 300) {
+    if ($status !== 0 && ($status < 200 || $status >= 300)) {
         error_log('alert.php: Waze-Feed HTTP ' . $status);
 
         return null;
@@ -160,7 +160,7 @@ function alertProcessFeed(?array $feed, array $categories, array $bigPolygonCoor
             }
 
             $stateId = alertItemId($item, $type, $areaName);
-            if (!stateIsNew($stateId)) {
+            if (!stateTryClaim($stateId)) {
                 continue;
             }
 
@@ -173,8 +173,9 @@ function alertProcessFeed(?array $feed, array $categories, array $bigPolygonCoor
             $title = 'Verkehr: ' . $areaName;
             $message = alertBuildMessage($item, $type);
             if (ntfySend($topic, $title, $message)) {
-                stateMarkSeen($stateId);
                 $sent++;
+            } else {
+                stateReleaseClaim($stateId);
             }
         }
     }
