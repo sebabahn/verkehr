@@ -592,7 +592,7 @@ if ('serviceWorker' in navigator) {
 - Alle URLs auf HTTPS umstellen
 - Relative Pfade verwenden
 - `Content-Security-Policy` prüfen: `connect-src` muss `'self'` sowie die Overpass-Spiegel des Editors enthalten (`https://overpass.kumi.systems`, `https://overpass-api.de`, `https://overpass.private.coffee`), sonst schlägt der Straßen-Snap-Fallback fehl, wenn `roads.php` keine Wege liefert
-- `script-src` muss `'self'` und `https://storage.googleapis.com` enthalten, sonst lädt der Service Worker Workbox nicht und die Registrierung aus `js/sw-register.js` bleibt wirkungslos
+- `script-src` ist für Seiten nur `'self'`. Allein die Antwort von `sw.js` muss zusätzlich `https://storage.googleapis.com` erlauben, sonst lädt der Service Worker Workbox nicht und die Registrierung aus `js/sw-register.js` schlägt fehl. `curl -sI https://<domain>/sw.js` muss genau einen `Content-Security-Policy`-Header zeigen
 
 ### Problem 5: Seite lädt nicht in Alamos AMweb
 
