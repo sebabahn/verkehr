@@ -438,7 +438,8 @@ serverseitig zwischengespeichert. Primär nutzt `roads.php` die offizielle OSM-A
 dies fehl, werden mehrere Overpass-Spiegel parallel abgefragt. Leere oder fehlerhafte
 Antworten werden verworfen und nicht gecacht; Bounding-Boxes werden auf ein
 0,01°-Raster ausgerichtet, damit der Cache beim Verschieben der Karte greift. Der Browser
-versucht bei Proxy-Problemen zusätzlich die Overpass-Spiegel direkt. Der Snap ist ab
+versucht bei Proxy-Problemen zusätzlich die Overpass-Spiegel direkt. Dafür muss
+`connect-src` in der Content-Security-Policy diese Spiegel erlauben. Der Snap ist ab
 Zoomstufe 12 aktiv und lässt sich über **„↻ Straßen“** jederzeit neu laden. Der
 PHP-Server benötigt dafür wie bei `tile.php` und `proxy.php` ausgehende
 HTTPS-Verbindungen; ist kein Dienst erreichbar, bleibt freies Zeichnen ohne Snap
