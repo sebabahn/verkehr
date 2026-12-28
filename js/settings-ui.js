@@ -15,6 +15,12 @@ import {
   saveWarningSettings,
   resetWarningSettings
 } from './settings.js';
+import {
+  buildCoverageSettingsMarkup,
+  applyCoverageSettingsToForm,
+  readCoverageSettingsFromForm
+} from './coverage-ui.js';
+import { getCoverageSettings, saveCoverageSettings, resetCoverageSettings } from './coverage-settings.js';
 
 const ALERT_LABELS = {
   ACCIDENT: 'Unfall',
@@ -298,6 +304,7 @@ export function initWarningSettingsUI({ onChange } = {}) {
   const modal = document.getElementById('settings-modal');
   const form = document.getElementById('settings-form');
   const optionsContainer = document.getElementById('settings-options');
+  const coverageContainer = document.getElementById('coverage-settings-section');
   const closeBtn = document.getElementById('settings-close');
   const resetBtn = document.getElementById('settings-reset');
 
@@ -307,6 +314,10 @@ export function initWarningSettingsUI({ onChange } = {}) {
 
   if (optionsContainer && optionsContainer.children.length === 0) {
     optionsContainer.innerHTML = buildWarningSettingsMarkup();
+  }
+
+  if (coverageContainer && coverageContainer.children.length === 0) {
+    coverageContainer.innerHTML = buildCoverageSettingsMarkup();
   }
 
   setupSettingsDialogResize(modal);
@@ -326,6 +337,7 @@ export function initWarningSettingsUI({ onChange } = {}) {
 
   const open = () => {
     applyWarningSettingsToForm(form, getWarningSettings());
+    applyCoverageSettingsToForm(form, getCoverageSettings());
     setExportStatus('');
     modal.hidden = false;
     openBtn.setAttribute('aria-expanded', 'true');
@@ -352,7 +364,10 @@ export function initWarningSettingsUI({ onChange } = {}) {
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    notifyChange(saveWarningSettings(readWarningSettingsFromForm(form)));
+    const settings = readWarningSettingsFromForm(form);
+    saveWarningSettings(settings);
+    saveCoverageSettings(readCoverageSettingsFromForm(form));
+    notifyChange(settings);
     close();
   });
 
@@ -360,6 +375,8 @@ export function initWarningSettingsUI({ onChange } = {}) {
     resetBtn.addEventListener('click', () => {
       const defaults = resetWarningSettings();
       applyWarningSettingsToForm(form, defaults);
+      resetCoverageSettings();
+      applyCoverageSettingsToForm(form, getCoverageSettings());
       notifyChange(defaults);
       setExportStatus('');
     });

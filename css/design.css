@@ -945,6 +945,24 @@ body.is-resizing-settings {
   margin-bottom: 6px;
 }
 
+.settings-textarea {
+  width: 100%;
+  min-height: 80px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+  color: var(--text);
+  background: var(--surface);
+  resize: vertical;
+}
+
+.settings-textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 @media (min-width: 480px) {
   .settings-options {
     grid-template-columns: 1fr 1fr;

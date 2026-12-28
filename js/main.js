@@ -5,7 +5,6 @@
 
 import {
   WAZE_URL,
-  bigPolygonWKT,
   rawCategories
 } from './data.js';
 
@@ -17,6 +16,7 @@ import { debounce } from './utils.js';
 import { formatDateTime } from './locale.js';
 import { getWarningSettings } from './settings.js';
 import { initWarningSettingsUI } from './settings-ui.js';
+import { getCoverageSettings } from './coverage-settings.js';
 import {
   getAdaptiveRefreshInterval,
   getConfiguredRefreshInterval,
@@ -709,7 +709,7 @@ function initApp() {
   appState.jamLayerGroup.addTo(appState.map);
   appState.irregularityLayerGroup.addTo(appState.map);
 
-  appState.bigPolygonCoords = parseWKT(bigPolygonWKT);
+  appState.bigPolygonCoords = parseWKT(getCoverageSettings().polygon);
 
   appState.categories = rawCategories.map(cat => {
     const wkt = String(cat?.wkt || '').trim();

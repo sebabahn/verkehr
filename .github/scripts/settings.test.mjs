@@ -108,9 +108,13 @@ function createFakeForm() {
     return input;
   };
 
+  // Coverage textarea (simulates #coverage-polygon)
+  const coverageTextarea = { id: 'coverage-polygon', value: '' };
+
   return {
     inputs,
     add,
+    coverageTextarea,
     querySelectorAll(selector) {
       if (selector === 'input[data-area]') {
         return inputs.filter(input => input.dataset && input.dataset.area !== undefined);
@@ -122,6 +126,7 @@ function createFakeForm() {
     },
     querySelector(selector) {
       if (selector === 'input') return inputs[0] ?? null;
+      if (selector === '#coverage-polygon') return coverageTextarea;
       const match = /^input\[name="([^"]+)"\]$/.exec(selector);
       if (!match) throw new Error(`Unerwarteter Selektor: ${selector}`);
       return inputs.find(input => input.name === match[1]) ?? null;
