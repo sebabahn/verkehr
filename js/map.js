@@ -3,14 +3,21 @@
 "use strict";
 
 // Import für Abschnittslinien und Geometrie‑Hilfen
-import { rawCategories } from './data.js';
+import { rawCategories, loadAreasConfig } from './data.js';
 import { parseWKT } from './geometry.js';
 import { COLOR_PALETTE } from './editor-core.js';
 
-document.addEventListener('DOMContentLoaded', function initMap() {
+document.addEventListener('DOMContentLoaded', async function initMap() {
     const container = document.getElementById('map-container');
     if (!container) {
         console.error("FEHLER: #map-container wurde nicht gefunden!");
+        return;
+    }
+
+    try {
+        await loadAreasConfig();
+    } catch (error) {
+        console.error('Abschnittslinien: areas-Konfiguration konnte nicht geladen werden', error);
         return;
     }
 

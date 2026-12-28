@@ -9,9 +9,12 @@ export const WARNING_SETTINGS_STORAGE_KEY = 'warningSettings';
 export const ALERT_TRIGGER_TYPES = ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'CONSTRUCTION', 'HAZARD'];
 export const JAM_LEVEL_OPTIONS = [1, 2, 3, 4, 5];
 export const NOTIFICATION_METHODS = ['sound', 'visual', 'popup', 'desktop'];
-export const WARNING_AREA_NAMES = Object.freeze([
-  ...new Set(rawCategories.map(category => category.name))
-]);
+export function getWarningAreaNames() {
+  return Object.freeze([...new Set(rawCategories.map(category => category.name))]);
+}
+
+/** @deprecated Nutze getWarningAreaNames() nach loadAreasConfig() */
+export const WARNING_AREA_NAMES = getWarningAreaNames();
 
 const GENERAL_AREA_SETTINGS = Object.freeze({
   alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
@@ -267,7 +270,7 @@ function normalizeMethods(rawMethods, fallbackMethods) {
 
 export function normalizeWarningSettings(raw) {
   const defaultAreas = {};
-  for (const areaName of WARNING_AREA_NAMES) {
+  for (const areaName of getWarningAreaNames()) {
     defaultAreas[areaName] = cloneAreaSettings(getDefaultAreaSettings(areaName));
   }
 
@@ -287,8 +290,9 @@ export function normalizeWarningSettings(raw) {
     const usedKeys = new Set();
     // Umbenannte Bereiche behalten ihre gespeicherten Warnparameter über
     // Schreibweisen-Abgleich bzw. Positionszuordnung bei gleicher Bereichsanzahl.
-    const allowPositional = rawKeys.length === WARNING_AREA_NAMES.length;
-    WARNING_AREA_NAMES.forEach((areaName, index) => {
+    const areaNames = getWarningAreaNames();
+    const allowPositional = rawKeys.length === areaNames.length;
+    areaNames.forEach((areaName, index) => {
       const storedArea = findStoredArea(rawAreas, rawKeys, usedKeys, areaName, index, allowPositional);
       areas[areaName] = normalizeAreaSettings(storedArea, getDefaultAreaSettings(areaName));
     });
@@ -297,9 +301,10 @@ export function normalizeWarningSettings(raw) {
 
   // Migration alter global gespeicherter Warnparameter: auf alle Bereiche anwenden
   if ('alerts' in raw || 'weather' in raw || 'jams' in raw) {
-    const legacyArea = normalizeAreaSettings(raw, getDefaultAreaSettings(WARNING_AREA_NAMES[0]));
+    const areaNames = getWarningAreaNames();
+    const legacyArea = normalizeAreaSettings(raw, getDefaultAreaSettings(areaNames[0]));
     const areas = {};
-    for (const areaName of WARNING_AREA_NAMES) {
+    for (const areaName of areaNames) {
       areas[areaName] = cloneAreaSettings(legacyArea);
     }
     return { areas, methods };
@@ -357,11 +362,12 @@ export function serializeWarningSettings(settings) {
     '  areas: Object.freeze({'
   ];
 
-  WARNING_AREA_NAMES.forEach((areaName, index) => {
+  const areaNames = getWarningAreaNames();
+  areaNames.forEach((areaName, index) => {
     const area = normalized.areas[areaName];
     const alerts = area.alerts.map(toJsString).join(', ');
     const jams = area.jams.join(', ');
-    const suffix = index < WARNING_AREA_NAMES.length - 1 ? ',' : '';
+    const suffix = index < areaNames.length - 1 ? ',' : '';
 
     lines.push(`    ${toJsString(areaName)}: Object.freeze({`);
     lines.push(`      alerts: Object.freeze([${alerts}]),`);

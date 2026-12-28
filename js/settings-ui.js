@@ -8,7 +8,7 @@ import {
   ALERT_TRIGGER_TYPES,
   JAM_LEVEL_OPTIONS,
   NOTIFICATION_METHODS,
-  WARNING_AREA_NAMES,
+  getWarningAreaNames,
   copyWarningSettingsToClipboard,
   getWarningSettings,
   normalizeWarningSettings,
@@ -38,7 +38,7 @@ const METHOD_LABELS = {
 };
 
 export function getWarningSettingsOptions() {
-  const sortedAreaNames = [...WARNING_AREA_NAMES].sort((a, b) => {
+  const sortedAreaNames = [...getWarningAreaNames()].sort((a, b) => {
     if (a === 'Andere') return 1;
     if (b === 'Andere') return -1;
     return a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true });
@@ -162,7 +162,7 @@ export function applyWarningSettingsToForm(form, settings) {
 
 export function readWarningSettingsFromForm(form) {
   const areas = {};
-  for (const areaName of WARNING_AREA_NAMES) {
+  for (const areaName of getWarningAreaNames()) {
     areas[areaName] = { alerts: [], weather: false, jams: [] };
   }
 

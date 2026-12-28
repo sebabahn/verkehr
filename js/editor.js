@@ -1,7 +1,7 @@
 // editor.js – grafischer Browser-Editor für Abschnittslinien und Polygone
 "use strict";
 
-import { rawCategories } from './data.js';
+import { rawCategories, loadAreasConfig } from './data.js';
 import { parseWKT } from './geometry.js';
 import {
   COLOR_PALETTE,
@@ -1433,9 +1433,17 @@ function initSidebarResizer() {
 // ================================================
 // Initialisierung
 // ================================================
-function initEditor() {
+async function initEditor() {
   if (!L) {
     console.error('Leaflet wurde nicht geladen.');
+    return;
+  }
+
+  try {
+    await loadAreasConfig();
+  } catch (error) {
+    console.error('Editor: areas-Konfiguration konnte nicht geladen werden', error);
+    setMessage('areas-Konfiguration konnte nicht geladen werden.');
     return;
   }
 

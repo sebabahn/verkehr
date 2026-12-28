@@ -5,7 +5,7 @@
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox-sw.js');
 
 const APP_CACHE_PREFIX = 'feuerwehr-verkehr';
-const CACHE_VERSION = 'v19';
+const CACHE_VERSION = 'v20';
 const STATIC_CACHE_NAME = `${APP_CACHE_PREFIX}-static-${CACHE_VERSION}`;
 const EXTERNAL_CACHE_NAME = `${APP_CACHE_PREFIX}-external-${CACHE_VERSION}`;
 const APP_SHELL_FILES = [
@@ -77,6 +77,15 @@ if (workbox) {
   workbox.routing.registerRoute(
     ({ url }) => url.pathname.includes('proxy.php') || url.pathname.endsWith('.php'),
     new workbox.strategies.NetworkOnly()
+  );
+
+  workbox.routing.registerRoute(
+    ({ url }) => url.pathname.endsWith('config/areas.json'),
+    new workbox.strategies.NetworkFirst({
+      cacheName: STATIC_CACHE_NAME,
+      fetchOptions: { cache: 'no-cache' },
+      plugins: [createExpirationPlugin()]
+    })
   );
 
   // App-Dateien online immer frisch vom Server holen; die letzte erfolgreiche Antwort
