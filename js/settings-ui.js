@@ -99,7 +99,7 @@ export function buildWarningSettingsMarkup() {
   return `
     <fieldset class="settings-group">
       <legend>Warnmatrix – was soll wo alarmieren?</legend>
-      <p class="settings-hint">Pro Bereich ankreuzen, welche Ereignisse einen Alarm auslösen. „Außerhalb der Bereiche“ gilt für alles, was keinem angelegten Bereich zugeordnet wird.</p>
+      <p class="settings-hint">Die Warnmatrix zeigt die serverseitigen Regeln aus <code>config/areas.json</code> (nur Lesen). Änderungen erfolgen per Git/PR, nicht im Browser. „Außerhalb der Bereiche“ gilt für alles ohne Bereichszuordnung.</p>
       <div class="settings-matrix-wrap">
         <table class="settings-matrix" aria-label="Warnmatrix pro Bereich">
           <thead>
@@ -128,8 +128,8 @@ export function buildWarningSettingsMarkup() {
     </fieldset>
     <fieldset class="settings-group settings-export-group">
       <legend>Export</legend>
-      <p class="settings-hint">Aktuelle Warnparameter als DEFAULT_WARNING_SETTINGS-Codeblock für js/settings.js in die Zwischenablage kopieren.</p>
-      <button type="button" id="settings-copy-clipboard" class="settings-export-btn">📋 DEFAULT_WARNING_SETTINGS kopieren</button>
+      <p class="settings-hint">Aktuelle Regeln als <code>DEFAULT_WARNING_SETTINGS</code>-Codeblock zum manuellen Abgleich mit <code>config/areas.json</code> kopieren.</p>
+      <button type="button" id="settings-copy-clipboard" class="settings-export-btn">📋 Regeln exportieren</button>
       <p id="settings-export-status" class="settings-export-status" role="status" aria-live="polite"></p>
     </fieldset>
   `;
@@ -139,6 +139,7 @@ export function applyWarningSettingsToForm(form, settings) {
   const normalized = normalizeWarningSettings(settings);
 
   form.querySelectorAll('input[data-area]').forEach(input => {
+  input.disabled = true;
     const area = normalized.areas[input.dataset.area];
     const field = input.dataset.field;
 
@@ -364,8 +365,11 @@ export function initWarningSettingsUI({ onChange } = {}) {
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const settings = readWarningSettingsFromForm(form);
-    saveWarningSettings(settings);
+    const methods = {};
+    form.querySelectorAll('input[name="method"]').forEach(input => {
+      methods[input.value] = input.checked;
+    });
+    const settings = saveWarningSettings({ methods });
     saveCoverageSettings(readCoverageSettingsFromForm(form));
     notifyChange(settings);
     close();
@@ -388,7 +392,7 @@ export function initWarningSettingsUI({ onChange } = {}) {
       setExportStatus('');
 
       try {
-        await copyWarningSettingsToClipboard(readWarningSettingsFromForm(form));
+        await copyWarningSettingsToClipboard(getWarningSettings());
         setExportStatus('DEFAULT_WARNING_SETTINGS in die Zwischenablage kopiert.', 'success');
       } catch (error) {
         setExportStatus(error?.message || 'Kopieren in die Zwischenablage fehlgeschlagen.', 'error');
