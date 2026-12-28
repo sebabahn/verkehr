@@ -8,10 +8,32 @@ const indexUrl = new URL('../../index.html', import.meta.url);
 const swRegisterUrl = new URL('../../js/sw-register.js', import.meta.url);
 const swUrl = new URL('../../sw.js', import.meta.url);
 
-function readCsp(htaccess) {
-  const match = htaccess.match(/Header always set Content-Security-Policy "([^"]+)"/);
-  assert.ok(match, 'Content-Security-Policy header missing');
+const WORKBOX_CDN = 'https://storage.googleapis.com';
+const SECTION = /<(Files|FilesMatch)\s+([^>]+)>([\s\S]*?)<\/\1>/g;
+
+function readSingleCsp(config, scope) {
+  const lines = config.match(/^\s*Header\b.*Content-Security-Policy.*$/gim) ?? [];
+  assert.equal(lines.length, 1, `${scope}: genau eine Content-Security-Policy erwartet`);
+  // Ohne "always" landet der Header in einer anderen Apache-Tabelle und würde doppelt gesendet.
+  const match = lines[0].match(/^\s*Header always set Content-Security-Policy "([^"]+)"\s*$/);
+  assert.ok(match, `${scope}: Content-Security-Policy muss mit "Header always set" gesetzt sein`);
   return match[1];
+}
+
+function readCsp(htaccess) {
+  return readSingleCsp(htaccess.replace(SECTION, ''), 'global');
+}
+
+function readServiceWorkerCsp(htaccess) {
+  const sections = [...htaccess.matchAll(SECTION)].filter(([, , , body]) =>
+    body.includes('Content-Security-Policy')
+  );
+  assert.deepEqual(
+    sections.map(([, type, pattern]) => `${type} ${pattern}`),
+    ['FilesMatch "^sw\\.js$"'],
+    'Nur sw.js darf eine eigene Content-Security-Policy haben'
+  );
+  return readSingleCsp(sections[0][3], 'sw.js');
 }
 
 function directiveSources(csp, name) {
@@ -26,7 +48,7 @@ function directiveSources(csp, name) {
 test('.htaccess setzt die erforderlichen Security-Header', async () => {
   const content = await readFile(htaccessUrl, 'utf8');
   const required = [
-    "Header always set Content-Security-Policy \"default-src 'self'; script-src 'self' https://storage.googleapis.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://www.waze.com https://overpass.kumi.systems https://overpass-api.de https://overpass.private.coffee; frame-ancestors *;\"",
+    "Header always set Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://www.waze.com https://overpass.kumi.systems https://overpass-api.de https://overpass.private.coffee; frame-ancestors *;\"",
     'Header always set X-Content-Type-Options "nosniff"',
     'Header always set Referrer-Policy "strict-origin-when-cross-origin"',
     'Header always set X-XSS-Protection "1; mode=block"'
@@ -39,10 +61,10 @@ test('.htaccess setzt die erforderlichen Security-Header', async () => {
 
 test('Framing bleibt für die AMweb-Einbettung erlaubt', async () => {
   const content = await readFile(htaccessUrl, 'utf8');
-  const csp = readCsp(content);
-  const frameAncestors = directiveSources(csp, 'frame-ancestors');
 
-  assert.deepEqual(frameAncestors, ['*']);
+  for (const csp of [readCsp(content), readServiceWorkerCsp(content)]) {
+    assert.deepEqual(directiveSources(csp, 'frame-ancestors'), ['*']);
+  }
   assert.doesNotMatch(content, /^\s*Header\b.*X-Frame-Options/im);
 });
 
@@ -64,18 +86,27 @@ test('connect-src erlaubt die Overpass-Fallbacks des Editors', async () => {
   }
 });
 
-test('script-src erlaubt Workbox und die externe Service-Worker-Registrierung', async () => {
-  const [htaccess, html, swRegister, sw] = await Promise.all([
+test('Workbox-CDN ist nur in der CSP von sw.js erlaubt', async () => {
+  const [htaccess, sw] = await Promise.all([
     readFile(htaccessUrl, 'utf8'),
-    readFile(indexUrl, 'utf8'),
-    readFile(swRegisterUrl, 'utf8'),
     readFile(swUrl, 'utf8')
   ]);
-  const sources = directiveSources(readCsp(htaccess), 'script-src');
+  const globalCsp = readCsp(htaccess);
+  const swCsp = readServiceWorkerCsp(htaccess);
 
-  assert.ok(sources.includes("'self'"), "script-src muss 'self' enthalten");
-  assert.ok(sources.includes('https://storage.googleapis.com'), 'script-src fehlt Workbox-CDN');
-  assert.match(sw, /storage\.googleapis\.com/);
+  assert.ok(!globalCsp.includes('storage.googleapis.com'), 'Globale CSP darf das CDN nicht erlauben');
+  assert.deepEqual(directiveSources(globalCsp, 'script-src'), ["'self'"]);
+  assert.deepEqual(directiveSources(swCsp, 'script-src'), ["'self'", WORKBOX_CDN]);
+  assert.equal(swCsp.replace(` ${WORKBOX_CDN}`, ''), globalCsp, 'Übrige Direktiven müssen übereinstimmen');
+  assert.ok(sw.includes(`importScripts('${WORKBOX_CDN}/`), 'sw.js lädt Workbox nicht vom erlaubten CDN');
+});
+
+test('Service Worker wird über eine externe Datei registriert', async () => {
+  const [html, swRegister] = await Promise.all([
+    readFile(indexUrl, 'utf8'),
+    readFile(swRegisterUrl, 'utf8')
+  ]);
+
   assert.match(html, /<script defer src="js\/sw-register\.js"><\/script>/);
   assert.doesNotMatch(html, /<script>\s*if \('serviceWorker'/);
   assert.match(swRegister, /navigator\.serviceWorker\.register\('sw\.js'\)/);
