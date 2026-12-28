@@ -204,7 +204,7 @@ function isPointInPolygon(array $coords, array $polygonCoords): bool
     $lng = $coords[1];
     $lat = $coords[0];
 
-    return geometryRayCastPointInRing($lng, $lat, $closed);
+    return geometryPointInRing($lng, $lat, $closed);
 }
 
 /**
@@ -245,7 +245,7 @@ function geometryIsLineInPolygon(array $line, array $polygonCoords): bool
     $closed = geometryCloseRing($polygonCoords);
 
     foreach ($lineCoords as $c) {
-        if (geometryRayCastPointInRing($c[0], $c[1], $closed)) {
+        if (geometryPointInRing($c[0], $c[1], $closed)) {
             return true;
         }
     }
@@ -268,6 +268,43 @@ function geometryIsValidLinePoint(array $p): bool
 {
     return isset($p['x'], $p['y']) &&
         geometryIsValidCoordinate((float) $p['x'], (float) $p['y']);
+}
+
+/**
+ * Punkt im Ring inkl. Rand (entspricht turf.booleanPointInPolygon).
+ *
+ * @param list<array{0: float, 1: float}> $ring [lng, lat]
+ */
+function geometryPointInRing(float $lng, float $lat, array $ring): bool
+{
+    if (geometryPointOnRingBoundary($lng, $lat, $ring)) {
+        return true;
+    }
+
+    return geometryRayCastPointInRing($lng, $lat, $ring);
+}
+
+/**
+ * @param list<array{0: float, 1: float}> $ring [lng, lat]
+ */
+function geometryPointOnRingBoundary(float $lng, float $lat, array $ring): bool
+{
+    $point = ['lat' => $lat, 'lng' => $lng];
+    $limit = count($ring) - 1;
+    for ($i = 0; $i < $limit; $i++) {
+        $a = ['lat' => $ring[$i][1], 'lng' => $ring[$i][0]];
+        $b = ['lat' => $ring[$i + 1][1], 'lng' => $ring[$i + 1][0]];
+        $proj = projectPointToSegment($point, $a, $b);
+        if (
+            $proj['distance'] <= GEOMETRY_ZERO_LENGTH_EPSILON &&
+            $proj['t'] >= -GEOMETRY_EPSILON &&
+            $proj['t'] <= 1 + GEOMETRY_EPSILON
+        ) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -669,7 +706,7 @@ function lineCoverageInPolygon(array $line, array $polygonCoords): float
         foreach ($samples as $t) {
             $lat = $a['lat'] + ($b['lat'] - $a['lat']) * $t;
             $lng = $a['lng'] + ($b['lng'] - $a['lng']) * $t;
-            if (geometryRayCastPointInRing($lng, $lat, $closed)) {
+            if (geometryPointInRing($lng, $lat, $closed)) {
                 $insideSamples++;
             }
         }
