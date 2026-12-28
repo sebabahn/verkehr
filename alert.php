@@ -67,6 +67,13 @@ function alertFetchWazeFeed(string $url): ?array
     ]);
 
     $content = @file_get_contents($url . '?format=1&thumbsup=true', false, $context);
+    $status = alertLastHttpStatus($http_response_header ?? []);
+    if ($status < 200 || $status >= 300) {
+        error_log('alert.php: Waze-Feed HTTP ' . $status);
+
+        return null;
+    }
+
     if (!is_string($content) || $content === '') {
         error_log('alert.php: Waze-Feed konnte nicht geladen werden');
 
@@ -76,6 +83,21 @@ function alertFetchWazeFeed(string $url): ?array
     $decoded = json_decode($content, true);
 
     return is_array($decoded) ? $decoded : null;
+}
+
+/**
+ * @param list<string> $headerLines
+ */
+function alertLastHttpStatus(array $headerLines): int
+{
+    $status = 0;
+    foreach ($headerLines as $line) {
+        if (preg_match('#^HTTP/\d\.\d\s+(\d{3})#', $line, $matches)) {
+            $status = (int) $matches[1];
+        }
+    }
+
+    return $status;
 }
 
 function alertItemId(array $item, string $type, string $areaName): string
@@ -150,17 +172,41 @@ function alertProcessFeed(?array $feed, array $categories, array $bigPolygonCoor
 
             $title = 'Verkehr: ' . $areaName;
             $message = alertBuildMessage($item, $type);
-            ntfySend($topic, $title, $message);
-            stateMarkSeen($stateId);
-            $sent++;
+            if (ntfySend($topic, $title, $message)) {
+                stateMarkSeen($stateId);
+                $sent++;
+            }
         }
     }
 
     return $sent > 0 ? 0 : 0;
 }
 
+$configPath = __DIR__ . '/config/areas.json';
+if (!is_file($configPath)) {
+    fwrite(STDERR, "config/areas.json fehlt\n");
+    exit(1);
+}
+
+$configRaw = file_get_contents($configPath);
+$configDecoded = is_string($configRaw) ? json_decode($configRaw, true) : null;
+if (
+    !is_array($configDecoded)
+    || !isset($configDecoded['areas'])
+    || !is_array($configDecoded['areas'])
+    || $configDecoded['areas'] === []
+) {
+    fwrite(STDERR, "config/areas.json ungültig oder ohne Bereiche\n");
+    exit(1);
+}
+
 $config = areasLoadConfig();
 $categories = areasBuildCategories($config['areas']);
+if ($categories === []) {
+    fwrite(STDERR, "Keine gültigen Bereiche in config/areas.json\n");
+    exit(1);
+}
+
 $bigPolygonCoords = $config['bigPolygonWKT'] !== '' ? parseWKT($config['bigPolygonWKT']) : [];
 
 $wazeUrl = alertEnv('WAZE_API_URL');
