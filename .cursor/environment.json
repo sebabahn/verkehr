@@ -1,7 +1,7 @@
 {
-  "install": "pnpm install --frozen-lockfile",
-  "start": "sudo service docker start",
-  "terminals": [
-    { "name": "Web", "command": "pnpm dev" }
+  "install": "[ ! -d '/agent/repos/verkehr' ] || cd '/agent/repos/verkehr' || exit $?\nbash .cursor/install.sh",
+  "start": "[ ! -d '/agent/repos/verkehr' ] || cd '/agent/repos/verkehr' || exit $?\nbash .cursor/start.sh",
+  "ports": [
+    { "name": "dashboard", "port": 8000 }
   ]
 }
