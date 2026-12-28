@@ -161,20 +161,30 @@ Der Statuspunkt neben der Überschrift zeigt unabhängig davon, ob die automatis
 
 ### ⚙️ Warnungen
 
-**Zweck:** Einstellen, wann und wie aktiv alarmiert wird.
+**Zweck:** Anzeigen, **welche Bereiche** bei welchen Ereignissen alarmieren (aus `config/areas.json`),
+und einstellen, **wie** das Dashboard Sie informiert.
 
 **Verwendung:**
 1. Klappen Sie **Werkzeuge** auf und klicken Sie auf **"⚙️ Warnungen"**
-2. In der **Warnmatrix** kreuzen Sie pro Bereich an, was dort einen Alarm auslösen soll:
+2. Die **Warnmatrix** zeigt die serverseitigen Regeln (nur Lesen). Änderungen an Unfall-/Stau-Schwellen
+   erfolgen per Pull Request in `config/areas.json`, nicht im Browser.
+3. Früher ankreisbare Zellen sind deaktiviert; zur Kontrolle sehen Sie weiterhin:
    - **Zeilen (Bereiche):** jeder angelegte Bereich (z. B. Bettingen – Altfeld, St 2312, Bischbrunn) sowie **„Außerhalb der Bereiche“** für Meldungen, die keinem Bereich zugeordnet werden können
    - **Spalten (Meldungen):** Unfall, Sperrung, Stau (Meldung), Baustelle, Gefahr (sonstige) sowie **Schlechtes Wetter** (Wetterwarnungen wie Nebel, Starkregen, Schnee, Hagel oder Blitzeis)
    - **Spalten (Stau-Level):** Level 1 (Zähfließender Verkehr) bis Level 5 (Sperrung)
-3. Unter **Benachrichtigungswege** wählen Sie global, wie informiert wird: Akustischer Alarm, visueller Alarm, Popup, Desktop-Benachrichtigung
-4. Klicken Sie auf **"Speichern"**
-5. Mit **"Standard wiederherstellen"** setzen Sie die Einstellungen zurück
+4. Unter **Benachrichtigungswege** wählen Sie global, wie informiert wird: Akustischer Alarm, visueller Alarm, Popup, Desktop-Benachrichtigung
+5. Klicken Sie auf **"Speichern"** (speichert nur die Benachrichtigungswege lokal)
+6. Mit **"Benachrichtigungs-Methoden zurücksetzen"** setzen Sie nur die Wege zurück
 6. Schließen mit **"×"**, Klick außerhalb des Dialogs oder **ESC**
 
-Die Auswahl wird in `localStorage` unter dem Key `warningSettings` gespeichert – pro Bereich mit den Einstellungen `alerts`, `weather` und `jams` sowie global `methods`.
+Die Benachrichtigungswege (`methods`) werden lokal unter `warningNotificationMethods` gespeichert.
+Bereichsregeln kommen aus `config/areas.json`.
+
+### 📱 Push auf dem Smartphone (ntfy)
+
+Für Benachrichtigungen **ohne offenes Dashboard** abonnieren Sie in der ntfy-App das Topic Ihres
+Bereichs (Slug `verkehr-…`, abgeleitet aus dem Bereichsnamen, z. B. `verkehr-st2312-oberndorf`).
+Der Server pollt `alert.php` per Cron und sendet bei neuen, passenden Meldungen an dieses Topic.
 
 ### 📋 Warnparameter exportieren
 

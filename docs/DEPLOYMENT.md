@@ -605,6 +605,21 @@ AMweb bindet die Verkehrsansicht als iframe ein. `X-Frame-Options: DENY` oder `S
 
 ---
 
+## Push-Benachrichtigungen (`alert.php`)
+
+1. In `.env` (siehe `.env.example`) setzen: `WAZE_API_URL`, optional `NTFY_SERVER`,
+   `NTFY_FALLBACK_TOPIC`.
+2. CLI testen: `php alert.php` (beendet mit Exit-Code 0; ohne `WAZE_API_URL` Exit 1).
+3. Cron (typisch Shared Hosting, 1-Minuten-Takt):
+
+```cron
+* * * * * cd /pfad/zum/verkehr && /usr/bin/php alert.php >> /var/log/verkehr-alert.log 2>&1
+```
+
+`alert.php` darf **nicht** öffentlich per HTTP erreichbar sein (liefert sonst 403).
+
+---
+
 ## 📚 Referenzen
 
 - [Apache HTTPD Documentation](https://httpd.apache.org/docs/)
