@@ -6,6 +6,12 @@ export const REFRESH_INTERVAL_DEFAULT = 30;
 export const REFRESH_INTERVAL_OPTIONS = Object.freeze([15, 30, 60, 120, 300]);
 export const REFRESH_INTERVAL_STORAGE_KEY = 'refreshInterval';
 export const SLOW_CONNECTION_MIN_INTERVAL = 60;
+export const REFRESH_STALE_GRACE_MS = 5000;
+export const REFRESH_HEALTH = Object.freeze({
+  OK: 'ok',
+  UPDATING: 'updating',
+  ERROR: 'error'
+});
 
 function getDefaultStorage() {
   try {
@@ -86,4 +92,41 @@ export function computeRefreshDeadline(now, intervalSeconds) {
 export function getRemainingMs(now, deadline) {
   const remaining = Number(deadline) - Number(now);
   return Number.isFinite(remaining) ? Math.max(0, remaining) : 0;
+}
+
+export function refreshHealthLabel(state) {
+  if (state === REFRESH_HEALTH.UPDATING) return 'Aktualisierung läuft';
+  if (state === REFRESH_HEALTH.ERROR) return 'Automatische Aktualisierung funktioniert nicht';
+  return 'Aktualisierung läuft plangerecht';
+}
+
+// Zustand des sichtbaren Statuspunkts: gelb während eines laufenden Abrufs,
+// grün nach erfolgreichem Refresh mit eingehaltenem Zeitplan, sonst rot.
+export function resolveRefreshHealth({
+  isLoading = false,
+  hasAttemptedRefresh = false,
+  lastRefreshOk = false,
+  now = Date.now(),
+  refreshDeadline = 0,
+  online = true
+} = {}) {
+  if (isLoading || !hasAttemptedRefresh) {
+    return REFRESH_HEALTH.UPDATING;
+  }
+  if (online === false || !lastRefreshOk) {
+    return REFRESH_HEALTH.ERROR;
+  }
+
+  const deadline = Number(refreshDeadline);
+  const timestamp = Number(now);
+  if (
+    Number.isFinite(deadline) &&
+    deadline > 0 &&
+    Number.isFinite(timestamp) &&
+    timestamp > deadline + REFRESH_STALE_GRACE_MS
+  ) {
+    return REFRESH_HEALTH.ERROR;
+  }
+
+  return REFRESH_HEALTH.OK;
 }

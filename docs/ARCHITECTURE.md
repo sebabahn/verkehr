@@ -58,7 +58,9 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 | Modul | Datei | Verantwortung | Abhängigkeiten |
 |-------|-------|---------------|----------------|
 | `app.js` | `js/app.js` | Haupt-Entry Point | map, theme, main |
-| `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung | data, ui, geometry, locale, settings, settings-ui, utils |
+| `sw-register.js` | `js/sw-register.js` | Service-Worker-Registrierung (externe Datei wegen CSP) | - |
+| `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung, Statuspunkt der Aktualisierung | data, ui, geometry, locale, settings, settings-ui, utils, refresh, fetch-helper |
+| `fetch-helper.js` | `js/fetch-helper.js` | Fetch mit Status- und JSON-Prüfung | - |
 | `map.js` | `js/map.js` | Leaflet Map mit direkten OpenStreetMap-Kacheln (Dark Mode per CSS-Filter auf `.leaflet-tile`, kein API-Key), Markers, Abschnittslinien-Toggle (standardmäßig ausgeblendet, Schaltfläche in der eingeklappten Leiste Werkzeuge) | Leaflet, Turf |
 | `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification`, zentraler `escapeHtml`-Helper (XSS-Schutz) | data, geometry, locale, settings |
 | `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage, Export | - |
@@ -78,7 +80,7 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 ```
 1. index.html lädt
    │
-   ├─► sw.js (Service Worker)
+   ├─► sw.js (Service Worker, Registrierung über js/sw-register.js)
    ├─► manifest.json (PWA)
    └─► js/app.js
          │
@@ -118,6 +120,29 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
        ├─► renderAlerts()   → js/ui.js
        └─► renderMarkers()  → js/map.js
 ```
+
+Die tatsächliche Laufzeit nutzt `refreshData()` in `js/main.js`. Der Abruf läuft
+im Hintergrund: `#status` erscheint nur beim ersten Laden oder bei einem Fehler.
+Spätere Auto-, Manuell-, Zoom- und Sichtbarkeits-Refreshes lassen die aktuelle
+Liste und Karte stehen, bis die neuen Daten bereit sind. `#last-updated` und der
+Countdown liegen in der eingeklappten Leiste **Werkzeuge**. Dauerhaft sichtbar
+bleibt der Statuspunkt `#refresh-status` neben der Überschrift: grün bei
+plangerecht laufender Aktualisierung, gelb während eines Abrufs, rot wenn die
+automatische Aktualisierung nicht funktioniert. Den Zustand berechnet
+`resolveRefreshHealth()` in `js/refresh.js`.
+
+`renderUI()` in `js/ui.js` merkt sich vor dem Neuaufbau die Scrollposition von
+`#list-container` und den Auf-/Zuklappzustand jedes Abschnitts über
+`data-category` und `data-section`. Nach `replaceChildren` werden beide wiederhergestellt.
+Neue Abschnitte verwenden die bisherigen Standardwerte. Die früheren Meldungen
+eines Bereichs haben keine eigene Zwischenüberschrift mehr: der Bereichsname
+selbst klappt diese Karten auf und zu. Unfälle, Staus, Sperrungen und
+Verkehrsstörungen behalten ihre eigenen Abschnitte.
+
+Kartenlayer werden ohne leeren Zwischenzustand getauscht: neue Unfallmarker,
+Cluster-Marker und Stau-Linien werden zuerst gebaut, dann hinzugefügt und die
+vorherigen Layer entfernt. `alertClusterGroup` verwendet `chunkedLoading: false`,
+damit Marker nicht in Chunks neu erscheinen.
 
 ### 3. Polygon-zuordnung
 
@@ -396,6 +421,10 @@ WAZE_API_URL=https://www.waze.com/row-partnerhub-api/partners/{PARTNER_ID}/waze-
 }
 ```
 
+### Security-Header und AMweb
+
+Apache setzt die Header in `.htaccess`. Die CSP erlaubt eigene Skripte, das Workbox-CDN des Service Workers, Waze/Overpass-Verbindungen und OpenStreetMap-Bilder. `frame-ancestors *` lässt die Einbettung in Alamos AMweb zu. `X-Frame-Options: DENY` darf nicht gesetzt werden, weil AMweb die Seite als iframe lädt.
+
 ### CORS-Handling
 
 ```php
@@ -554,13 +583,19 @@ npx prettier --write js/*.css css/*.css
 
 ### Testen
 
-```bash
-# Tests ausführen
-npx mocha test/*.js
+Die Tests liegen als `*.test.mjs` unter `.github/scripts/` und nutzen die eingebaute
+`node:test`-Laufzeit — es gibt keine externe Test-Framework-Abhängigkeit.
 
-# Coverage
-npx nyc mocha test/*.js
+```bash
+# Alle Tests ausführen
+node --test .github/scripts/*.test.mjs
+
+# Einzelne Testdatei ausführen
+node --test .github/scripts/geometry.test.mjs
 ```
+
+Der PHP-Test `tests/proxy.test.php` (CORS-Validierung für `proxy.php`) läuft separat
+und setzt einen laufenden Server voraus; er wird nicht in der CI ausgeführt.
 
 ### Debugging
 

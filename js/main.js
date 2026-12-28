@@ -23,8 +23,11 @@ import {
   getRemainingMs,
   computeRefreshDeadline,
   normalizeRefreshInterval,
-  saveConfiguredRefreshInterval
+  saveConfiguredRefreshInterval,
+  resolveRefreshHealth,
+  refreshHealthLabel
 } from './refresh.js';
+import { fetchJson } from './fetch-helper.js';
 
 const L = window.L;
 
@@ -41,6 +44,9 @@ let appState = {
   countdown: refreshInterval,
   refreshDeadline: computeRefreshDeadline(Date.now(), refreshInterval),
   isLoading: false,
+  hasCompletedInitialLoad: false,
+  hasAttemptedRefresh: false,
+  lastRefreshOk: false,
   userHasInteracted: false,
   notifiedIds: new Set(),
   isAlarmPlaying: false,
@@ -326,13 +332,6 @@ function showBackButton() {
     backBtn = document.createElement('button');
     backBtn.id = 'back-to-list-btn';
     backBtn.innerHTML = '📋 Liste wiederherstellen';
-    backBtn.style.cssText = `
-      position: fixed; top: 12px; right: 12px; z-index: 100000;
-      padding: 12px 18px; background: #27ae60; color: white;
-      border: none; border-radius: 8px; font-size: 1.02em; font-weight: 600;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.4); min-height: 52px;
-      touch-action: manipulation;
-    `;
     backBtn.addEventListener('click', toggleView);
     document.body.appendChild(backBtn);
   }
@@ -361,6 +360,30 @@ function waitForMap(callback, maxAttempts = 50) {
   }, 80);
 }
 
+// Neue Layer zuerst auf die Karte, danach die vorherigen entfernen.
+// So bleibt die Karte zwischen Refreshes gefüllt; MarkerClusterGroup.addLayers
+// läuft mit chunkedLoading:false vollständig synchron.
+function swapLayerGroupContents(group, nextLayers) {
+  // Remove old layers first to avoid momentary duplication that can cause visual flicker.
+  const previousLayers = group.getLayers();
+
+  if (previousLayers.length) {
+    if (typeof group.removeLayers === 'function') {
+      group.removeLayers(previousLayers);
+    } else {
+      previousLayers.forEach(layer => group.removeLayer(layer));
+    }
+  }
+
+  if (!nextLayers.length) return;
+
+  if (typeof group.addLayers === 'function') {
+    group.addLayers(nextLayers);
+  } else {
+    nextLayers.forEach(layer => group.addLayer(layer));
+  }
+}
+
 // ================================================
 // Haupt-Fetch-Funktion mit aggressivem No-Cache
 // ================================================
@@ -371,9 +394,14 @@ export async function refreshData() {
   }
 
   appState.isLoading = true;
+  appState.hasAttemptedRefresh = true;
+  updateRefreshStatus();
 
   const statusEl = document.getElementById('status');
-  if (statusEl) {
+  // Ladebanner nur bis zum ersten erfolgreichen Laden. Spätere Auto-, Manuell-,
+  // Zoom- und Sichtbarkeits-Refreshes lassen Liste und Karte stehen;
+  // der Statuspunkt neben dem Titel bleibt der dauerhaft sichtbare Refresh-Indikator.
+  if (statusEl && !appState.hasCompletedInitialLoad) {
     statusEl.style.display = 'block';
     statusEl.className = 'loading';
     statusEl.textContent = 'Daten werden frisch vom Proxy geladen...';
@@ -382,7 +410,8 @@ export async function refreshData() {
   try {
     console.log("🔄 Starte Fetch von proxy.php mit no-store...");
 
-    const res = await fetch(WAZE_URL, { 
+    // Use robust fetch helper with validation
+    const data = await fetchJson(WAZE_URL, { 
       cache: 'no-store',                    // Browser-Cache komplett umgehen
       headers: { 
         'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -390,12 +419,6 @@ export async function refreshData() {
         'Expires': '0'
       }
     });
-
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status} – ${res.statusText}`);
-    }
-
-    const data = await res.json();
 
     if (statusEl) statusEl.style.display = 'none';
     document.getElementById('last-updated').textContent = 
@@ -438,16 +461,6 @@ export async function refreshData() {
       }
     });
 
-    // Clear and add layers separately
-    appState.accidentLayerGroup.clearLayers();
-    if (accidentMarkers.length) {
-      appState.accidentLayerGroup.addLayers(accidentMarkers);
-      // Ensure accidents are on top
-      accidentMarkers.forEach(m => m.bringToFront());
-    }
-    appState.alertClusterGroup.clearLayers();
-    if (otherAlertMarkers.length) appState.alertClusterGroup.addLayers(otherAlertMarkers);
-
     const jamPolylines = [];
     jams.forEach(jam => {
       if (!Array.isArray(jam?.line) || jam.line.length < 2) return;
@@ -475,21 +488,34 @@ export async function refreshData() {
       }
     });
 
-    appState.jamLayerGroup.clearLayers();
-    jamPolylines.forEach(p => appState.jamLayerGroup.addLayer(p));
+    // Alle neuen Layer sind gebaut; Austausch in einem synchronen Durchlauf.
+    swapLayerGroupContents(appState.accidentLayerGroup, accidentMarkers);
+    if (accidentMarkers.length) {
+      // Ensure accidents are on top (Marker nutzt setZIndexOffset, nicht bringToFront)
+      accidentMarkers.forEach(m => {
+        if (typeof m.setZIndexOffset === 'function') m.setZIndexOffset(1000);
+      });
+    }
+    swapLayerGroupContents(appState.alertClusterGroup, otherAlertMarkers);
+    swapLayerGroupContents(appState.jamLayerGroup, jamPolylines);
 
     renderUI(appState.categories);
+    appState.hasCompletedInitialLoad = true;
+    appState.lastRefreshOk = true;
 
   } catch (err) {
     console.error("❌ Daten-Ladefehler:", err);
+    appState.lastRefreshOk = false;
     const statusEl = document.getElementById('status');
     if (statusEl) {
+      statusEl.style.display = 'block';
       statusEl.className = 'error';
       statusEl.textContent = `Fehler beim Laden: ${err.message}`;
     }
   } finally {
     appState.isLoading = false;
     startCountdown();
+    updateRefreshStatus();
   }
 }
 
@@ -512,6 +538,34 @@ function updateCountdownText(countdownEl) {
   }
 }
 
+function isBrowserOnline() {
+  try {
+    return globalThis.navigator?.onLine !== false;
+  } catch {
+    return true;
+  }
+}
+
+function updateRefreshStatus() {
+  const statusDot = document.getElementById('refresh-status');
+  if (!statusDot) return;
+
+  const state = resolveRefreshHealth({
+    isLoading: appState.isLoading,
+    hasAttemptedRefresh: appState.hasAttemptedRefresh,
+    lastRefreshOk: appState.lastRefreshOk,
+    now: Date.now(),
+    refreshDeadline: appState.refreshDeadline,
+    online: isBrowserOnline()
+  });
+  const label = refreshHealthLabel(state);
+
+  statusDot.dataset.state = state;
+  statusDot.title = label;
+  const hiddenLabel = statusDot.querySelector('.visually-hidden');
+  if (hiddenLabel) hiddenLabel.textContent = label;
+}
+
 function getEffectiveRefreshInterval() {
   let connection;
   try {
@@ -530,6 +584,7 @@ function startCountdown() {
   appState.countdown = getEffectiveRefreshInterval();
   const countdownEl = document.getElementById('countdown-timer');
   updateCountdownText(countdownEl);
+  updateRefreshStatus();
 
   // Der 1-Sekunden-Timer dient nur der Anzeige; die Entscheidung, wann aktualisiert
   // wird, stammt aus dem absoluten Deadline. So bleibt der Trigger auch bei
@@ -542,6 +597,7 @@ function startCountdown() {
     } else {
       appState.countdown = getRemainingSeconds();
       updateCountdownText(countdownEl);
+      updateRefreshStatus();
     }
   }, 1000);
 }
@@ -569,12 +625,6 @@ function setupManualRefresh() {
     btn.disabled = true;
     btn.classList.add('loading');
     btn.textContent = 'Lädt...';
-
-    const statusEl = document.getElementById('status');
-    if (statusEl) {
-      statusEl.className = 'loading';
-      statusEl.textContent = 'Daten werden frisch vom Proxy geladen...';
-    }
 
     try {
       await refreshData();
@@ -611,6 +661,17 @@ function setupRefreshIntervalControl() {
   });
 }
 
+function setupNetworkStatusRefresh() {
+  window.addEventListener('offline', () => {
+    appState.lastRefreshOk = false;
+    updateRefreshStatus();
+  });
+  window.addEventListener('online', () => {
+    updateRefreshStatus();
+    refreshData();
+  });
+}
+
 function setupConnectionAwareRefresh() {
   let connection;
   try {
@@ -633,7 +694,7 @@ function initApp() {
   // Separate layer for accident markers (no clustering)
   appState.accidentLayerGroup = L.layerGroup();
   appState.alertClusterGroup = L.markerClusterGroup({
-    chunkedLoading: true,
+    chunkedLoading: false,
     showCoverageOnHover: false,
     maxClusterRadius: 45,
     spiderfyOnMaxZoom: true
@@ -688,12 +749,14 @@ function initApp() {
   document.getElementById('toggle-view')?.addEventListener('click', toggleView);
   document.getElementById('test-alarm')?.addEventListener('click', triggerTestAlarm);
 
+  updateRefreshStatus();
   refreshData();
   startCountdown();
   setupManualRefresh();
   setupTestAlarmButton();
   setupRefreshIntervalControl();
   setupConnectionAwareRefresh();
+  setupNetworkStatusRefresh();
   setupVisibilityAwareRefresh();
   initWarningSettingsUI({
     onChange: settings => {
@@ -703,5 +766,5 @@ function initApp() {
 }
 
 // Start
-window.refreshTrafficData = refreshData;
+export { refreshData as refreshTrafficData };
 waitForMap(initApp);

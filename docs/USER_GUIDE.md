@@ -22,7 +22,7 @@ Eine Anleitung zur Verwendung des Verkehrsdashboards für Feuerwehr Oberndorf.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ Verkehrsansicht                                                              │
+│ Verkehrsansicht ●                                                            │
 │ ▸ Werkzeuge  (standardmäßig eingeklappt)                                     │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │  🔴 A3 RettZufahrt (3)  🟠 St 2312 (2)  🟡 Bischbrunn (1)                 │
@@ -35,7 +35,12 @@ Eine Anleitung zur Verwendung des Verkehrsdashboards für Feuerwehr Oberndorf.
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Die Aktionsleiste (Karten-Editor, Testalarm, Aktualisieren, Dark Mode, Warnungen, Karte vergrößern, Abschnittslinien, Auto-Refresh) liegt unter **Werkzeuge**. Sie ist beim Laden geschlossen, damit mehr Ereignisse sichtbar sind. Ein Klick auf **Werkzeuge** klappt die Leiste auf, ein weiterer Klick wieder zu. Der Zustand wird nicht gespeichert.
+Die Aktionsleiste (Karten-Editor, Testalarm, Aktualisieren, Dark Mode, Warnungen, Karte vergrößern, Abschnittslinien, Auto-Refresh) sowie **Aktueller Stand** und **Nächste Aktualisierung** liegen unter **Werkzeuge**. Sie ist beim Laden geschlossen, damit mehr Ereignisse sichtbar sind. Ein Klick auf **Werkzeuge** klappt die Leiste auf, ein weiterer Klick wieder zu. Der Zustand wird nicht gespeichert.
+
+Neben der Überschrift bleibt ein kleiner Statuspunkt dauerhaft sichtbar:
+- **Grün:** Die automatische Aktualisierung läuft plangerecht und die letzte Abfrage war erfolgreich.
+- **Gelb:** Eine Aktualisierung läuft gerade.
+- **Rot:** Die automatische Aktualisierung funktioniert nicht (fehlgeschlagene Abfrage, Offline-Zustand oder ausbleibender Refresh).
 
 ### Kategorien
 
@@ -58,10 +63,17 @@ https://verkehr.example.com
 
 ### 2. Daten laden
 
-Das Dashboard lädt automatisch beim Öffnen.
+Das Dashboard lädt automatisch beim Öffnen. Beim ersten Laden erscheint der Hinweis
+„Daten werden vom Proxy geladen...“.
+
+Spätere automatische und manuelle Aktualisierungen laufen im Hintergrund: Die aktuelle
+Liste, die Scrollposition, aufgeklappte Abschnitte und die Kartenmarker bleiben sichtbar.
+Der Zeitstempel „Aktueller Stand“ und der Countdown zeigen die Aktualisierung an.
+Der Ladehinweis erscheint nur beim ersten Laden oder bei einem Fehler.
 
 **Manuell aktualisieren:**
 - Klappen Sie **Werkzeuge** auf und klicken Sie auf "↻ Aktualisieren"
+- Der Button zeigt kurz „Lädt...“; die Seite wird dabei nicht neu aufgebaut
 
 ### 3. Kategorie wählen
 
@@ -75,6 +87,8 @@ Wählen Sie die relevante Route:
 Die Liste zeigt aktuelle Meldungen sortiert nach:
 1. Schwere (Severity)
 2. Zeitstempel
+
+Jeder Bereich beginnt mit dem Bereichsnamen. Liegen dort Meldungen außer Unfällen und Sperrungen, klappt ein Klick auf den Bereichsnamen diese Karten auf oder zu. Unfälle, Staus, Sperrungen und Verkehrsstörungen bleiben eigene, weiterhin ausklappbare Abschnitte.
 
 ---
 
@@ -137,8 +151,13 @@ Die Grundkarte wird im Dark Mode über einen CSS-Filter auf den OpenStreetMap-Ka
 1. Klappen Sie **Werkzeuge** auf und wählen Sie unter **„Automatische Aktualisierung“** das gewünschte Intervall
 2. Die Änderung wird gespeichert und sofort ohne Seitenreload angewendet
 
+Jede automatische Aktualisierung ersetzt die Daten an Ort und Stelle. Scrollposition,
+aufgeklappte Listenabschnitte und Kartenmarker bleiben erhalten. Das Ladebanner erscheint
+dabei nicht erneut.
+
 Bei einer langsamen Verbindung (`slow-2g`) wird automatisch auf mindestens 60 Sekunden gedrosselt.
-Das aktuell effektive Intervall ist im Countdown sichtbar.
+Das aktuell effektive Intervall ist nach dem Aufklappen von **Werkzeuge** im Countdown sichtbar.
+Der Statuspunkt neben der Überschrift zeigt unabhängig davon, ob die automatische Aktualisierung gerade läuft.
 
 ### ⚙️ Warnungen
 
@@ -252,7 +271,7 @@ Die linke Navigationsleiste für die Meldungen wurde kompakter gestaltet:
 
 Damit passen nun mehr Meldungen in den sichtbaren Bereich, besonders auf kleineren Bildschirmen.
 
-Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmäßig eingeklappt. So bleibt der obere Bereich der linken Navigation frei für Ereignisse; die Schaltflächen erscheinen erst nach dem Aufklappen.
+Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmäßig eingeklappt. So bleibt der obere Bereich der linken Navigation frei für Ereignisse; die Schaltflächen sowie der aktuelle Stand und der Countdown erscheinen erst nach dem Aufklappen. Der Statuspunkt neben der Überschrift bleibt dabei sichtbar.
 
 ### Marker-Interaktion
 
@@ -271,6 +290,7 @@ Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmä�
 #### Automatische Aktualisierung
 - Zoom-In: Neu laden (2s Debounce)
 - Zoom-Out: Neu laden (2s Debounce)
+- Auch dieser Refresh läuft im Hintergrund; Liste und Marker bleiben sichtbar, das Ladebanner erscheint nicht erneut
 
 #### Handeling
 - Drag zum Verschieben
@@ -350,6 +370,10 @@ localStorage.clear();
 ---
 
 ## 🐛 Häufige Probleme
+
+### Problem: Seite lädt nicht in Alamos AMweb
+
+Die Verkehrsansicht wird in AMweb als eingebettete Webseite angezeigt. Wenn das Widget leer bleibt, die Live-Seite aber im normalen Browser funktioniert, blockieren meist Framing-Header die Einbettung. Nach einem Deployment den AMweb-Cache leeren und das Widget neu laden.
 
 ### Problem: Keine Daten angezeigt
 

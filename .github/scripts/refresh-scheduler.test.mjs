@@ -2,9 +2,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
+  REFRESH_HEALTH,
   REFRESH_INTERVAL_DEFAULT,
+  REFRESH_STALE_GRACE_MS,
   computeRefreshDeadline,
-  getRemainingMs
+  getRemainingMs,
+  refreshHealthLabel,
+  resolveRefreshHealth
 } from '../../js/refresh.js';
 
 test('computeRefreshDeadline legt einen absoluten Zeitstempel für das Intervall fest', () => {
@@ -73,6 +77,73 @@ test('main.js nutzt einen absoluten Deadline-Zeitstempel statt eines Tick-Zähle
   // ... und nicht mehr per Tick decrementieren (der alte Tick-Zähler).
   assert.doesNotMatch(mainSource, /appState\.countdown--/);
   assert.doesNotMatch(mainSource, /appState\.countdown\s*-= /);
+});
+
+test('resolveRefreshHealth ist gelb während eines laufenden Abrufs', () => {
+  assert.equal(resolveRefreshHealth({ isLoading: true, hasAttemptedRefresh: true, lastRefreshOk: true }), REFRESH_HEALTH.UPDATING);
+  assert.equal(resolveRefreshHealth({ hasAttemptedRefresh: false }), REFRESH_HEALTH.UPDATING);
+  assert.equal(refreshHealthLabel(REFRESH_HEALTH.UPDATING), 'Aktualisierung läuft');
+});
+
+test('resolveRefreshHealth ist grün nach erfolgreichem Refresh innerhalb des Zeitplans', () => {
+  const now = 20_000;
+  assert.equal(
+    resolveRefreshHealth({
+      isLoading: false,
+      hasAttemptedRefresh: true,
+      lastRefreshOk: true,
+      now,
+      refreshDeadline: now + 15_000,
+      online: true
+    }),
+    REFRESH_HEALTH.OK
+  );
+  assert.equal(refreshHealthLabel(REFRESH_HEALTH.OK), 'Aktualisierung läuft plangerecht');
+});
+
+test('resolveRefreshHealth ist rot bei Fehler, Offline oder überfälligem Refresh', () => {
+  const now = 50_000;
+  assert.equal(
+    resolveRefreshHealth({
+      isLoading: false,
+      hasAttemptedRefresh: true,
+      lastRefreshOk: false,
+      now,
+      refreshDeadline: now + 10_000,
+      online: true
+    }),
+    REFRESH_HEALTH.ERROR
+  );
+  assert.equal(
+    resolveRefreshHealth({
+      isLoading: false,
+      hasAttemptedRefresh: true,
+      lastRefreshOk: true,
+      now,
+      refreshDeadline: now + 10_000,
+      online: false
+    }),
+    REFRESH_HEALTH.ERROR
+  );
+  assert.equal(
+    resolveRefreshHealth({
+      isLoading: false,
+      hasAttemptedRefresh: true,
+      lastRefreshOk: true,
+      now,
+      refreshDeadline: now - REFRESH_STALE_GRACE_MS - 1,
+      online: true
+    }),
+    REFRESH_HEALTH.ERROR
+  );
+  assert.equal(refreshHealthLabel(REFRESH_HEALTH.ERROR), 'Automatische Aktualisierung funktioniert nicht');
+});
+
+test('main.js aktualisiert den sichtbaren Statuspunkt', async () => {
+  const mainSource = await readFile(new URL('../../js/main.js', import.meta.url), 'utf8');
+  assert.match(mainSource, /resolveRefreshHealth\(/);
+  assert.match(mainSource, /updateRefreshStatus\(/);
+  assert.match(mainSource, /id=\"refresh-status\"|getElementById\('refresh-status'\)/);
 });
 
 test('main.js reagiert auf visibilitychange mit sofortigem Refresh und Re-Sync', async () => {

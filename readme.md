@@ -32,6 +32,7 @@ Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen un
 - **Unfälle, Sperrungen & Gefahren** in Echtzeit
 - **Verkehrsstörungen** (Baustellen, Fahrzeuge, Witterung)
 - Zoom-basierte automatische Aktualisierung
+- Statuspunkt neben der Überschrift: grün bei plangerechter Aktualisierung, gelb während des Abrufs, rot bei Ausfall; Stand und Countdown liegen unter **Werkzeuge**
 
 ### 🗺️ Interaktive Karte
 - OpenStreetMap Integration mit Leaflet.js
@@ -334,12 +335,16 @@ verkehr/
 │   ├── editor-core.js     # Editor-Geometrie (Snap, Routing, GeoJSON/WKT)
 │   ├── locale.js          # Lokalisierung, Datumsformat
 │   ├── theme.js           # Dark Mode Toggle
-│   ├── utils.js           # Helper-Funktionen
-│   └── test/              # Tests (nur dev)
+│   └── utils.js           # Helper-Funktionen
 ├── vendor/                # Externe Bibliotheken
 │   ├── leaflet/           # Leaflet.js
 │   ├── markercluster/     # Leaflet.markercluster
 │   └── turf/              # Turf.js
+├── .github/
+│   ├── workflows/         # GitHub-Actions (CI, Deploy)
+│   └── scripts/           # Tests (*.test.mjs)
+├── tests/
+│   └── proxy.test.php     # PHP-Test für den Proxy
 ├── sw.js                  # Service Worker (PWA)
 ├── manifest.json          # PWA Manifest
 ├── proxy.php              # Waze API Proxy
@@ -433,7 +438,8 @@ serverseitig zwischengespeichert. Primär nutzt `roads.php` die offizielle OSM-A
 dies fehl, werden mehrere Overpass-Spiegel parallel abgefragt. Leere oder fehlerhafte
 Antworten werden verworfen und nicht gecacht; Bounding-Boxes werden auf ein
 0,01°-Raster ausgerichtet, damit der Cache beim Verschieben der Karte greift. Der Browser
-versucht bei Proxy-Problemen zusätzlich die Overpass-Spiegel direkt. Der Snap ist ab
+versucht bei Proxy-Problemen zusätzlich die Overpass-Spiegel direkt. Dafür muss
+`connect-src` in der Content-Security-Policy diese Spiegel erlauben. Der Snap ist ab
 Zoomstufe 12 aktiv und lässt sich über **„↻ Straßen“** jederzeit neu laden. Der
 PHP-Server benötigt dafür wie bei `tile.php` und `proxy.php` ausgehende
 HTTPS-Verbindungen; ist kein Dienst erreichbar, bleibt freies Zeichnen ohne Snap

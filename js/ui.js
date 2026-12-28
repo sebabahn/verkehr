@@ -306,6 +306,10 @@ function shouldTriggerNotification(itemData, itemType, areaName, settings = DEFA
 // ================================================
 // Haupt-Render Funktion mit visueller Markierung für "Andere"
 // ================================================
+function detailsSectionKey(categoryName, sectionName) {
+  return `${categoryName}\0${sectionName}`;
+}
+
 function renderUI(categories) {
   const container = document.getElementById('categories-container');
   if (!container) {
@@ -313,9 +317,21 @@ function renderUI(categories) {
     return;
   }
 
+  const listContainer = document.getElementById('list-container');
+  const previousScrollTop = listContainer ? listContainer.scrollTop : 0;
+  const previousDetailsState = new Map();
+
+  container.querySelectorAll('details[data-category][data-section]').forEach((details) => {
+    previousDetailsState.set(
+      detailsSectionKey(details.dataset.category, details.dataset.section),
+      details.open
+    );
+  });
+
   const fragment = document.createDocumentFragment();
 
   const sectionConfig = {
+    'Unfälle': { open: true },
     'Meldungen': { open: true },
     'Staus': { open: true },
     'Sperrungen': { open: false },
@@ -344,12 +360,37 @@ function renderUI(categories) {
       section.classList.add('category-andere');
     }
 
-    const header = document.createElement('div');
-    header.className = 'category-header';
-    header.innerHTML = formatCategoryName(cat.name);
-    section.appendChild(header);
-
+    // Separate accidents to display first
+    const accidentAlerts = cat.items.alerts.filter(a => a.type === 'ACCIDENT');
+    const otherAlerts = cat.items.alerts.filter(a => a.type !== 'ACCIDENT' && a.type !== 'ROAD_CLOSED');
     const realJams = cat.items.jams.filter(jam => jam.level < 5);
+
+    // Die früheren Meldungen klappen über den Bereichsnamen auf und zu.
+    // Unfälle, Stauübersicht und die übrigen Abschnitte bleiben eigene Zeilen.
+    if (otherAlerts.length > 0) {
+      const categoryDetails = document.createElement('details');
+      categoryDetails.className = 'category-details';
+      categoryDetails.dataset.category = cat.name;
+      categoryDetails.dataset.section = 'Meldungen';
+
+      const savedKey = detailsSectionKey(cat.name, 'Meldungen');
+      const isOpen = previousDetailsState.has(savedKey)
+        ? previousDetailsState.get(savedKey)
+        : Boolean(sectionConfig.Meldungen?.open);
+      if (isOpen) categoryDetails.setAttribute('open', '');
+
+      const summary = document.createElement('summary');
+      summary.className = 'category-header';
+      summary.innerHTML = `${formatCategoryName(cat.name)} <span class="item-count">${otherAlerts.length}</span>`;
+      categoryDetails.appendChild(summary);
+      section.appendChild(categoryDetails);
+    } else {
+      const header = document.createElement('div');
+      header.className = 'category-header';
+      header.innerHTML = formatCategoryName(cat.name);
+      section.appendChild(header);
+    }
+
     if (realJams.length > 0) {
       let totalLen = 0, totalDelay = 0, speedSum = 0, speedCount = 0;
       realJams.forEach(j => {
@@ -378,25 +419,35 @@ function renderUI(categories) {
       section.appendChild(summary);
     }
 
+    function appendReportCards(parent, items, builderFn, extraClass = '') {
+      items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = `report-item ${extraClass || getItemColorClass(item)}`;
+        div.innerHTML = builderFn(item);
+        addZoomClickEvent(div, item);
+        parent.appendChild(div);
+      });
+    }
+
     function createDetail(title, items, builderFn, sectionKey, extraClass = '') {
       if (items.length === 0) return null;
 
       const det = document.createElement('details');
-      if (sectionConfig[sectionKey]?.open) det.setAttribute('open', '');
+      det.dataset.category = cat.name;
+      det.dataset.section = sectionKey;
+
+      const savedKey = detailsSectionKey(cat.name, sectionKey);
+      const isOpen = previousDetailsState.has(savedKey)
+        ? previousDetailsState.get(savedKey)
+        : Boolean(sectionConfig[sectionKey]?.open);
+      if (isOpen) det.setAttribute('open', '');
 
       const summaryHTML = sectionKey === 'Sperrungen' ? `<strong>${title}</strong>` : title;
       det.innerHTML = `<summary>${summaryHTML}</summary>`;
 
       const content = document.createElement('div');
       content.className = `details-content ${extraClass}`;
-
-      items.forEach(item => {
-        const div = document.createElement('div');
-        div.className = `report-item ${extraClass || getItemColorClass(item)}`;
-        div.innerHTML = builderFn(item);
-        addZoomClickEvent(div, item);
-        content.appendChild(div);
-      });
+      appendReportCards(content, items, builderFn, extraClass);
 
       det.appendChild(content);
       return det;
@@ -410,15 +461,16 @@ function renderUI(categories) {
       return 'color-purple';
     }
 
-    // Separate accidents to display first
-    const accidentAlerts = cat.items.alerts.filter(a => a.type === 'ACCIDENT');
-    const otherAlerts = cat.items.alerts.filter(a => a.type !== 'ACCIDENT' && a.type !== 'ROAD_CLOSED');
-
-    const accidentsDetail = createDetail(`Unfälle (${accidentAlerts.length})`, accidentAlerts, buildAlertContent, 'Meldungen', 'accident-section');
+    const accidentsDetail = createDetail(`Unfälle (${accidentAlerts.length})`, accidentAlerts, buildAlertContent, 'Unfälle', 'accident-section');
     if (accidentsDetail) section.appendChild(accidentsDetail);
 
-    const alertsDetail = createDetail(`Meldungen (${otherAlerts.length})`, otherAlerts, buildAlertContent, 'Meldungen');
-    if (alertsDetail) section.appendChild(alertsDetail);
+    if (otherAlerts.length > 0) {
+      const reports = document.createElement('div');
+      reports.className = 'category-reports details-content';
+      appendReportCards(reports, otherAlerts, buildAlertContent);
+      section.appendChild(reports);
+    }
+
     const stausDetail = createDetail(`Staus (${realJams.length})`, realJams, buildJamContent, 'Staus');
     if (stausDetail) section.appendChild(stausDetail);
 
@@ -441,8 +493,11 @@ function renderUI(categories) {
     fragment.appendChild(section);
   });
 
-  container.innerHTML = '';
-  container.appendChild(fragment);
+  container.replaceChildren(fragment);
+
+  if (listContainer) {
+    listContainer.scrollTop = previousScrollTop;
+  }
 
   console.log(`✅ renderUI fertig – ${rendered} Kategorien angezeigt`);
 }

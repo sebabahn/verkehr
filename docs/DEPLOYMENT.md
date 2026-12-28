@@ -53,6 +53,7 @@ Alle folgenden Dateien müssen im DocumentRoot liegen:
 ✅ tile.php (Karten-Tiles)
 ✅ assets/ (Icons)
 ✅ vendor/ (Leaflet, Turf, MarkerCluster)
+✅ .htaccess (Cache- und Security-Header, Framing für AMweb)
 ```
 
 ---
@@ -590,7 +591,17 @@ if ('serviceWorker' in navigator) {
 **Lösung:**
 - Alle URLs auf HTTPS umstellen
 - Relative Pfade verwenden
-- `Content-Security-Policy` prüfen
+- `Content-Security-Policy` prüfen: `connect-src` muss `'self'` sowie die Overpass-Spiegel des Editors enthalten (`https://overpass.kumi.systems`, `https://overpass-api.de`, `https://overpass.private.coffee`), sonst schlägt der Straßen-Snap-Fallback fehl, wenn `roads.php` keine Wege liefert
+- `script-src` muss `'self'` und `https://storage.googleapis.com` enthalten, sonst lädt der Service Worker Workbox nicht und die Registrierung aus `js/sw-register.js` bleibt wirkungslos
+
+### Problem 5: Seite lädt nicht in Alamos AMweb
+
+AMweb bindet die Verkehrsansicht als iframe ein. `X-Frame-Options: DENY` oder `SAMEORIGIN` verhindert das Laden. Die `.htaccess` setzt deshalb kein `X-Frame-Options` und erlaubt Framing über `frame-ancestors *`.
+
+**Lösung:**
+1. Response-Header der Live-Seite prüfen (`X-Frame-Options` darf nicht `DENY`/`SAMEORIGIN` sein)
+2. CSP muss `frame-ancestors *` enthalten
+3. Nach Header-Änderungen den AMweb-Browser-Cache leeren und das Widget neu laden
 
 ---
 

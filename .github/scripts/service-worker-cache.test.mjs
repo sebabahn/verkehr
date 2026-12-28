@@ -96,7 +96,8 @@ test('revalidiert App-Dateien und trennt den Cache externer Ressourcen', () => {
   const [phpRoute, appRoute, externalRoute] = routes;
   const request = (destination, href) => ({ request: { destination }, url: new URL(href) });
 
-  assert.equal(precacheCalls, 1);
+  assert.equal(precacheCalls, 0); // sw.js pflegt den Cache selbst und ruft die Workbox-Precaching-API nicht auf
+  assert.equal(routes.length, 3);
   assert.match(cacheDetails.suffix, /^v[1-9]\d*$/);
   assert.equal(appRoute.strategy.options.cacheName, `feuerwehr-verkehr-static-${cacheDetails.suffix}`);
   assert.equal(externalRoute.strategy.options.cacheName, `feuerwehr-verkehr-external-${cacheDetails.suffix}`);
@@ -113,16 +114,24 @@ test('revalidiert App-Dateien und trennt den Cache externer Ressourcen', () => {
 
 test('entfernt alte App-Caches, aber behält aktuelle und fremde Caches', async () => {
   const { activateHandler, deletedCaches, cacheNames, cacheDetails } = loadServiceWorker();
+  // Nur Caches mit dem App-Präfix werden entfernt – und nur wenn sie nicht mehr
+  // zur aktuellen CACHE_VERSION gehören.
   cacheNames.push(
     `feuerwehr-verkehr-static-${cacheDetails.suffix}`,
-    `feuerwehr-verkehr-external-${cacheDetails.suffix}`
+    `feuerwehr-verkehr-external-${cacheDetails.suffix}`,
+    `feuerwehr-verkehr-runtime-${cacheDetails.suffix}`
   );
   let activation;
 
   activateHandler({ waitUntil: promise => { activation = promise; } });
   await activation;
 
-  assert.deepEqual(deletedCaches, ['static-assets', 'feuerwehr-verkehr-precache-v5']);
+  // 'static-assets' und 'unrelated-cache' tragen das Präfix nicht und bleiben erhalten,
+  // ebenso die zur laufenden Version gehörigen Caches. Nur die veraltete v5 fliegt raus.
+  assert.deepEqual(deletedCaches, ['feuerwehr-verkehr-precache-v5']);
+  assert.equal(cacheNames.includes('static-assets'), true);
+  assert.equal(cacheNames.includes('unrelated-cache'), true);
+  assert.equal(cacheNames.includes(`feuerwehr-verkehr-static-${cacheDetails.suffix}`), true);
 });
 
 test('legt den App-Shell-Cache für den Offline-Start an und nutzt index.html als Fallback', async () => {
