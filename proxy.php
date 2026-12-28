@@ -1,6 +1,18 @@
 <?php
 // proxy.php - Erweiterter Waze JSON-Proxy für Feuerwehr-Dashboard
 
+require_once __DIR__ . '/rate-limit.php';
+
+// Rate Limiting pro IP, damit ein einzelner Client die Upstream-Waze-API nicht
+// fluten kann. Über Umgebungsvariablen anpassbar (siehe .env.example).
+$rateLimitMax = (int) rateLimitEnvInt('RATE_LIMIT_MAX_REQUESTS', 120);
+$rateLimitWindow = (int) rateLimitEnvInt('RATE_LIMIT_WINDOW_SECONDS', 300);
+$clientKey = rateLimitClientKey($_SERVER['REMOTE_ADDR'] ?? '', 'waze-proxy');
+$limitResult = rateLimitCheck('waze-proxy', $rateLimitMax, $rateLimitWindow, $clientKey);
+if (!$limitResult['allowed']) {
+    rateLimitRespond($limitResult, 'Rate-Limit überschritten. Bitte später erneut versuchen.');
+}
+
 header('Content-Type: application/json; charset=utf-8');
 
 // CORS Whitelist - nur spezifische vertraute Domains erlauben

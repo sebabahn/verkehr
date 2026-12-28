@@ -487,13 +487,24 @@ if (isset($_SERVER['HTTP_ORIGIN']) && in_array($_SERVER['HTTP_ORIGIN'], $allowed
 
 ### Rate Limiting
 
-```nginx
-# Nginx Rate Limiting
-limit_req_zone $binary_remote_addr zone=api:10m rate=10r/s;
+`proxy.php` begrenzt Anfragen pro Client über ein Zeitfenster in `rate-limit.php`
+(siehe `.env.example` für die Konfiguration):
 
-location /proxy.php {
-    limit_req zone=api burst=20 nodelay;
-    # ... rest
+| Variable | Bedeutung | Default |
+|---|---|---|
+| `RATE_LIMIT_MAX_REQUESTS` | Maximale Requests pro Zeitfenster | `120` |
+| `RATE_LIMIT_WINDOW_SECONDS` | Länge des Zeitfensters | `300` |
+| `RATE_LIMIT_SECRET_KEY` | Server-seitiger Secret für den Client-Key | (entfällt) |
+
+Der Client-Key ist ein HMAC aus IP-Endpunkt und Secret; die rohe IP wird nicht
+auf der Platte gespeichert. Bei Überschreitung antwortet `proxy.php` mit HTTP `429`
+und `Retry-After`-Header:
+
+```json
+{
+  "error": "rate_limit_exceeded",
+  "message": "Rate-Limit überschritten. Bitte später erneut versuchen.",
+  "retryAfter": 246
 }
 ```
 
