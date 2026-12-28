@@ -14,6 +14,17 @@ function ntfySend(string $topic, string $title, string $message, string $priorit
     }
 
     $server = ntfyGetEnv('NTFY_SERVER', 'https://ntfy.sh');
+    if ($server === null || $server === '') {
+        error_log('ntfy-Versand: NTFY_SERVER nicht gesetzt');
+
+        return false;
+    }
+    if (!preg_match('#^https?://#i', $server)) {
+        error_log('ntfy-Versand: NTFY_SERVER muss eine HTTP(S)-URL sein');
+
+        return false;
+    }
+
     $server = rtrim($server, '/');
     $url = $server . '/' . rawurlencode($topic);
 
@@ -31,6 +42,7 @@ function ntfySend(string $topic, string $title, string $message, string $priorit
             'content' => '',
             'timeout' => 10,
             'ignore_errors' => true,
+            'follow_location' => 0,
         ],
     ]);
 
@@ -54,8 +66,8 @@ function ntfySanitizeHeader(string $value): string
 function ntfyGetEnv(string $key, ?string $default = null): ?string
 {
     $value = getenv($key);
-    if (is_string($value) && $value !== '') {
-        return $value;
+    if (is_string($value) && trim($value) !== '') {
+        return ntfyTrimEnvValue($value);
     }
 
     $envFile = dirname(__DIR__) . '/.env';
@@ -63,17 +75,24 @@ function ntfyGetEnv(string $key, ?string $default = null): ?string
         return $default;
     }
 
-    foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+    foreach (file($envFile, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+        $line = rtrim($line, "\r");
         if (str_starts_with(trim($line), '#') || !str_contains($line, '=')) {
             continue;
         }
         [$envKey, $envValue] = explode('=', $line, 2);
         if (trim($envKey) === $key) {
-            return trim($envValue, " \t\"'");
+            $trimmed = ntfyTrimEnvValue($envValue);
+            return $trimmed === '' ? $default : $trimmed;
         }
     }
 
     return $default;
+}
+
+function ntfyTrimEnvValue(string $value): string
+{
+    return trim($value, " \t\"'\r\n");
 }
 
 /**
@@ -81,11 +100,12 @@ function ntfyGetEnv(string $key, ?string $default = null): ?string
  */
 function ntfyLastHttpStatus(array $headerLines): int
 {
+    $status = 0;
     foreach ($headerLines as $line) {
         if (preg_match('#^HTTP/\d\.\d\s+(\d{3})#', $line, $matches)) {
-            return (int) $matches[1];
+            $status = (int) $matches[1];
         }
     }
 
-    return 0;
+    return $status;
 }

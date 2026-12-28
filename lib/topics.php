@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+const TOPIC_MAX_LENGTH = 64;
+
 /**
  * Erzeugt einen deterministischen, URL-sicheren Topic-Slug aus dem Bereichsnamen.
  */
@@ -16,13 +18,19 @@ function topicSlugFromAreaName(string $areaName): string
         $slug = 'unbenannt';
     }
 
-    return 'verkehr-' . $slug;
+    $topic = 'verkehr-' . $slug;
+    if (strlen($topic) > TOPIC_MAX_LENGTH) {
+        $topic = substr($topic, 0, TOPIC_MAX_LENGTH);
+        $topic = rtrim($topic, '-');
+    }
+
+    return $topic;
 }
 
 function canonicalAreaName(string $name): string
 {
     $value = trim($name);
-    $value = mb_strtolower($value, 'UTF-8');
+    $value = strtolower($value);
     $value = preg_replace('/\s*(?:->|→|–|—|-)\s*/u', ' ', $value) ?? $value;
     $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
 
