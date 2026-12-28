@@ -345,7 +345,7 @@ function hideBackButton() {
 }
 
 // Warte auf Map
-function waitForMap(callback, maxAttempts = 50) {
+function waitForMap(callback, maxAttempts = 150) {
   let attempts = 0;
   const check = setInterval(() => {
     attempts++;
@@ -357,6 +357,11 @@ function waitForMap(callback, maxAttempts = 50) {
     } else if (attempts >= maxAttempts) {
       clearInterval(check);
       console.error("❌ Leaflet Map konnte nicht gefunden werden.");
+      if (window.__areasConfigLoadError) {
+        showAreasConfigError(
+          window.__areasConfigLoadError?.message || 'areas-Konfiguration konnte nicht geladen werden'
+        );
+      }
     }
   }, 80);
 }
@@ -705,6 +710,12 @@ function showAreasConfigError(message) {
 
 // Initialisierung
 async function initApp() {
+  if (window.__areasConfigLoadError) {
+    const message = window.__areasConfigLoadError?.message || 'areas-Konfiguration konnte nicht geladen werden';
+    showAreasConfigError(message);
+    return;
+  }
+
   try {
     await loadAreasConfig();
   } catch (error) {

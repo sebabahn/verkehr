@@ -147,6 +147,7 @@ test('legt den App-Shell-Cache für den Offline-Start an und nutzt index.html al
   assert.match(cacheDetails.suffix, /^v[1-9]\d*$/);
   assert.ok(cachedUrls.has('https://production.example/verkehr/index.html'));
   assert.ok(cachedUrls.has('https://production.example/verkehr/js/app.js?v=9'));
+  assert.ok(cachedUrls.has('https://production.example/verkehr/config/areas.json'));
   assert.ok(cachedUrls.has('https://production.example/verkehr/vendor/turf/geometry.js'));
   assert.ok(cachedUrls.has('https://production.example/verkehr/css/design.css'));
   assert.ok(cachedUrls.has('https://production.example/verkehr/assets/stau.png'));
