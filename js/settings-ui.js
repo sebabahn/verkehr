@@ -342,8 +342,8 @@ export function initWarningSettingsUI({ onChange } = {}) {
     setExportStatus('');
     modal.hidden = false;
     openBtn.setAttribute('aria-expanded', 'true');
-    const firstInput = form.querySelector('input');
-    if (firstInput) firstInput.focus();
+    const firstMethod = form.querySelector('input[name="method"]:not([disabled])');
+    if (firstMethod) firstMethod.focus();
   };
 
   const close = () => {
@@ -379,8 +379,6 @@ export function initWarningSettingsUI({ onChange } = {}) {
     resetBtn.addEventListener('click', () => {
       const defaults = resetWarningSettings();
       applyWarningSettingsToForm(form, defaults);
-      resetCoverageSettings();
-      applyCoverageSettingsToForm(form, getCoverageSettings());
       notifyChange(defaults);
       setExportStatus('');
     });

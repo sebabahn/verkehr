@@ -36,7 +36,7 @@ function defaultAreaFor(areaName) {
   const notifications = category?.notifications ?? {};
   return {
     alerts: [...(notifications.alerts ?? [])],
-    weather: false,
+    weather: notifications.weather === true,
     jams: [...(notifications.jams ?? [])],
     irregularities: [...(notifications.irregularities ?? [])]
   };

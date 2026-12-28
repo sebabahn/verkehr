@@ -14,8 +14,7 @@ export function getWarningAreaNames() {
   return Object.freeze([...new Set(rawCategories.map(category => category.name))]);
 }
 
-/** @deprecated Nutze getWarningAreaNames() nach loadAreasConfig() */
-export const WARNING_AREA_NAMES = getWarningAreaNames();
+const LEGACY_WARNING_SETTINGS_KEY = 'warningSettings';
 
 const DEFAULT_NOTIFICATION_METHODS = Object.freeze({
   sound: true,
@@ -33,21 +32,41 @@ function cloneAreaSettings(area) {
   };
 }
 
+const FALLBACK_AREA_NOTIFICATIONS = Object.freeze({
+  alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
+  weather: false,
+  jams: Object.freeze([3, 4, 5]),
+  irregularities: Object.freeze([])
+});
+
 function areaSettingsFromNotifications(notifications) {
   const source = notifications && typeof notifications === 'object' ? notifications : {};
+  const hasAlerts = Object.prototype.hasOwnProperty.call(source, 'alerts');
+  const hasJams = Object.prototype.hasOwnProperty.call(source, 'jams');
+  const hasIrregularities = Object.prototype.hasOwnProperty.call(source, 'irregularities');
+
   const alerts = Array.isArray(source.alerts)
     ? source.alerts.filter(value => ALERT_TRIGGER_TYPES.includes(value))
-    : [];
+    : hasAlerts
+      ? []
+      : [...FALLBACK_AREA_NOTIFICATIONS.alerts];
   const jams = Array.isArray(source.jams)
     ? source.jams.map(Number).filter(value => JAM_LEVEL_OPTIONS.includes(value))
-    : [];
+    : hasJams
+      ? []
+      : [...FALLBACK_AREA_NOTIFICATIONS.jams];
   const irregularities = Array.isArray(source.irregularities)
-  ? source.irregularities.map(value => String(value))
-    : [];
+    ? source.irregularities.map(value => String(value))
+    : hasIrregularities
+      ? []
+      : [...FALLBACK_AREA_NOTIFICATIONS.irregularities];
+  const weather = typeof source.weather === 'boolean'
+    ? source.weather
+    : FALLBACK_AREA_NOTIFICATIONS.weather;
 
   return {
     alerts,
-    weather: false,
+    weather,
     jams,
     irregularities
   };
@@ -75,6 +94,13 @@ function loadStoredMethods() {
     const stored = localStorage.getItem(WARNING_METHODS_STORAGE_KEY);
     if (stored) {
       return normalizeMethods(JSON.parse(stored));
+    }
+    const legacy = localStorage.getItem(LEGACY_WARNING_SETTINGS_KEY);
+    if (legacy) {
+      const parsed = JSON.parse(legacy);
+      if (parsed?.methods) {
+        return normalizeMethods(parsed.methods);
+      }
     }
   } catch (error) {
     console.warn('Benachrichtigungs-Methoden konnten nicht gelesen werden:', error);
@@ -212,10 +238,16 @@ export async function copyWarningSettingsToClipboard(settings) {
   throw error;
 }
 
-function defaultWarningSettingsSnapshot() {
+export function getDefaultWarningSettings() {
   return normalizeWarningSettings(null);
 }
 
-// Abwärtskompatibilität für bestehende Imports/Tests (ohne localStorage-Zugriff beim Import)
-export const DEFAULT_WARNING_SETTINGS = defaultWarningSettingsSnapshot();
+/** @deprecated Nutze getWarningAreaNames() – nach loadAreasConfig() aktuell */
+export const WARNING_AREA_NAMES = getWarningAreaNames();
+
+/**
+ * Abwärtskompatibilität: in Node mit vorab geladener Config gültig; im Browser nach
+ * loadAreasConfig() getDefaultWarningSettings() oder getWarningSettings() nutzen.
+ */
+export const DEFAULT_WARNING_SETTINGS = getDefaultWarningSettings();
 export const WARNING_SETTINGS_STORAGE_KEY = WARNING_METHODS_STORAGE_KEY;
