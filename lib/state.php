@@ -45,7 +45,28 @@ function stateIsNew(string $id): bool
  */
 function stateTryClaim(string $id): bool
 {
-    return stateMarkSeen($id);
+    $id = trim($id);
+    if ($id === '') {
+        return false;
+    }
+
+    $handle = stateOpenLockedFile(stateStoragePath());
+    if ($handle === false) {
+        return false;
+    }
+
+    $seen = stateReadSeen($handle);
+    if (in_array($id, $seen, true)) {
+        stateUnlock($handle);
+
+        return false;
+    }
+
+    $seen[] = $id;
+    $ok = stateWriteSeen($handle, $seen);
+    stateUnlock($handle);
+
+    return $ok;
 }
 
 function stateReleaseClaim(string $id): bool
