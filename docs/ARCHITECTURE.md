@@ -423,7 +423,7 @@ WAZE_API_URL=https://www.waze.com/row-partnerhub-api/partners/{PARTNER_ID}/waze-
 
 ### Security-Header und AMweb
 
-Apache setzt die Header in `.htaccess`. Die CSP erlaubt eigene Skripte, das Workbox-CDN des Service Workers, Waze/Overpass-Verbindungen und OpenStreetMap-Bilder. `frame-ancestors *` lässt die Einbettung in Alamos AMweb zu. `X-Frame-Options: DENY` darf nicht gesetzt werden, weil AMweb die Seite als iframe lädt.
+Apache setzt die Header in `.htaccess`. Die globale CSP erlaubt nur eigene Skripte (`script-src 'self'`), Waze/Overpass-Verbindungen und OpenStreetMap-Bilder. `sw.js` erhält eine eigene CSP, die in `script-src` zusätzlich das Workbox-CDN `https://storage.googleapis.com` erlaubt und sonst der globalen Policy entspricht; für einen Service Worker gilt die CSP seiner eigenen Skript-Antwort, nicht die der Seite. `frame-ancestors *` lässt die Einbettung in Alamos AMweb zu. `X-Frame-Options: DENY` darf nicht gesetzt werden, weil AMweb die Seite als iframe lädt.
 
 ### CORS-Handling
 
