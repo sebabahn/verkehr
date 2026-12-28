@@ -111,3 +111,18 @@ test('Service Worker wird über eine externe Datei registriert', async () => {
   assert.doesNotMatch(html, /<script>\s*if \('serviceWorker'/);
   assert.match(swRegister, /navigator\.serviceWorker\.register\('sw\.js'\)/);
 });
+
+test('.htaccess erzwingt HTTPS und setzt HSTS (Issue #10)', async () => {
+  const content = await readFile(htaccessUrl, 'utf8');
+  
+  // HTTPS-Umleitung
+  assert.ok(content.includes('RewriteEngine On'), 'RewriteEngine fehlt');
+  assert.ok(content.includes('RewriteCond %{HTTPS} !=on'), 'HTTPS-Bedingung fehlt');
+  assert.ok(content.includes('RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]'), 'HTTPS-Redirect-Regel fehlt');
+  
+  // HSTS-Header
+  assert.ok(
+    content.includes('Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"'),
+    'HSTS-Header fehlt'
+  );
+});
