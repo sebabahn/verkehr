@@ -58,7 +58,9 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 | Modul | Datei | Verantwortung | Abhängigkeiten |
 |-------|-------|---------------|----------------|
 | `app.js` | `js/app.js` | Haupt-Entry Point | map, theme, main |
-| `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung, Statuspunkt der Aktualisierung | data, ui, geometry, locale, settings, settings-ui, utils, refresh |
+| `sw-register.js` | `js/sw-register.js` | Service-Worker-Registrierung (externe Datei wegen CSP) | - |
+| `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung, Statuspunkt der Aktualisierung | data, ui, geometry, locale, settings, settings-ui, utils, refresh, fetch-helper |
+| `fetch-helper.js` | `js/fetch-helper.js` | Fetch mit Status- und JSON-Prüfung | - |
 | `map.js` | `js/map.js` | Leaflet Map mit direkten OpenStreetMap-Kacheln (Dark Mode per CSS-Filter auf `.leaflet-tile`, kein API-Key), Markers, Abschnittslinien-Toggle (standardmäßig ausgeblendet, Schaltfläche in der eingeklappten Leiste Werkzeuge) | Leaflet, Turf |
 | `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification`, zentraler `escapeHtml`-Helper (XSS-Schutz) | data, geometry, locale, settings |
 | `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage, Export | - |
@@ -78,7 +80,7 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 ```
 1. index.html lädt
    │
-   ├─► sw.js (Service Worker)
+   ├─► sw.js (Service Worker, Registrierung über js/sw-register.js)
    ├─► manifest.json (PWA)
    └─► js/app.js
          │
@@ -418,6 +420,10 @@ WAZE_API_URL=https://www.waze.com/row-partnerhub-api/partners/{PARTNER_ID}/waze-
   ]
 }
 ```
+
+### Security-Header und AMweb
+
+Apache setzt die Header in `.htaccess`. Die CSP erlaubt eigene Skripte, das Workbox-CDN des Service Workers, Waze/Overpass-Verbindungen und OpenStreetMap-Bilder. `frame-ancestors *` lässt die Einbettung in Alamos AMweb zu. `X-Frame-Options: DENY` darf nicht gesetzt werden, weil AMweb die Seite als iframe lädt.
 
 ### CORS-Handling
 

@@ -5,7 +5,7 @@
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox-sw.js');
 
 const APP_CACHE_PREFIX = 'feuerwehr-verkehr';
-const CACHE_VERSION = 'v18';
+const CACHE_VERSION = 'v19';
 const STATIC_CACHE_NAME = `${APP_CACHE_PREFIX}-static-${CACHE_VERSION}`;
 const EXTERNAL_CACHE_NAME = `${APP_CACHE_PREFIX}-external-${CACHE_VERSION}`;
 const APP_SHELL_FILES = [
@@ -41,7 +41,9 @@ const APP_SHELL_FILES = [
   'vendor/leaflet/leaflet.js',
   'vendor/markercluster/leaflet.markercluster.js',
   'js/app.js?v=9',
+  'js/sw-register.js',
   'js/main.js',
+  'js/fetch-helper.js',
   'js/refresh.js',
   'js/map.js',
   'js/data.js',

@@ -85,15 +85,7 @@
   <script defer src="vendor/leaflet/leaflet.js"></script>
   <script defer src="vendor/markercluster/leaflet.markercluster.js"></script>
   <script type="module" src="js/app.js?v=9"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js')
-          .then(reg => console.log('✅ Service Worker registriert', reg.scope))
-          .catch(err => console.log('❌ Service Worker Registrierung fehlgeschlagen', err));
-      });
-    }
-  </script>
+  <script defer src="js/sw-register.js"></script>
 </body>
 
 </html>
