@@ -1,0 +1,7 @@
+{
+  "install": "pnpm install --frozen-lockfile",
+  "start": "sudo service docker start",
+  "terminals": [
+    { "name": "Web", "command": "pnpm dev" }
+  ]
+}
