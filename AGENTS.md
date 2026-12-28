@@ -85,6 +85,8 @@ npm run format
 
 Node >= 20. Lokaler Start: `php -S 127.0.0.1:8000`.
 
+Cloud-Agent-Umgebung: `.cursor/environment.json` installiert `php-cli` und `npm ci` über `.cursor/install.sh`. Beim Start läuft das Dashboard unter Port 8000 (`.cursor/start.sh`).
+
 ## Standards
 
 - Kleine, reviewbare Änderungen. Ein klares Thema pro PR.
