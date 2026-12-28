@@ -68,12 +68,7 @@ function stateMarkSeen(string $id): bool
 
 function stateStoragePath(): string
 {
-    $dir = dirname(__DIR__) . '/data';
-    if (!is_dir($dir) && @mkdir($dir, 0770, true) === false && !is_dir($dir)) {
-        $dir = sys_get_temp_dir();
-    }
-
-    return $dir . '/verkehr_' . STATE_STORAGE_FILE;
+    return sys_get_temp_dir() . '/verkehr_' . STATE_STORAGE_FILE;
 }
 
 /**
