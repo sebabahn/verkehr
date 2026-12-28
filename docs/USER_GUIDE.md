@@ -371,6 +371,10 @@ localStorage.clear();
 
 ## 🐛 Häufige Probleme
 
+### Problem: Seite lädt nicht in Alamos AMweb
+
+Die Verkehrsansicht wird in AMweb als eingebettete Webseite angezeigt. Wenn das Widget leer bleibt, die Live-Seite aber im normalen Browser funktioniert, blockieren meist Framing-Header die Einbettung. Nach einem Deployment den AMweb-Cache leeren und das Widget neu laden.
+
 ### Problem: Keine Daten angezeigt
 
 **Ursachen:**
