@@ -248,7 +248,7 @@ test('main.js zeigt #status beim ersten Laden, nicht bei späteren Refreshes', a
   };
 
   try {
-    await import('../../js/main.js');
+    const { refreshTrafficData } = await import('../../js/main.js');
 
     const statusEl = document.getElementById('status');
     const lastUpdated = document.getElementById('last-updated');
@@ -266,7 +266,7 @@ test('main.js zeigt #status beim ersten Laden, nicht bei späteren Refreshes', a
     assert.equal(getClusterOptions()?.chunkedLoading, false, 'Cluster laden Marker synchron');
 
     fetchGate = new Promise(resolve => { releaseFetch = resolve; });
-    const secondRefresh = window.refreshTrafficData();
+    const secondRefresh = refreshTrafficData();
     await new Promise(resolve => setTimeout(resolve, 40));
     assert.equal(statusEl.style.display, 'none', 'spätere Refreshes zeigen #status nicht erneut');
     assert.equal(refreshStatus.dataset.state, 'updating', 'während eines späteren Refreshs ist der Statuspunkt gelb');
