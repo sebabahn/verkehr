@@ -372,7 +372,10 @@ async function sendTestAlarmPush() {
       data = null;
     }
     if (response.status === 403) {
-      clearStoredTestAlarmSecret();
+      // Ein späterer Fehlversuch darf einen inzwischen gespeicherten anderen Schlüssel nicht löschen.
+      if (readStoredTestAlarmSecret() === secret) {
+        clearStoredTestAlarmSecret();
+      }
     } else if (response.ok && data?.ok) {
       storeTestAlarmSecret(secret);
     }
@@ -386,20 +389,32 @@ async function sendTestAlarmPush() {
   }
 }
 
+let testAlarmInFlight = false;
+
 async function triggerTestAlarm() {
-  console.log("🧪 Testalarm ausgelöst (3x Piep + visueller Alarm + ntfy)");
+  if (testAlarmInFlight) return;
+  testAlarmInFlight = true;
+  const testBtn = document.getElementById('test-alarm');
+  if (testBtn) testBtn.disabled = true;
 
-  const testItem = {
-    type: "ACCIDENT",
-    street: "Teststrecke A3",
-    city: "Oberndorf",
-    pubMillis: Date.now(),
-    id: "test-" + Date.now()
-  };
+  try {
+    console.log("🧪 Testalarm ausgelöst (3x Piep + visueller Alarm + ntfy)");
 
-  appState.userHasInteracted = true;
-  triggerImportantAlert(testItem, 'alerts', "🧪 TESTALARM – Feuerwehr Oberndorf");
-  await sendTestAlarmPush();
+    const testItem = {
+      type: "ACCIDENT",
+      street: "Teststrecke A3",
+      city: "Oberndorf",
+      pubMillis: Date.now(),
+      id: "test-" + Date.now()
+    };
+
+    appState.userHasInteracted = true;
+    triggerImportantAlert(testItem, 'alerts', "🧪 TESTALARM – Feuerwehr Oberndorf");
+    await sendTestAlarmPush();
+  } finally {
+    testAlarmInFlight = false;
+    if (testBtn) testBtn.disabled = false;
+  }
 }
 
 // View Toggle + fixer Zurück-Button

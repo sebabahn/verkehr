@@ -111,6 +111,7 @@ Für die ntfy-Nachricht fragt das Dashboard beim ersten Mal nach dem Testalarm-S
 Diesen Wert setzt der Betrieb auf dem Server; er steht nicht in der App.
 Der Schlüssel wird erst nach einem erfolgreichen Versand lokal gespeichert.
 Ein falscher oder nicht sendbarer Schlüssel wird verworfen und beim nächsten Klick erneut abgefragt.
+Während ein Testalarm läuft, bleibt der Button gesperrt, damit ein zweiter Klick den gespeicherten Schlüssel nicht überschreibt.
 Web Push an die PWA ist auf diesem Stand noch nicht verfügbar.
 
 ### 📱 Karte vergrößern

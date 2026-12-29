@@ -109,6 +109,8 @@ test('Testalarm-Button ruft den ntfy-Endpunkt einmal auf', async () => {
   assert.match(mainJs, /X-Test-Alarm-Secret/);
   assert.match(mainJs, /isSendableTestAlarmSecret/);
   assert.match(mainJs, /storeTestAlarmSecret\(secret\)/);
+  assert.match(mainJs, /if \(testAlarmInFlight\) return;/);
+  assert.match(mainJs, /readStoredTestAlarmSecret\(\) === secret/);
   assert.doesNotMatch(mainJs, /if \(secret\) storeTestAlarmSecret\(secret\)/);
   assert.doesNotMatch(mainJs, /TEST_ALARM_SECRET\s*=\s*['"][^'"]+['"]/);
   const sendFn = mainJs.slice(mainJs.indexOf('async function sendTestAlarmPush'));
