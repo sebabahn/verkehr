@@ -615,13 +615,17 @@ function toCompactWKT(feature) {
 
 function normalizeCategoryNotifications(notifications, fallback) {
   if (!notifications || typeof notifications !== 'object') {
-    return {
+    const defaults = {
       alerts: [...fallback.alerts],
       jams: [...fallback.jams],
       irregularities: [...fallback.irregularities]
     };
+    if (typeof fallback.weather === 'boolean') {
+      defaults.weather = fallback.weather;
+    }
+    return defaults;
   }
-  return {
+  const normalized = {
     alerts: Array.isArray(notifications.alerts)
       ? notifications.alerts.map(value => String(value))
       : [...fallback.alerts],
@@ -632,6 +636,12 @@ function normalizeCategoryNotifications(notifications, fallback) {
       ? notifications.irregularities.map(value => String(value))
       : [...fallback.irregularities]
   };
+  if (typeof notifications.weather === 'boolean') {
+    normalized.weather = notifications.weather;
+  } else if (typeof fallback.weather === 'boolean') {
+    normalized.weather = fallback.weather;
+  }
+  return normalized;
 }
 
 function findExistingCategory(feature, existingCategories) {
@@ -644,10 +654,10 @@ function findExistingCategory(feature, existingCategories) {
   return list.find(category => category && category.name === feature.name) || null;
 }
 
-export function serializeRawCategories(features, existingCategories = []) {
+export function serializeAreasConfig(features, existingCategories = [], bigPolygonWKT = '') {
   const validFeatures = (features || []).filter(isValidFeature);
   const existingList = Array.isArray(existingCategories) ? existingCategories : [];
-  const entries = validFeatures.map(feature => {
+  const areas = validFeatures.map(feature => {
     const existing = findExistingCategory(feature, existingList);
     return {
       name: feature.name || 'Unbenannt',
@@ -658,28 +668,18 @@ export function serializeRawCategories(features, existingCategories = []) {
   });
 
   const andere = existingList.find(category => category && category.name === 'Andere');
-  entries.push({
+  areas.push({
     name: 'Andere',
     wkt: String(andere?.wkt || FALLBACK_ANDERE_WKT),
     priority: normalizePriority(andere?.priority),
     notifications: normalizeCategoryNotifications(andere?.notifications, EMPTY_NOTIFICATIONS)
   });
 
-  const lines = [];
-  entries.forEach((entry, index) => {
-    lines.push(index === 0 ? 'export const rawCategories = [{' : '}, {');
-    lines.push(`    name: ${JSON.stringify(entry.name)},`);
-    lines.push(`    wkt: ${JSON.stringify(entry.wkt)},`);
-    lines.push(`    priority: ${entry.priority},`);
-    lines.push('    notifications: {');
-    lines.push(`        alerts: [${entry.notifications.alerts.map(value => JSON.stringify(value)).join(', ')}],`);
-    lines.push(`        jams: [${entry.notifications.jams.join(', ')}],`);
-    lines.push(`        irregularities: [${entry.notifications.irregularities.map(value => JSON.stringify(value)).join(', ')}]`);
-    lines.push('    }');
-  });
-  lines.push('}];');
+  const polygonWkt = typeof bigPolygonWKT === 'string' && bigPolygonWKT.trim() !== ''
+    ? bigPolygonWKT
+    : String(andere?.wkt || FALLBACK_ANDERE_WKT);
 
-  return lines.join('\n');
+  return `${JSON.stringify({ bigPolygonWKT: polygonWkt, areas }, null, 2)}\n`;
 }
 
 export function buildBaseFeaturesFromCategories(categories, parseWkt, palette = COLOR_PALETTE) {

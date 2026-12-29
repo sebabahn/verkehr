@@ -76,14 +76,14 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen und Linien (
 
 - Aufruf über `editor.html` oder die Schaltfläche „✏️ Karten-Editor“ in der eingeklappten Leiste **Werkzeuge**; der frühere separate „Editieren“-Modus auf der Karte ist darin aufgegangen
 - Übersichtliche Sidebar: Breite zwischen Liste und Karte frei ziehbar (Doppelklick setzt zurück), Liste nach Name und Typ filterbar (Tastenkürzel `/`), Hilfe einklappbar
-- Die bestehenden Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind direkt im Editor bearbeitbar; die Verkehrskarte zeigt ausschließlich die Konfiguration aus `js/data.js`
+- Die bestehenden Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind direkt im Editor bearbeitbar; die Verkehrskarte zeigt ausschließlich die Konfiguration aus `config/areas.json`
 - Linien und Polygone im Browser anlegen, über ziehbare Knoten bearbeiten und löschen
 - **Straßen-Snap**: Punkte rasten auf OSM-Straßen ein; Linien folgen zwischen Klickpunkten dem Straßenverlauf
 - Jedes Element besitzt einen editierbaren Namen und eine eigene, gut unterscheidbare Farbe
 - **Alphabetische Sortierung & Duplikat-Warnung:** Die Elementliste ist alphabetisch sortiert (deutsche Sortierung, numerisch); Elemente mit doppelter Bezeichnung werden mit gelbem Rahmen/Hintergrund und dem Badge **„⚠️ Doppelt“** hervorgehoben
 - Automatische Speicherung in `localStorage`; Import und Export als JSON, GeoJSON oder WKT
-- **rawCategories-Export:** erzeugt direkt den Codeblock `export const rawCategories = [...]` (inkl. `Andere`) zum Ersetzen in `js/data.js`; bestehende Warnparameter bleiben erhalten
-- „Bestand laden“ setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `js/data.js` zurück
+- **areas.json-Export:** erzeugt JSON mit derselben Struktur wie `config/areas.json` (`bigPolygonWKT` plus Bereiche inkl. `Andere`); bestehende Warnregeln und `weather` bleiben erhalten
+- „Bestand laden“ setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `config/areas.json` zurück
 
 ### ⚙️ Erweiterte Funktionen
 - Testalarm-Button für Schulungszwecke
@@ -227,7 +227,7 @@ Der Waze-JSON-Proxy (`proxy.php`) erfordert die Konfiguration der Waze API URL
 
 ### Polygon- und Linien-Koordinaten anpassen
 
-Koordinaten in `js/data.js` anpassen. Abschnitte können als Polygon oder als Linie
+Koordinaten in `config/areas.json` anpassen. Abschnitte können als Polygon oder als Linie
 (`LINESTRING(...)`) definiert werden; für die Zuordnung von Meldungen werden bei Linien
 Punkte/Strecken im Umkreis von 100 m berücksichtigt. Bei richtungsgebundenen Linien (Name enthält
 z. B. `(F)` oder `(Wü)`) entspricht die Punktreihenfolge in `LINESTRING(...)` der Fahrtrichtung; die
@@ -235,18 +235,27 @@ Zuordnung bevorzugt die zur Fahrtrichtung der Meldung passende Linie (Alerts: `m
 Richtung und Überdeckungsanteil der Waze-Linie) und wählt bei mehreren Treffern die nächste Linie
 bzw. den größten Überdeckungsanteil:
 
-```javascript
-export const rawCategories = [{
-    name: "A3 RettZufahrt -> RA Spessart Nord (F)",
-    wkt: "POLYGON((lng1 lat1, lng2 lat2, lng3 lat3, lng1 lat1))"
-}, {
-    name: "Neue Straßenlinie",
-    wkt: "LINESTRING(lng1 lat1, lng2 lat2, lng3 lat3)"
-}];
+```json
+{
+  "bigPolygonWKT": "POLYGON((8.0 49.0,8.0 51.0,11.0 51.0,11.0 49.0,8.0 49.0))",
+  "areas": [
+    {
+      "name": "A3 RettZufahrt -> RA Spessart Nord (F)",
+      "wkt": "POLYGON((lng1 lat1, lng2 lat2, lng3 lat3, lng1 lat1))",
+      "priority": 1,
+      "notifications": {
+        "alerts": ["ACCIDENT"],
+        "jams": [5],
+        "irregularities": ["HUGE"],
+        "weather": false
+      }
+    }
+  ]
+}
 ```
 
-Alternativ erzeugt der Karten-Editor über **„📋 rawCategories“** den passenden
-`export const rawCategories`-Block direkt aus den bearbeiteten Elementen.
+Alternativ erzeugt der Karten-Editor über **„📋 areas.json“** dieselbe JSON-Struktur
+direkt aus den bearbeiteten Elementen.
 
 ### Warnparameter anpassen (Warnmatrix)
 
@@ -402,8 +411,8 @@ Navigation oder unter `editor.html`. Der frühere separate Schalter „Editieren
 Karte ist in diesem Editor aufgegangen. Die bestehenden
 Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind
 direkt bearbeitbar. Die Verkehrskarte zeigt ausschließlich die Konfiguration aus
-`js/data.js`; bearbeitete Elemente übernimmst du über **„📋 rawCategories“** in `data.js`
-und ein anschließendes Deployment. Dort
+`config/areas.json`; bearbeitete Elemente übernimmst du über **„📋 areas.json“** in die
+Datei `config/areas.json` per Pull Request und ein anschließendes Deployment. Dort
 können Sie Linien und Polygone zeichnen, über ziehbare Knoten bearbeiten, umbenennen,
 umfärben und löschen:
 
@@ -425,12 +434,13 @@ umfärben und löschen:
   Leerzeichen) werden visuell mit gelbem Rahmen und dem Badge **„⚠️ Doppelt“** markiert.
 - **Sichern/Export:** Die Elemente werden automatisch im Browser gespeichert. Über die
   Kopfzeile lassen sich JSON, GeoJSON und WKT exportieren und JSON/GeoJSON importieren.
-  **„📋 rawCategories“** kopiert direkt den Codeblock `export const rawCategories = [...]`
-  in die Zwischenablage, der den bestehenden Block in `js/data.js` ersetzen kann. Vorhandene
-  `notifications` werden anhand der Bestands-ID bzw. des Namens übernommen, neue Elemente
-  erhalten die Standard-Warnparameter; die Kategorie „Andere“ wird automatisch angehängt.
-  Linien werden dabei als `LINESTRING(...)` exportiert und vom Dashboard ausgewertet.
-  **„Bestand laden“** setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `js/data.js` zurück. Ändert sich `data.js` (Deployment), werden lokale Editor-Entwürfe verworfen und der Editor startet mit genau der Konfiguration – so entstehen keine zusätzlichen Linien oder Polygone.
+  **„📋 areas.json“** kopiert JSON mit derselben Struktur wie `config/areas.json`
+  (`bigPolygonWKT` plus `areas` mit `name`, `wkt`, `priority`, `notifications`) in die
+  Zwischenablage. Vorhandene Warnregeln und `weather` werden anhand der Bestands-ID bzw.
+  des Namens übernommen, neue Elemente erhalten die Standard-Warnparameter; die Kategorie
+  „Andere“ wird automatisch angehängt. Linien werden dabei als `LINESTRING(...)` exportiert
+  und vom Dashboard ausgewertet.
+  **„Bestand laden“** setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `config/areas.json` zurück. Ändert sich die Config (Deployment), werden lokale Editor-Entwürfe verworfen und der Editor startet mit genau der Konfiguration – so entstehen keine zusätzlichen Linien oder Polygone.
 
 Die Straßendaten für den Snap werden über `roads.php` aus OpenStreetMap geladen und
 serverseitig zwischengespeichert. Primär nutzt `roads.php` die offizielle OSM-API
