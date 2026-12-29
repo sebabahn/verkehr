@@ -5,7 +5,7 @@
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox-sw.js');
 
 const APP_CACHE_PREFIX = 'feuerwehr-verkehr';
-const CACHE_VERSION = 'v21';
+const CACHE_VERSION = 'v22';
 const STATIC_CACHE_NAME = `${APP_CACHE_PREFIX}-static-${CACHE_VERSION}`;
 const EXTERNAL_CACHE_NAME = `${APP_CACHE_PREFIX}-external-${CACHE_VERSION}`;
 const APP_SHELL_FILES = [
@@ -55,6 +55,7 @@ const APP_SHELL_FILES = [
   'js/utils.js',
   'js/settings.js',
   'js/settings-ui.js',
+  'js/push-manager.js',
   'js/editor.js',
   'js/editor-core.js',
   'vendor/turf/geometry.js'
@@ -136,6 +137,55 @@ if (workbox) {
 } else {
   console.error('❌ Workbox konnte nicht geladen werden!');
 }
+
+function parsePushPayload(event) {
+  const fallback = { title: 'Verkehrshinweis', body: 'Neue Verkehrsmeldung', area: '' };
+  if (!event.data) return fallback;
+  try {
+    const parsed = event.data.json();
+    if (parsed && typeof parsed === 'object') {
+      return {
+        title: String(parsed.title || fallback.title),
+        body: String(parsed.body || parsed.message || fallback.body),
+        area: String(parsed.area || '')
+      };
+    }
+  } catch {
+    const text = event.data.text();
+    if (text) return { ...fallback, body: text };
+  }
+  return fallback;
+}
+
+self.addEventListener('push', event => {
+  const payload = parsePushPayload(event);
+  const options = {
+    body: payload.body,
+    icon: new URL('assets/web-app-manifest-192x192.png', self.registration.scope).href,
+    badge: new URL('assets/favicon-96x96.png', self.registration.scope).href,
+    tag: payload.area ? `verkehr-${payload.area}` : 'verkehr-webpush',
+    renotify: true,
+    data: { url: new URL('index.html', self.registration.scope).href }
+  };
+  event.waitUntil(self.registration.showNotification(payload.title, options));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const targetUrl = event.notification.data?.url || new URL('index.html', self.registration.scope).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if ('focus' in client) {
+        await client.focus();
+        return;
+      }
+    }
+    if (self.clients.openWindow) {
+      await self.clients.openWindow(targetUrl);
+    }
+  })());
+});
 
 self.addEventListener('install', event => {
   const cacheShell = caches.open(STATIC_CACHE_NAME).then(cache =>

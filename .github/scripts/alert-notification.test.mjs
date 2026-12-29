@@ -35,12 +35,14 @@ test('alert.php ist CLI-only und bindet alle Module', () => {
   assert.match(alertPhp, /http_response_code\(403\)/);
   assert.match(alertPhp, /lib\/areas\.php/);
   assert.match(alertPhp, /lib\/state\.php/);
-  assert.match(alertPhp, /lib\/ntfy\.php/);
+  assert.match(alertPhp, /lib\/delivery\.php/);
+  assert.match(alertPhp, /deliverySend\(/);
   assert.match(alertPhp, /Waze-JSON-Proxy\/1\.3/);
 });
 
 test('alle Warnungen gehen an das konfigurierte gemeinsame Topic', () => {
   assert.match(alertPhp, /ntfyConfiguredTopic\(\)/);
+  assert.match(alertPhp, /deliverySend\(\$topic, \$title, \$message, \$areaName\)/);
   assert.doesNotMatch(alertPhp, /topicSlugFromAreaName/);
   assert.doesNotMatch(alertPhp, /lib\/topics\.php/);
   assert.match(ntfyPhp, /function ntfyConfiguredTopic/);

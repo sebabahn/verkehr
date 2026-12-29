@@ -1,5 +1,5 @@
 <?php
-// alert.php – server-seitiger Waze-Poller mit ntfy-Benachrichtigung
+// alert.php – server-seitiger Waze-Poller mit ntfy- und optionalem Web-Push-Versand
 
 declare(strict_types=1);
 
@@ -11,7 +11,7 @@ if (PHP_SAPI !== 'cli') {
 require_once __DIR__ . '/lib/geometry.php';
 require_once __DIR__ . '/lib/areas.php';
 require_once __DIR__ . '/lib/state.php';
-require_once __DIR__ . '/lib/ntfy.php';
+require_once __DIR__ . '/lib/delivery.php';
 require_once __DIR__ . '/lib/alert-assign.php';
 
 /**
@@ -166,7 +166,7 @@ function alertProcessFeed(?array $feed, array $categories, array $bigPolygonCoor
             $topic = ntfyConfiguredTopic();
             $title = 'Verkehr: ' . $areaName;
             $message = alertBuildMessage($item, $type);
-            if (ntfySend($topic, $title, $message)) {
+            if (deliverySend($topic, $title, $message, $areaName)) {
                 $sent++;
             } else {
                 stateReleaseClaim($stateId);
