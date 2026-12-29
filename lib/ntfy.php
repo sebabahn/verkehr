@@ -1,5 +1,5 @@
 <?php
-// ntfy.php – Push-Versand über ntfy (fail-safe für alert.php)
+// ntfy.php – Push-Versand über ntfy (fail-safe für alert.php und test-alarm.php)
 
 declare(strict_types=1);
 
