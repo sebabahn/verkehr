@@ -217,8 +217,10 @@ POST /test-alarm.php
 ```
 
 Sendet eine ntfy-Nachricht an das gemeinsame Topic (`NTFY_TOPIC`, sonst `NTFY_FALLBACK_TOPIC`,
-sonst `feuerwehr-oberndorf-verkehr`). Der Aufruf muss vom Dashboard-Origin kommen.
-Andere Methoden liefern 405, fremde Origins 403. Pro Client gelten 5 Aufrufe in 60 Sekunden.
+sonst `feuerwehr-oberndorf-verkehr`) mit Priorität `high` und dem Titel `Verkehr: Testalarm`.
+Der Aufruf muss vom Dashboard-Origin kommen. Andere Methoden liefern 405, fremde Origins 403.
+Pro Client gelten 5 Aufrufe in 60 Sekunden, serverweit 10 Aufrufe in 60 Sekunden.
+Das Dashboard hat keine Anmeldung; der Origin-Vergleich ist keine Authentifizierung.
 
 Web Push ist auf diesem Stand nicht verfügbar. Die Antwort enthält deshalb `"webPush": false`.
 

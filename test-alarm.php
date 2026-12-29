@@ -8,6 +8,7 @@ require_once __DIR__ . '/rate-limit.php';
 require_once __DIR__ . '/lib/ntfy.php';
 
 const TEST_ALARM_RATE_LIMIT_MAX = 5;
+const TEST_ALARM_GLOBAL_RATE_LIMIT_MAX = 10;
 const TEST_ALARM_RATE_LIMIT_WINDOW = 60;
 
 function testAlarmJson(int $status, array $payload): void
@@ -92,11 +93,25 @@ if (!$limitResult['allowed']) {
     rateLimitRespond($limitResult, 'Zu viele Testalarme. Bitte kurz warten.');
 }
 
+// Origin ist keine Anmeldung. Das globale Limit begrenzt, wie oft der
+// gemeinsame Topic in kurzer Zeit per Testalarm geweckt werden kann.
+$globalKey = rateLimitClientKey('global', 'test-alarm');
+$globalLimit = rateLimitCheck(
+    'test-alarm-global',
+    TEST_ALARM_GLOBAL_RATE_LIMIT_MAX,
+    TEST_ALARM_RATE_LIMIT_WINDOW,
+    $globalKey
+);
+if (!$globalLimit['allowed']) {
+    rateLimitRespond($globalLimit, 'Zu viele Testalarme. Bitte kurz warten.');
+}
+
 $topic = ntfyConfiguredTopic();
 $sent = ntfySend(
     $topic,
     'Verkehr: Testalarm',
-    'TESTALARM - Feuerwehr Oberndorf'
+    'TESTALARM - Feuerwehr Oberndorf',
+    'high'
 );
 
 if (!$sent) {

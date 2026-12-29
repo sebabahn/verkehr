@@ -323,9 +323,11 @@ config/areas.json
   (`HAZARD_WEATHER…`) und kein Glatteis (`HAZARD_ON_ROAD_ICE`).
 - Waze-Feed: dieselbe `WAZE_API_URL` und derselbe `User-Agent` wie `proxy.php`.
 - Testalarm: `js/main.js` ruft `POST test-alarm.php` auf. Der Endpunkt sendet über
-  `lib/ntfy.php` an dasselbe Topic. Er ist per HTTP erreichbar, nur POST, nur gleicher Origin,
-  und rate-limitiert. Web Push (`push-subscribe.php`, `lib/webpush.php`) ist auf `development`
-  nicht vorhanden; der Testalarm kann deshalb noch keinen Web Push senden.
+  `lib/ntfy.php` an dasselbe Topic mit Priorität `high` und Titel `Verkehr: Testalarm`.
+  Er ist per HTTP erreichbar, nur POST, nur gleicher Origin, pro Client und serverweit
+  rate-limitiert. Das Dashboard hat keine Anmeldung. Web Push (`push-subscribe.php`,
+  `lib/webpush.php`) ist auf `development` nicht vorhanden; der Testalarm kann deshalb
+  noch keinen Web Push senden.
 
 ### Alarm-Trigger
 

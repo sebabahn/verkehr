@@ -626,7 +626,8 @@ AMweb bindet die Verkehrsansicht als iframe ein. `X-Frame-Options: DENY` oder `S
    nicht im Webroot. Der Pfad liegt serverabhängig z. B. unter `/tmp/…`.
 5. `test-alarm.php` muss per HTTP erreichbar sein. Der Testalarm-Button sendet `POST` und
    löst darüber die ntfy-Nachricht aus. Topic und Server kommen aus denselben Variablen wie
-   bei `alert.php`. Web Push ist auf diesem Stand nicht Teil des Deployments.
+   bei `alert.php`. Der Endpunkt ist wie das Dashboard ohne Anmeldung erreichbar und deshalb
+   pro Client und serverweit rate-limitiert. Web Push ist auf diesem Stand nicht Teil des Deployments.
 
 ---
 

@@ -42,7 +42,10 @@ async function clearTestAlarmRateLimit() {
   const names = await readdir(dir);
   await Promise.all(
     names
-      .filter(name => name.startsWith('verkehr_rate_limit_test-alarm_'))
+      .filter(name =>
+        name.startsWith('verkehr_rate_limit_test-alarm_')
+        || name.startsWith('verkehr_rate_limit_test-alarm-global_')
+      )
       .map(name => unlink(join(dir, name)).catch(() => {}))
   );
 }
@@ -102,6 +105,8 @@ test('test-alarm.php nutzt das gemeinsame ntfy-Topic und kein Web-Push-Modul', a
   assert.doesNotMatch(php, /delivery\.php/);
   assert.match(php, /REQUEST_METHOD/);
   assert.match(php, /POST/);
+  assert.match(php, /test-alarm-global/);
+  assert.match(php, /'high'/);
 });
 
 test('Wetterwarnungen bleiben vom ntfy-Push ausgeschlossen', async () => {
@@ -164,7 +169,7 @@ test('test-alarm.php sendet ntfy nur per POST vom gleichen Origin', async () => 
     assert.equal(ntfy.received[0].url, '/testalarm-topic');
     assert.equal(ntfy.received[0].title, 'Verkehr: Testalarm');
     assert.equal(ntfy.received[0].message, 'TESTALARM - Feuerwehr Oberndorf');
-    assert.equal(ntfy.received[0].priority, 'urgent');
+    assert.equal(ntfy.received[0].priority, 'high');
   } finally {
     php.kill();
     await ntfy.close();
