@@ -253,7 +253,8 @@ Content-Type: application/json
 ```
 
 Nur HTTPS-Endpunkte der Push-Dienste FCM, Mozilla autopush, Apple Web Push und
-Windows Notification Service. Erfolg: `{ "ok": true }`.
+Windows Notification Service. Erfolg: `{ "ok": true }`. Dieselbe Subscription darf
+erneut gesendet werden; der Server aktualisiert den Eintrag und behält die übrigen Geräte.
 Ohne Server-Konfiguration: HTTP `503` und `webpush_unavailable`.
 Ist die Subscription-Grenze erreicht, antwortet der Endpunkt mit HTTP `409` und
 `subscription_limit`. Bestehende Geräte werden dabei nicht verdrängt.

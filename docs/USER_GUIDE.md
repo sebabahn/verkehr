@@ -103,9 +103,9 @@ Jeder Bereich beginnt mit dem Bereichsnamen. Liegen dort Meldungen außer Unfäl
 2. Der Alarm wird ausgeführt:
    - Akustisch (3x Beep)
    - Visuell (roter Bildschirm)
-   - Desktop-Benachrichtigung
+   - Desktop-Benachrichtigung nur auf dem Gerät, das den Testalarm auslöst
    - ntfy-Nachricht `Verkehr: Testalarm` an das gemeinsame Topic (`NTFY_TOPIC`, sonst `NTFY_FALLBACK_TOPIC`, sonst `feuerwehr-oberndorf-verkehr`)
-   - Web-Push-Nachricht an dieses Gerät, wenn Web Push serverseitig eingerichtet und auf dem Gerät aktiviert ist
+   - Web-Push-Nachricht an jedes Gerät, das Web Push aktiviert hat und dessen Subscription der Server gespeichert hat
 
 **Wichtig:** Browser-Berechtigung erforderlich! Die ntfy-App muss das gemeinsame Topic abonniert haben.
 Für die ntfy-Nachricht fragt das Dashboard beim ersten Mal nach dem Testalarm-Schlüssel.
@@ -113,7 +113,7 @@ Diesen Wert setzt der Betrieb auf dem Server; er steht nicht in der App.
 Der Schlüssel wird erst nach einem erfolgreichen Versand lokal gespeichert.
 Ein falscher oder nicht sendbarer Schlüssel wird verworfen und beim nächsten Klick erneut abgefragt.
 Während ein Testalarm läuft, bleibt der Button gesperrt, damit ein zweiter Klick den gespeicherten Schlüssel nicht überschreibt.
-Für die PWA-Benachrichtigung muss Web Push unter **Werkzeuge → ⚙️ Warnungen** aktiviert sein.
+Für die PWA-Benachrichtigung muss Web Push unter **Werkzeuge → ⚙️ Warnungen** auf **jedem** Gerät aktiviert sein. Das Öffnen der PWA allein reicht nicht. Die Desktop-Benachrichtigung des Testalarms erscheint nur auf dem auslösenden Gerät und ist kein Web Push.
 
 ### 📱 Karte vergrößern
 
@@ -217,8 +217,11 @@ Plattformhinweise:
   Home-Screen-PWA. Ohne Installation auf dem Home-Bildschirm kommt keine Web-Push-Nachricht an.
 - Ist Web Push auf dem Server nicht eingerichtet, bleibt ntfy unverändert nutzbar.
 - Wechselt der Betrieb den Serverschlüssel, zeigt der Dialog die erneute Aktivierung an.
-- Der Testalarm sendet denselben Hinweis zusätzlich per Web Push, wenn der Kanal
-  serverseitig eingerichtet und auf diesem Gerät aktiviert ist.
+- Nach dem ersten Aktivieren meldet die PWA eine vorhandene Subscription beim nächsten
+  Öffnen erneut am Server an. So bleiben weitere Geräte erreichbar, auch wenn die
+  Serverliste zwischendurch fehlte.
+- Der Testalarm sendet denselben Hinweis per Web Push an alle gespeicherten Subscriptions,
+  nicht nur an das Gerät, das den Button gedrückt hat.
 
 ### 📋 Warnregeln exportieren
 

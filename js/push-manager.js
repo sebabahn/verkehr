@@ -208,17 +208,54 @@ export async function subscribeWebPush() {
     applicationServerKey: urlBase64ToUint8Array(status.publicKey)
   });
 
+  try {
+    await registerSubscriptionWithServer(subscription);
+  } catch (error) {
+    await subscription.unsubscribe().catch(() => {});
+    throw error;
+  }
+
+  return subscription;
+}
+
+async function registerSubscriptionWithServer(subscription) {
   const { response, data } = await fetchJson(SUBSCRIBE_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'subscribe', subscription: subscription.toJSON() })
   });
   if (!response.ok || data.ok !== true) {
-    await subscription.unsubscribe().catch(() => {});
     throw new Error('Anmeldung beim Server fehlgeschlagen.');
   }
+}
 
-  return subscription;
+/**
+ * Meldet eine bereits erteilte Browser-Subscription erneut am Server an.
+ * Ohne diesen Abgleich bleibt ein Gerät lokal „aktiv“, obwohl der Server
+ * die Subscription nicht mehr kennt und der Testalarm es nicht erreicht.
+ * Es wird keine neue Berechtigung angefragt und keine neue Subscription erzeugt.
+ */
+export async function syncExistingWebPushSubscription() {
+  if (!isWebPushSupported()) {
+    return { synced: false, subscription: null };
+  }
+
+  if (!cachedServerStatus?.enabled || !cachedServerStatus.publicKey || !cachedRegistration) {
+    await prefetchWebPushClient();
+  }
+
+  const status = cachedServerStatus;
+  if (!status?.enabled || !status.publicKey) {
+    return { synced: false, subscription: null };
+  }
+
+  const subscription = await getExistingSubscription();
+  if (!subscription || subscriptionKeyIsStale(subscription, status.publicKey)) {
+    return { synced: false, subscription };
+  }
+
+  await registerSubscriptionWithServer(subscription);
+  return { synced: true, subscription };
 }
 
 export async function unsubscribeWebPush() {
@@ -290,6 +327,18 @@ export async function refreshWebPushSettingsUI() {
     subscribeBtn.disabled = !support.canSubscribe || !prepared.registration;
     unsubscribeBtn.disabled = false;
     return;
+  }
+
+  if (subscribed) {
+    try {
+      await syncExistingWebPushSubscription();
+    } catch (error) {
+      statusEl.textContent = error?.message
+        || 'Web Push ist im Browser vorhanden, aber nicht auf dem Server angemeldet.';
+      subscribeBtn.disabled = !support.canSubscribe || !prepared.registration;
+      unsubscribeBtn.disabled = false;
+      return;
+    }
   }
 
   statusEl.textContent = subscribed
