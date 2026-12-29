@@ -9,6 +9,7 @@ Dokumentation der API-Endpunkte und Integrationen für das Verkehrsdashboard.
 - [Übersicht](#übersicht)
 - [Waze API Proxy](#waze-api-proxy)
 - [Tile Proxy](#tile-proxy)
+- [Web-Push-Subscriptions](#web-push-subscriptions)
 - [Testalarm](#testalarm)
 - [Frontend Integration](#frontend-integration)
 - [Event API](#event-api)
@@ -25,6 +26,7 @@ Dokumentation der API-Endpunkte und Integrationen für das Verkehrsdashboard.
 |----------|---------|--------------|------|
 | `/proxy.php` | GET | Waze Traffic Data | kein |
 | `/tile.php` | GET | OpenStreetMap Tiles | kein |
+| `/push-subscribe.php` | GET, POST | Web-Push-Status und Subscriptions | kein |
 | `/test-alarm.php` | POST | Testalarm per ntfy | Origin plus `TEST_ALARM_SECRET` |
 | `/sw.js` | GET | Service Worker | kein |
 | `/manifest.json` | GET | PWA Manifest | kein |
@@ -208,6 +210,68 @@ curl -X GET "https://verkehr.example.com/tile.php?x=12345&y=67890&z=15"
 
 ---
 
+## Web-Push-Subscriptions
+
+Neuer, klar begrenzter Endpunkt. `proxy.php` bleibt unverändert.
+
+### Status
+
+```
+GET /push-subscribe.php
+```
+
+```json
+{
+  "enabled": true,
+  "publicKey": "BASE64URL_VAPID_PUBLIC_KEY",
+  "reason": null
+}
+```
+
+`enabled` ist nur `true`, wenn `WEB_PUSH_ENABLED` aktiv ist und gültige VAPID-Schlüssel
+vorliegen. Sonst ist `publicKey` `null` und `reason` ist `disabled` oder `vapid_missing`.
+Der private VAPID-Schlüssel wird nie ausgeliefert.
+
+### Anmelden
+
+```
+POST /push-subscribe.php
+Content-Type: application/json
+```
+
+```json
+{
+  "action": "subscribe",
+  "subscription": {
+    "endpoint": "https://fcm.googleapis.com/fcm/send/…",
+    "keys": {
+      "p256dh": "…",
+      "auth": "…"
+    }
+  }
+}
+```
+
+Nur HTTPS-Endpunkte der Push-Dienste FCM, Mozilla autopush, Apple Web Push und
+Windows Notification Service. Erfolg: `{ "ok": true }`.
+Ohne Server-Konfiguration: HTTP `503` und `webpush_unavailable`.
+Ist die Subscription-Grenze erreicht, antwortet der Endpunkt mit HTTP `409` und
+`subscription_limit`. Bestehende Geräte werden dabei nicht verdrängt.
+
+### Abmelden
+
+```json
+{
+  "action": "unsubscribe",
+  "endpoint": "https://fcm.googleapis.com/fcm/send/…"
+}
+```
+
+POST braucht einen passenden `Origin`- oder `Referer`-Host. Fehlt beides oder weicht der
+Host ab, antwortet der Endpunkt mit HTTP `403`. Der Endpunkt ist rate-limitiert.
+
+---
+
 ## 🔔 Testalarm
 
 ### Endpunkt
@@ -226,7 +290,8 @@ und sendet kein ntfy. Pro Client gelten 5 erfolgreiche Aufrufe in 60 Sekunden, s
 Das Geheimnis steht nur in der Server-`.env`, nicht im Client-Code.
 Das Dashboard speichert den eingegebenen Schlüssel erst nach einer erfolgreichen Antwort.
 
-Web Push ist auf diesem Stand nicht verfügbar. Die Antwort enthält deshalb `"webPush": false`.
+Der Testalarm sendet nur ntfy. Die Antwort enthält deshalb `"webPush": false`.
+Web Push für Verkehrswarnungen läuft über `alert.php` und `push-subscribe.php`.
 
 ### Request Beispiel
 

@@ -65,6 +65,7 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 | `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification`, zentraler `escapeHtml`-Helper (XSS-Schutz) | data, geometry, locale, settings |
 | `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage, Export | - |
 | `settings-ui.js` | `js/settings-ui.js` | Einstellungsdialog inkl. Zwischenablage-Export | settings, data, locale |
+| `push-manager.js` | `js/push-manager.js` | Web-Push-Anmeldung nach Permission-Prompt, Abmelden in den Einstellungen | Service Worker, Notification API |
 | `data.js` | `js/data.js` | WKT-Polygone, Übersetzungen | geometry |
 | `geometry.js` | `js/geometry.js` | Turf.js Helpers | Turf.js |
 | `locale.js` | `js/locale.js` | i18n, Date Formatting | Intl API |
@@ -302,7 +303,7 @@ Nur die **Benachrichtigungs-Methoden** (sound/visual/popup/desktop) bleiben loka
   und zeigt Erfolg/Fehler über `#settings-export-status`; es gibt keine Server-Speicherung und keine
   Anmeldung.
 
-### Push-Benachrichtigungen (ntfy)
+### Push-Benachrichtigungen (ntfy und Web Push)
 
 ```
 config/areas.json
@@ -310,26 +311,50 @@ config/areas.json
     └─► lib/areas.php → alert.php (CLI, cron)
             ├─► lib/geometry.php + lib/alert-assign.php (Zuordnung wie Client)
             ├─► lib/state.php (gesehene IDs, exklusive Lock-Datei + atomares JSON in sys_get_temp_dir)
-            └─► lib/ntfy.php (ein gemeinsames Topic)
-                    └─► ntfy.sh / self-hosted → Smartphone (auch ohne offenen Tab)
+            └─► lib/delivery.php
+                    ├─► lib/ntfy.php (ein gemeinsames Topic) → ntfy.sh / self-hosted
+                    └─► lib/webpush.php (VAPID) → Browser-Push-Dienst → sw.js
 ```
 
 - `alert.php` ist **nur per CLI** ausführbar; HTTP-Aufrufe erhalten **403**.
-- Topic: alle Warnungen gehen an ein Topic. Der Name kommt aus `NTFY_TOPIC` in `.env`.
+- Topic: alle ntfy-Warnungen gehen an ein Topic. Der Name kommt aus `NTFY_TOPIC` in `.env`.
   Ist die Variable leer, gilt noch `NTFY_FALLBACK_TOPIC`. Sind beide leer, ist der Default
   `feuerwehr-oberndorf-verkehr`. Bereichs-Slugs `verkehr-…` sind kein Versandziel mehr.
   Der Bereichsname steht weiter im Nachrichtentitel.
 - Wetter: `alertShouldNotify()` in `lib/alert-assign.php` sendet keine Wetterwarnungen
   (`HAZARD_WEATHER…`) und kein Glatteis (`HAZARD_ON_ROAD_ICE`).
 - Waze-Feed: dieselbe `WAZE_API_URL` und derselbe `User-Agent` wie `proxy.php`.
+- ntfy bleibt der Standardkanal. Web Push ist zusätzlich über `WEB_PUSH_ENABLED` und ein
+  VAPID-Schlüsselpaar konfigurierbar. Fehlen die Schlüssel, wird Web Push übersprungen;
+  der ntfy-Versand läuft weiter.
+- Die Verschlüsselung (RFC 8291 / RFC 8188) und VAPID (RFC 8292) nutzen die vorhandene
+  PHP-OpenSSL-Erweiterung, ohne zusätzliche Composer-Bibliothek.
+- Clients melden sich über `push-subscribe.php` an, erst nach explizitem Permission-Prompt.
+  VAPID-Status und Service-Worker-Registrierung werden vorher geladen, damit
+  `pushManager.subscribe` noch in der Nutzeraktivierung liegt.
+  `sw.js` zeigt eingehende Pushes mit `showNotification` an, auch wenn kein Tab offen ist.
+- Der Zustell-Claim bleibt bestehen, sobald ntfy oder mindestens ein Web-Push-Ziel
+  erfolgreich war. So wiederholt ein ntfy-Fehler keine bereits zugestellten Web-Push-Nachrichten.
+- Subscription-Endpunkte sind auf bekannte Push-Hosts begrenzt. Vor dem Versand wird die
+  aufgelöste öffentliche IP festgehalten und die Verbindung dorthin mit dem ursprünglichen
+  Hostnamen aufgebaut. Ein einzelner Versandversuch hat 5 Sekunden, der gesamte
+  Web-Push-Lauf höchstens 20 Sekunden.
+- Die Subscription-Datei wird unter einer eigenen Lock-Datei gelesen und per Temp-Datei
+  plus `rename` ersetzt. Ein abgebrochener Schreibvorgang lässt die vorherige Liste stehen.
+  Die Temp-Datei wird vor dem Schreiben auf `0660` gesetzt, damit Endpunkte und
+  `auth`-Geheimnisse nicht kurzzeitig weltlesbar sind. Fehlt die Lock-Datei oder ist das
+  Verzeichnis nur lesbar, bleibt eine vorhandene Liste trotzdem lesbar.
+  Nach einem Wechsel des VAPID-Schlüssels gilt eine bestehende Browser-Anmeldung als
+  veraltet. Beim erneuten Aktivieren wird der bisherige Endpunkt auf dem Server entfernt.
 - Testalarm: `js/main.js` ruft `POST test-alarm.php` auf. Der Endpunkt sendet über
   `lib/ntfy.php` an dasselbe Topic mit Priorität `high` und Titel `Verkehr: Testalarm`.
   Er ist per HTTP erreichbar, nur POST, nur gleicher Origin, und verlangt
   `TEST_ALARM_SECRET` aus der Server-`.env` im Header `X-Test-Alarm-Secret`.
   Das Geheimnis ist kein Client-Default. Fehlt es auf dem Server, sendet der Endpunkt
   kein ntfy. Zusätzlich gelten Rate-Limits pro Client und serverweit.
-  Web Push (`push-subscribe.php`, `lib/webpush.php`) ist auf `development` nicht
-  vorhanden; der Testalarm kann deshalb noch keinen Web Push senden.
+  Der Testalarm sendet kein Web Push. Verkehrswarnungen aus `alert.php` können die PWA
+  über Web Push erreichen. Eine spätere Anbindung des Testalarms muss den Web-Push-Versand
+  eigens aufrufen.
 
 ### Alarm-Trigger
 

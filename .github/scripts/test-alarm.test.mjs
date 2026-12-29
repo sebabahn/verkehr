@@ -94,10 +94,11 @@ function startNtfyMock() {
   });
 }
 
-test('Web Push liegt nicht auf diesem Stand', async () => {
-  await assert.rejects(() => readFile(new URL('lib/webpush.php', root)));
-  await assert.rejects(() => readFile(new URL('push-subscribe.php', root)));
-  await assert.rejects(() => readFile(new URL('lib/delivery.php', root)));
+test('Testalarm sendet kein Web Push', async () => {
+  const php = await readFile(new URL('test-alarm.php', root), 'utf8');
+  assert.doesNotMatch(php, /webpush\.php/);
+  assert.doesNotMatch(php, /delivery\.php/);
+  assert.match(php, /'webPush'\s*=>\s*false/);
 });
 
 test('Testalarm-Button ruft den ntfy-Endpunkt einmal auf', async () => {

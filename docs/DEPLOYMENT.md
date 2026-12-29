@@ -612,8 +612,26 @@ AMweb bindet die Verkehrsansicht als iframe ein. `X-Frame-Options: DENY` oder `S
    liest `alert.php` noch `NTFY_FALLBACK_TOPIC`; fehlt auch der, gilt
    `feuerwehr-oberndorf-verkehr`. Abonnenten der bisherigen Bereichs-Topics `verkehr-…`
    müssen auf dieses eine Topic wechseln.
-2. CLI testen: `php alert.php` (beendet mit Exit-Code 0; ohne `WAZE_API_URL` Exit 1).
-3. Cron (typisch Shared Hosting, 1-Minuten-Takt):
+2. Optional Web Push: `WEB_PUSH_ENABLED=true` und ein VAPID-Schlüsselpaar setzen.
+   Schlüssel erzeugen (Ausgabe nur in die lokale `.env`, nicht committen):
+
+```bash
+php -r 'require "lib/webpush.php"; $k = webpushGenerateVapidKeys(); echo "VAPID_PUBLIC_KEY={$k["publicKey"]}\nVAPID_PRIVATE_KEY={$k["privateKey"]}\n";'
+```
+
+   `VAPID_SUBJECT` als `mailto:`- oder `https:`-Kontakt setzen. Fehlen die Schlüssel oder ist
+   `WEB_PUSH_ENABLED` aus, überspringt `alert.php` Web Push und sendet weiter per ntfy.
+   Subscriptions liegen standardmäßig unter
+   `sys_get_temp_dir()/verkehr_webpush_subscriptions.json`. Für einen persistenten Ort
+   `WEB_PUSH_SUBSCRIPTIONS_FILE` auf eine Datei **außerhalb** des Webroots setzen.
+   Die Datei wird mit Rechten `0660` geschrieben. Das Verzeichnis muss für PHP beschreibbar
+   sein, damit neue Anmeldungen gespeichert werden; Lesen einer vorhandenen Liste braucht
+   das nicht.
+   Nach einem Wechsel der VAPID-Schlüssel müssen angemeldete Geräte Web Push erneut aktivieren.
+   Es werden höchstens 200 Subscriptions gespeichert; weitere Anmeldungen werden abgelehnt.
+   POST an `push-subscribe.php` verlangt `Origin` oder `Referer` vom eigenen Host.
+3. CLI testen: `php alert.php` (beendet mit Exit-Code 0; ohne `WAZE_API_URL` Exit 1).
+4. Cron (typisch Shared Hosting, 1-Minuten-Takt):
 
 ```cron
 * * * * * cd /pfad/zum/verkehr && /usr/bin/php alert.php >> /var/log/verkehr-alert.log 2>&1
@@ -621,17 +639,20 @@ AMweb bindet die Verkehrsansicht als iframe ein. `X-Frame-Options: DENY` oder `S
 
 `alert.php` darf **nicht** öffentlich per HTTP erreichbar sein (liefert sonst 403).
 
-4. Bereits gemeldete Alarm-IDs werden unter
+5. Bereits gemeldete Alarm-IDs werden unter
    `sys_get_temp_dir()/verkehr_alert_seen_ids.json` gespeichert (analog zum Rate-Limiting),
    nicht im Webroot. Der Pfad liegt serverabhängig z. B. unter `/tmp/…`.
-5. `test-alarm.php` muss per HTTP erreichbar sein. Der Testalarm-Button sendet `POST` und
+6. `test-alarm.php` muss per HTTP erreichbar sein. Der Testalarm-Button sendet `POST` und
    löst darüber die ntfy-Nachricht aus. Topic und Server kommen aus denselben Variablen wie
    bei `alert.php`. Zusätzlich in `.env` setzen: `TEST_ALARM_SECRET` mit einem Zufallswert
    von mindestens 16 Zeichen, zum Beispiel `openssl rand -hex 24`. Ohne diesen Wert sendet
    der Testalarm kein ntfy. Den Wert nicht committen und nicht in den Client schreiben.
    Beim ersten Testalarm fragt das Dashboard nach dem Schlüssel und speichert ihn nur lokal
    auf dem Gerät. Origin-Prüfung und Rate-Limit bleiben zusätzlich aktiv.
-   Web Push ist auf diesem Stand nicht Teil des Deployments.
+   Der Testalarm sendet kein Web Push.
+
+Web Push braucht HTTPS (localhost ausgenommen) und einen registrierten Service Worker.
+`push-subscribe.php` muss per HTTP erreichbar sein; `alert.php` bleibt CLI-only.
 
 ---
 

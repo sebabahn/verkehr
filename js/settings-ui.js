@@ -126,6 +126,16 @@ export function buildWarningSettingsMarkup() {
         ${options.methods.map(option => optionMarkup('method', option)).join('')}
       </div>
     </fieldset>
+    <fieldset class="settings-group settings-webpush-group">
+      <legend>Web Push auf diesem Gerät</legend>
+      <p class="settings-hint">Zusätzlicher Kanal neben ntfy. Die Anmeldung erfolgt erst nach Ihrer Zustimmung über den Browser-Dialog. ntfy bleibt unabhängig davon nutzbar.</p>
+      <p id="webpush-hint" class="settings-hint"></p>
+      <p id="webpush-status" class="settings-webpush-status" role="status" aria-live="polite">Status wird geladen …</p>
+      <div class="settings-webpush-actions">
+        <button type="button" id="webpush-subscribe" class="settings-export-btn" disabled>Web Push aktivieren</button>
+        <button type="button" id="webpush-unsubscribe" class="settings-export-btn" disabled>Web Push deaktivieren</button>
+      </div>
+    </fieldset>
     <fieldset class="settings-group settings-export-group">
       <legend>Export</legend>
       <p class="settings-hint">Aktuelle Regeln als <code>DEFAULT_WARNING_SETTINGS</code>-Codeblock zum manuellen Abgleich mit <code>config/areas.json</code> kopieren.</p>

@@ -17,6 +17,7 @@ import { debounce } from './utils.js';
 import { formatDateTime } from './locale.js';
 import { getWarningSettings } from './settings.js';
 import { initWarningSettingsUI } from './settings-ui.js';
+import { initWebPushSettingsUI } from './push-manager.js';
 import { getCoverageSettings } from './coverage-settings.js';
 import {
   getAdaptiveRefreshInterval,
@@ -910,6 +911,7 @@ async function initApp() {
       appState.warningSettings = settings;
     }
   });
+  initWebPushSettingsUI();
 }
 
 // Start

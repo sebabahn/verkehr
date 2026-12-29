@@ -1129,6 +1129,16 @@ body.is-resizing-settings {
   margin-bottom: 10px;
 }
 
+.settings-webpush-status {
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+
+.settings-webpush-actions {
+  display: grid;
+  gap: 8px;
+}
+
 .settings-export-btn {
   width: 100%;
   min-height: var(--touch-size);

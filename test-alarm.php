@@ -1,6 +1,6 @@
 <?php
 // test-alarm.php – sendet den Testalarm per ntfy an das gemeinsame Topic.
-// Web Push ist auf diesem Stand nicht vorhanden und wird hier nicht nachgebaut.
+// Web Push wird hier nicht gesendet. Verkehrswarnungen nutzen dafür alert.php.
 
 declare(strict_types=1);
 
