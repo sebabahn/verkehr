@@ -1,7 +1,7 @@
 // editor.js – grafischer Browser-Editor für Abschnittslinien und Polygone
 "use strict";
 
-import { rawCategories } from './data.js';
+import { rawCategories, loadAreasConfig } from './data.js';
 import { parseWKT } from './geometry.js';
 import {
   COLOR_PALETTE,
@@ -1161,7 +1161,7 @@ async function exportRawCategoriesBlock() {
   const code = serializeRawCategories(features, rawCategories);
   const copied = await copyTextToClipboard(code);
   if (copied) {
-    setMessage(`rawCategories-Codeblock (${features.length + 1} Kategorien inkl. Andere) kopiert – direkt in js/data.js ersetzen.`);
+    setMessage(`Export (${features.length + 1} Kategorien) kopiert – Geometrie in config/areas.json per Pull Request pflegen.`);
   } else {
     downloadFile('rawCategories-block.js', code, 'text/javascript;charset=utf-8');
     setMessage('Kopieren nicht möglich – rawCategories-Block wurde als Datei heruntergeladen.');
@@ -1433,9 +1433,17 @@ function initSidebarResizer() {
 // ================================================
 // Initialisierung
 // ================================================
-function initEditor() {
+async function initEditor() {
   if (!L) {
     console.error('Leaflet wurde nicht geladen.');
+    return;
+  }
+
+  try {
+    await loadAreasConfig();
+  } catch (error) {
+    console.error('Editor: areas-Konfiguration konnte nicht geladen werden', error);
+    setMessage('areas-Konfiguration konnte nicht geladen werden.', true);
     return;
   }
 

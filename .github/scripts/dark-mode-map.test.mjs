@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
+const areasConfig = JSON.parse(
+  await readFile(new URL('../../config/areas.json', import.meta.url), 'utf8')
+);
+
 test('Dark Mode nutzt schlüsselfreie OSM-Kacheln und dunkelt sie per CSS-Filter ab', async () => {
   const tileLayers = [];
   let domReadyHandler;
@@ -76,11 +80,17 @@ test('Dark Mode nutzt schlüsselfreie OSM-Kacheln und dunkelt sie per CSS-Filter
     icon(options) { return options; }
   };
 
+  const fetchMock = async () => ({
+    ok: true,
+    json: async () => areasConfig
+  });
+
   const previous = new Map();
   for (const [name, value] of Object.entries({
     document: documentMock,
     window: {},
-    L
+    L,
+    fetch: fetchMock
   })) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
@@ -89,7 +99,7 @@ test('Dark Mode nutzt schlüsselfreie OSM-Kacheln und dunkelt sie per CSS-Filter
   try {
     await import('../../js/map.js?test=dark-mode-map');
     assert.equal(typeof domReadyHandler, 'function');
-    domReadyHandler();
+    await domReadyHandler();
   } finally {
     for (const [name, descriptor] of previous) {
       if (descriptor) {
