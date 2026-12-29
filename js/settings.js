@@ -131,6 +131,7 @@ export function saveWarningSettings(settings) {
 export function resetWarningSettings() {
   try {
     localStorage.removeItem(WARNING_METHODS_STORAGE_KEY);
+    localStorage.removeItem(LEGACY_WARNING_SETTINGS_KEY);
   } catch (error) {
     console.warn('Benachrichtigungs-Methoden konnten nicht zurückgesetzt werden:', error);
   }

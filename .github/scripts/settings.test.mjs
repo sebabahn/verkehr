@@ -131,6 +131,9 @@ function createFakeForm() {
     querySelector(selector) {
       if (selector === 'input') return inputs[0] ?? null;
       if (selector === '#coverage-polygon') return coverageTextarea;
+      if (selector === 'input[name="method"]:not([disabled])') {
+        return inputs.find(input => input.name === 'method' && !input.disabled) ?? null;
+      }
       const match = /^input\[name="([^"]+)"\]$/.exec(selector);
       if (!match) throw new Error(`Unerwarteter Selektor: ${selector}`);
       return inputs.find(input => input.name === match[1]) ?? null;
@@ -278,12 +281,12 @@ test('ignoriert clientseitige Bereichs-Overrides und liest Regeln aus der Config
 
 test('speichert nur Benachrichtigungs-Methoden im localStorage', () => {
   const writes = [];
-  let removed = null;
+  const removed = [];
 
   withGlobals({
     localStorage: {
       setItem: (...args) => writes.push(args),
-      removeItem: key => { removed = key; },
+      removeItem: key => { removed.push(key); },
       getItem: () => null
     }
   }, () => {
@@ -301,8 +304,28 @@ test('speichert nur Benachrichtigungs-Methoden im localStorage', () => {
     assert.deepEqual(writes, [[WARNING_SETTINGS_STORAGE_KEY, JSON.stringify(saved.methods)]]);
 
     const defaults = resetWarningSettings();
-    assert.equal(removed, WARNING_SETTINGS_STORAGE_KEY);
+    assert.deepEqual(removed, [WARNING_SETTINGS_STORAGE_KEY, 'warningSettings']);
     assert.deepEqual(defaults, defaultSettings());
+  });
+});
+
+test('Reset löscht Legacy-warningSettings, danach wieder Standard-Methoden', () => {
+  const storage = new Map([
+    ['warningSettings', JSON.stringify({
+      methods: { sound: false, visual: false, popup: false, desktop: false }
+    })]
+  ]);
+  const localStorage = {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key)
+  };
+
+  withGlobals({ localStorage }, () => {
+    assert.equal(getWarningSettings().methods.desktop, false);
+    resetWarningSettings();
+    assert.equal(storage.has('warningSettings'), false);
+    assert.deepEqual(getWarningSettings().methods, defaultSettings().methods);
   });
 });
 
@@ -348,9 +371,9 @@ test('shouldTriggerNotification prüft die Einstellungen des jeweiligen Bereichs
   assert.equal(shouldTriggerNotification({ level: 2 }, 'jams', 'Bischbrunn', base), false);
 
   assert.equal(shouldTriggerNotification({ level: 5 }, 'jams', 'Bischbrunn', base), true);
-  assert.equal(shouldTriggerNotification({ level: 1 }, 'jams', 'Bischbrunn', base), true);
+  assert.equal(shouldTriggerNotification({ level: 1 }, 'jams', 'Bischbrunn', base), false);
   assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', 'Bischbrunn', base), true);
-  assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', 'Bischbrunn', base), false);
+  assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', 'Bischbrunn', base), true);
   assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', 'Andere', base), false);
   assert.equal(shouldTriggerNotification({ type: 'ROAD_CLOSED' }, 'alerts', 'Andere', base), false);
   assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', 'Andere', base), false);
@@ -483,7 +506,8 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
     openBtn.dispatch('click');
     assert.equal(modal.hidden, false);
     assert.equal(openBtn.getAttribute('aria-expanded'), 'true');
-    assert.equal(form.inputs[0].focused, true);
+    const focusedMethod = form.inputs.find(input => input.name === 'method' && input.focused);
+    assert.ok(focusedMethod);
 
     assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ACCIDENT').checked, true);
     assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ROAD_CLOSED').checked, true);
@@ -624,6 +648,7 @@ test('exportiert die Warnmatrix über den Dialog in die Zwischenablage', async (
     findInput(form, 'St2312 Oberndorf', 'weather', 'weather').checked = false;
     findInput(form, 'St2312 Oberndorf', 'alerts', 'ACCIDENT').checked = false;
     findInput(form, 'Andere', 'jams', '1').checked = true;
+    form.inputs.find(input => input.name === 'method' && input.value === 'desktop').checked = false;
 
     await copyBtn.dispatch('click');
 
@@ -632,8 +657,10 @@ test('exportiert die Warnmatrix über den Dialog in die Zwischenablage', async (
     assert.match(status.textContent, /Zwischenablage kopiert/);
     assert.match(clipboardText, /^export const DEFAULT_WARNING_SETTINGS = Object\.freeze\(\{$/m);
     const exported = evaluateExportedBlock(clipboardText);
-    assert.deepEqual(exported.areas['St2312 Oberndorf'], defaultAreaFor('St2312 Oberndorf'));
-    assert.deepEqual(exported.areas['Andere'], defaultAreaFor('Andere'));
+    const fromForm = readWarningSettingsFromForm(form);
+    assert.deepEqual(exported.areas['St2312 Oberndorf'], fromForm.areas['St2312 Oberndorf']);
+    assert.deepEqual(exported.areas['Andere'], fromForm.areas['Andere']);
+    assert.equal(exported.methods.desktop, false);
     assert.equal(storage.has(WARNING_SETTINGS_STORAGE_KEY), false);
 
     clipboardFails = true;

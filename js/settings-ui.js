@@ -390,7 +390,7 @@ export function initWarningSettingsUI({ onChange } = {}) {
       setExportStatus('');
 
       try {
-        await copyWarningSettingsToClipboard(getWarningSettings());
+        await copyWarningSettingsToClipboard(readWarningSettingsFromForm(form));
         setExportStatus('DEFAULT_WARNING_SETTINGS in die Zwischenablage kopiert.', 'success');
       } catch (error) {
         setExportStatus(error?.message || 'Kopieren in die Zwischenablage fehlgeschlagen.', 'error');
