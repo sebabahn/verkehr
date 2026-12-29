@@ -244,6 +244,13 @@ test('deliverySend gilt als Erfolg, wenn nur Web Push zugestellt hat', () => {
   assert.match(source, /return \$ntfyOk \|\| \$webPushSent > 0;/);
 });
 
+test('begrenzt die Zeit für den Web-Push-Versand', async () => {
+  const source = await readFile(new URL('lib/webpush.php', root), 'utf8');
+  assert.match(source, /WEBPUSH_HTTP_TIMEOUT_SECONDS = 5/);
+  assert.match(source, /WEBPUSH_SEND_BUDGET_SECONDS = 20/);
+  assert.match(source, /Zeitbudget für diesen Versand erreicht/);
+});
+
 test('push-subscribe.php liefert Status ohne privaten Schlüssel', async () => {
   const port = await reservePort();
   const baseUrl = `http://127.0.0.1:${port}`;

@@ -333,7 +333,8 @@ config/areas.json
   erfolgreich war. So wiederholt ein ntfy-Fehler keine bereits zugestellten Web-Push-Nachrichten.
 - Subscription-Endpunkte sind auf bekannte Push-Hosts begrenzt. Vor dem Versand wird die
   aufgelöste öffentliche IP festgehalten und die Verbindung dorthin mit dem ursprünglichen
-  Hostnamen aufgebaut.
+  Hostnamen aufgebaut. Ein einzelner Versandversuch hat 5 Sekunden, der gesamte
+  Web-Push-Lauf höchstens 20 Sekunden.
 
 ### Alarm-Trigger
 

@@ -7,6 +7,8 @@ const WEBPUSH_STORAGE_FILE = 'webpush_subscriptions.json';
 const WEBPUSH_MAX_SUBSCRIPTIONS = 200;
 const WEBPUSH_TTL_SECONDS = 86400;
 const WEBPUSH_JWT_TTL_SECONDS = 43200;
+const WEBPUSH_HTTP_TIMEOUT_SECONDS = 5;
+const WEBPUSH_SEND_BUDGET_SECONDS = 20;
 
 function webpushGetEnv(string $key, ?string $default = null): ?string
 {
@@ -867,7 +869,7 @@ function webpushSendToSubscription(array $subscription, string $payload): bool
             'method' => 'POST',
             'header' => implode("\r\n", $headers) . "\r\n",
             'content' => $body,
-            'timeout' => 10,
+            'timeout' => WEBPUSH_HTTP_TIMEOUT_SECONDS,
             'ignore_errors' => true,
             'follow_location' => 0,
         ],
@@ -914,7 +916,12 @@ function webpushSendToAll(string $title, string $message, string $areaName = '')
     }
 
     $sent = 0;
+    $deadline = microtime(true) + WEBPUSH_SEND_BUDGET_SECONDS;
     foreach (webpushLoadSubscriptions() as $subscription) {
+        if (microtime(true) >= $deadline) {
+            error_log('Web Push abgebrochen: Zeitbudget für diesen Versand erreicht');
+            break;
+        }
         if (webpushSendToSubscription($subscription, $payload)) {
             $sent++;
         }
