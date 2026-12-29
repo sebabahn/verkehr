@@ -468,6 +468,8 @@ test('Client meldet sich nicht ohne Zustimmung an und beschreibt Plattformen', a
   assert.match(subscribeFn, /subscriptionKeyIsStale/);
   assert.match(subscribeFn, /action: 'unsubscribe'/);
   assert.ok(subscribeFn.indexOf("action: 'unsubscribe'") < subscribeFn.indexOf('pushManager.subscribe'));
+  assert.match(subscribeFn, /const createdNew = !existing/);
+  assert.match(subscribeFn, /if \(createdNew\) \{\s*await subscription\.unsubscribe/);
   assert.match(source, /prefetchWebPushClient/);
   assert.match(source, /Serverschlüssel geändert/);
 

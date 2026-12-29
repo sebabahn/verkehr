@@ -190,7 +190,7 @@ export async function subscribeWebPush() {
     throw new Error('Service Worker ist nicht bereit.');
   }
 
-  const existing = await registration.pushManager.getSubscription();
+  let existing = await registration.pushManager.getSubscription();
   if (subscriptionKeyIsStale(existing, status.publicKey)) {
     const previousEndpoint = typeof existing?.endpoint === 'string' ? existing.endpoint : '';
     if (previousEndpoint !== '') {
@@ -201,9 +201,13 @@ export async function subscribeWebPush() {
       }).catch(() => {});
     }
     await existing.unsubscribe().catch(() => {});
+    existing = null;
   }
 
-  const subscription = await registration.pushManager.subscribe({
+  // Eine schon vorhandene Subscription bleibt erhalten, wenn die Server-Anmeldung
+  // scheitert. Sonst würde ein vorübergehender Fehler den nächsten Abgleich verhindern.
+  const createdNew = !existing;
+  const subscription = existing || await registration.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: urlBase64ToUint8Array(status.publicKey)
   });
@@ -211,7 +215,9 @@ export async function subscribeWebPush() {
   try {
     await registerSubscriptionWithServer(subscription);
   } catch (error) {
-    await subscription.unsubscribe().catch(() => {});
+    if (createdNew) {
+      await subscription.unsubscribe().catch(() => {});
+    }
     throw error;
   }
 
