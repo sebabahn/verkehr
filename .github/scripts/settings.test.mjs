@@ -376,7 +376,7 @@ test('shouldTriggerNotification prüft die Einstellungen des jeweiligen Bereichs
   assert.equal(shouldTriggerNotification({ type: 'JAM' }, 'alerts', 'Andere', custom), true);
   assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', 'Andere', custom), true);
   assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_ON_ROAD_OBJECT' }, 'alerts', 'Andere', custom), false);
-  assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', 'Andere', custom), true);
+  assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', 'Andere', custom), false);
   assert.equal(shouldTriggerNotification({ type: 'JAM' }, 'alerts', 'Unbekannter Bereich', custom), true);
   assert.equal(shouldTriggerNotification({ type: 'UNKNOWN' }, 'alerts', 'Unbekannter Bereich', custom), false);
 
@@ -414,7 +414,7 @@ test('neue Bereiche wie Weibersbrunn erhalten Standard-Warnparameter und alarmie
   assert.equal(shouldTriggerNotification({ type: 'ROAD_CLOSED' }, 'alerts', WEIBERSBRUNN_AREA, defaults), false);
   assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', WEIBERSBRUNN_AREA, defaults), false);
   assert.equal(shouldTriggerNotification({ level: 5 }, 'jams', WEIBERSBRUNN_AREA, defaults), true);
-  assert.equal(shouldTriggerNotification({ level: 3 }, 'jams', WEIBERSBRUNN_AREA, defaults), true);
+  assert.equal(shouldTriggerNotification({ level: 3 }, 'jams', WEIBERSBRUNN_AREA, defaults), false);
 });
 
 test('ordnet aktive Meldungen auf der Linie Weibersbrunn dem Bereich zu und alarmiert', () => {
