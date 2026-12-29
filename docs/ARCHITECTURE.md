@@ -239,10 +239,12 @@ function isValidRing(coords) {
 
 Die **Warnregeln pro Bereich** liegen in `config/areas.json` (Feld `notifications` je Area) und sind
 die Source of Truth für Dashboard **und** server-seitigen Push (`alert.php`). Über **„⚙️ Warnungen“**
-zeigt der Dialog die Matrix nur noch als **Viewer**; Änderungen erfolgen per Git/PR in der JSON.
-Nur die **Benachrichtigungs-Methoden** (sound/visual/popup/desktop) bleiben lokal unter
-`warningNotificationMethods` in `localStorage`. Verwaltet wird das in `js/settings.js`, UI in
-`js/settings-ui.js`.
+lässt sich die Matrix als Entwurf bearbeiten, damit die Konfiguration in die Zwischenablage und
+danach per Git/PR in die JSON kommt. Der Entwurf bleibt im offenen Dialog. Speichern, erneutes
+Öffnen und ein Reload stellen wieder die ausgelieferte Config her. Live-Alarme, ntfy und Web Push
+lesen weiter `config/areas.json`. Nur die **Benachrichtigungs-Methoden** (sound/visual/popup/desktop)
+bleiben lokal unter `warningNotificationMethods` in `localStorage`. Verwaltet wird das in
+`js/settings.js`, UI in `js/settings-ui.js`.
 
 ```javascript
 {
@@ -301,10 +303,14 @@ Nur die **Benachrichtigungs-Methoden** (sound/visual/popup/desktop) bleiben loka
   `saveWarningSettings()` / `resetWarningSettings()` betreffen nur noch die Methoden.
 - `isWeatherAlert(item)` erkennt Wetterwarnungen: `type === 'HAZARD'` und `subtype` beginnt mit
   `HAZARD_WEATHER` oder ist `HAZARD_ON_ROAD_ICE`.
-- `serializeWarningSettings(settings)` liefert die normalisierten Warnparameter pro Bereich
-  (`areas`) und `methods` als direkt einfügbaren Codeblock
-  `export const DEFAULT_WARNING_SETTINGS = Object.freeze({...});` für `js/settings.js`.
-- `copyWarningSettingsToClipboard(settings)` kopiert diesen Codeblock über die Clipboard-API
+- `normalizeWarningSettings()` baut die Live-Bereiche weiter nur aus `config/areas.json`.
+  `readWarningSettingsFromForm()` liest den Matrix-Entwurf inklusive `webPush`; `irregularities`
+  bleiben aus der geladenen Config.
+- `serializeWarningSettings(settings)` schreibt die geladene `areas.json` als gültiges JSON
+  (2 Leerzeichen, abschließender Zeilenumbruch). Übernommen werden der Matrix-Entwurf für
+  `alerts`, `weather`, `jams` und `webPush`. `bigPolygonWKT`, Geometrie, Namen, `irregularities`
+  und unbekannte Felder bleiben aus der geladenen Datei. `methods` gehören nicht in den Export.
+- `copyWarningSettingsToClipboard(settings)` kopiert dieses JSON über die Clipboard-API
   (`navigator.clipboard.writeText`), mit Fallback über eine temporäre Textarea und
   `document.execCommand('copy')`. Die Export-Sektion im Dialog kopiert die aktuelle Formularauswahl
   und zeigt Erfolg/Fehler über `#settings-export-status`; es gibt keine Server-Speicherung und keine

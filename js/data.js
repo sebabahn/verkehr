@@ -68,6 +68,13 @@ export async function loadAreas() {
   return config.areas;
 }
 
+/**
+ * Geladene areas.json (inkl. unbekannter Felder). Für den GitHub-Export der Warnmatrix.
+ */
+export function getLoadedAreasConfig() {
+  return areasConfigCache;
+}
+
 export const jamLevelsTrans = {
     1: "Zähfließender Verkehr",
     2: "Mäßiger Stau",

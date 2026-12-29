@@ -169,22 +169,24 @@ Der Statuspunkt neben der Überschrift zeigt unabhängig davon, ob die automatis
 
 ### ⚙️ Warnungen
 
-**Zweck:** Anzeigen, **welche Bereiche** bei welchen Ereignissen alarmieren (aus `config/areas.json`),
-und einstellen, **wie** das Dashboard Sie informiert.
+**Zweck:** Die ausgelieferten Regeln aus `config/areas.json` anzeigen, die Matrix nur als Entwurf
+für eine GitHub-Änderung bearbeiten und einstellen, **wie** das Dashboard Sie informiert.
 
 **Verwendung:**
 1. Klappen Sie **Werkzeuge** auf und klicken Sie auf **"⚙️ Warnungen"**
-2. Die **Warnmatrix** zeigt die serverseitigen Regeln (nur Lesen). Änderungen an Unfall-/Stau-Schwellen
-   und an den Web-Push-Schaltern erfolgen per Pull Request in `config/areas.json`, nicht im Browser.
-3. Früher ankreisbare Zellen sind deaktiviert; zur Kontrolle sehen Sie weiterhin:
+2. Die **Warnmatrix** zeigt die serverseitigen Regeln und lässt sich bearbeiten, damit Sie die
+   Konfiguration kopieren und auf GitHub in `config/areas.json` einfügen können. Die Bearbeitung
+   ändert den laufenden Betrieb nicht. Lokale Alarme, ntfy und Web Push bleiben bei der
+   ausgelieferten Config, bis ein Pull Request gemerged ist.
+3. In der Matrix können Sie ankreuzen:
    - **Zeilen (Bereiche):** jeder angelegte Bereich (z. B. Bettingen – Altfeld, St 2312, Bischbrunn) sowie **„Außerhalb der Bereiche“** für Meldungen, die keinem Bereich zugeordnet werden können
    - **Spalten (Meldungen):** Unfall, Sperrung, Stau (Meldung), Baustelle, Gefahr (sonstige) sowie **Schlechtes Wetter** (Wetterwarnungen wie Nebel, Starkregen, Schnee, Hagel oder Blitzeis)
    - **Spalten (Stau-Level):** Level 1 (Zähfließender Verkehr) bis Level 5 (Sperrung)
    - **Spalten (Web Push):** Unfälle, Gefahren, Meldungen und Stau. Diese Schalter gelten nur für den zusätzlichen Web-Push-Kanal, nicht für ntfy und nicht für die lokalen Dashboard-Alarme.
 4. Unter **Benachrichtigungswege** wählen Sie global, wie informiert wird: Akustischer Alarm, visueller Alarm, Popup, Desktop-Benachrichtigung
-5. Klicken Sie auf **"Speichern"** (speichert nur die Benachrichtigungswege lokal)
-6. Mit **"Benachrichtigungs-Methoden zurücksetzen"** setzen Sie nur die Wege zurück
-7. Schließen mit **"×"**, Klick außerhalb des Dialogs oder **ESC**
+5. Klicken Sie auf **"Speichern"** (speichert nur die Benachrichtigungswege lokal, nicht die Matrix)
+6. Mit **"Benachrichtigungs-Methoden zurücksetzen"** setzen Sie die Wege zurück und zeigen die Matrix wieder aus `config/areas.json`
+7. Schließen mit **"×"**, Klick außerhalb des Dialogs oder **ESC**. Beim erneuten Öffnen oder nach einem Reload steht wieder die ausgelieferte Matrix.
 
 Die Benachrichtigungswege (`methods`) werden lokal unter `warningNotificationMethods` gespeichert.
 Bereichsregeln kommen aus `config/areas.json`. Geometrie und Warnregeln pflegst du in dieser Datei
@@ -230,10 +232,13 @@ Plattformhinweise:
 
 ### 📋 Warnregeln exportieren
 
-Im Dialog **„⚙️ Warnungen“** kopiert **„📋 Regeln exportieren“** die aktuell aus `config/areas.json`
-geladenen Bereichsregeln (plus Ihre lokalen Benachrichtigungswege) als Codeblock
-`DEFAULT_WARNING_SETTINGS` in die Zwischenablage — nur zum Abgleich oder für Pull Requests,
-nicht als Speicherort der produktiven Regeln.
+Im Dialog **„⚙️ Warnungen“** kopiert **„📋 Regeln exportieren“** den gerade in der Matrix
+angezeigten Entwurf als gültiges JSON für `config/areas.json` in die Zwischenablage.
+Enthalten sind `bigPolygonWKT`, Bereichsgeometrie und -namen, die angekreuzten Regeln
+inklusive `webPush` sowie die `irregularities` aus der geladenen Datei (diese Spalte gibt
+es in der Matrix nicht). Unbekannte Felder der Datei bleiben erhalten. Die lokalen
+Benachrichtigungswege gehören nicht in diese Datei. Fügen Sie den Text auf GitHub in
+`config/areas.json` ein und mergen Sie den Pull Request, bevor die neuen Regeln live gelten.
 
 ---
 
@@ -242,7 +247,7 @@ nicht als Speicherort der produktiven Regeln.
 ### Alarm-Auslöser
 
 Welche Meldungen einen Alarm auslösen, steht pro Bereich in **`config/areas.json`**
-(siehe Warnmatrix unter **"⚙️ Warnungen"**, nur Lesen). Eine Meldung wird dem Bereich
+(siehe Warnmatrix unter **"⚙️ Warnungen"**; dortige Entwürfe gelten erst nach Merge). Eine Meldung wird dem Bereich
 zugeordnet, in dessen Fläche sie liegt; alles andere fällt unter **„Außerhalb der Bereiche“**.
 Ein Alarm wird nur ausgelöst, wenn die Meldung den Kriterien ihres Bereichs entspricht:
 

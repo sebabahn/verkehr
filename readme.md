@@ -50,9 +50,9 @@ Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen un
 - **Akustischer Alarm** (3x Piep-Signal)
 - **Visueller Alarm** (roter Bildschirm-Blitz + Popup-Puls)
 - **Desktop-Benachrichtigungen** (Browser-Berechtigung)
-- **Warnmatrix über UI einstellbar** (⚙️ Warnungen): pro Bereich (inkl. „Außerhalb der Bereiche“) individuell ankreuzen, welche Meldungen (Unfall, Sperrung, Stau-Meldung, Baustelle, Gefahr), schlechtes Wetter und Stau-Level 1–5 alarmieren; Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop) global
-- Einstellungen werden in `localStorage` (`warningSettings`) gespeichert
-- **Export:** Warnparameter als direkt einfügbaren `DEFAULT_WARNING_SETTINGS`-Codeblock in die Zwischenablage kopieren (ohne Server, ohne Anmeldung)
+- **Warnmatrix** (⚙️ Warnungen): zeigt die Regeln aus `config/areas.json` und lässt sich nur bearbeiten, um eine GitHub-Änderung vorzubereiten. Live-Alarme, ntfy und Web Push bleiben bei der ausgelieferten Config, bis ein Pull Request gemerged ist
+- Benachrichtigungswege werden lokal in `localStorage` (`warningNotificationMethods`) gespeichert; Matrix-Entwürfe nicht
+- **Export:** die angezeigte Matrix als gültiges JSON für `config/areas.json` in die Zwischenablage kopieren (ohne Server, ohne Anmeldung)
 
 ### 📱 Responsive Design
 - **Mobile-first** Ansatz
@@ -260,36 +260,33 @@ direkt aus den bearbeiteten Elementen.
 ### Warnparameter anpassen (Warnmatrix)
 
 Die Warnparameter werden pro Bereich als **Matrix** (Tabelle mit Kästchen) über den Button
-**„⚙️ Warnungen“** im Dashboard eingestellt und in `localStorage` unter dem Key `warningSettings`
-gespeichert. Zeilen sind alle Bereiche aus `js/data.js` (`rawCategories`) plus **„Außerhalb der
-Bereiche“** (`Andere`); Spalten sind Unfall, Sperrung, Stau-Meldung, Baustelle, Gefahr (sonstige),
-Schlechtes Wetter sowie Stau-Level 1–5. Die Benachrichtigungswege (Ton, visueller Alarm, Popup,
-Desktop) gelten global. Die Logik liegt in `js/settings.js` (Defaults pro Bereich, Validierung,
-Migration alter globaler Einstellungen) und `js/settings-ui.js` (Dialog).
-
-Bereichsnamen werden dedupliziert; gespeicherte Warnparameter bleiben auch bei umbenannten Bereichen (Schreibweise/Reihenfolge) erhalten und werden bei Änderungen an `data.js` nicht durch Standardwerte überschrieben.
+**„⚙️ Warnungen“** angezeigt. Die Kästchen lassen sich bearbeiten, damit die Konfiguration in die
+Zwischenablage kopiert und auf GitHub in `config/areas.json` eingefügt werden kann. Speichern
+übernimmt nur die Benachrichtigungswege, nicht die Matrix. Zeilen sind alle Bereiche aus
+`config/areas.json` plus **„Außerhalb der Bereiche“** (`Andere`); Spalten sind Unfall, Sperrung,
+Stau-Meldung, Baustelle, Gefahr (sonstige), Schlechtes Wetter, Stau-Level 1–5 sowie die
+Web-Push-Schalter. Die Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop) gelten global.
+Die Logik liegt in `js/settings.js` und `js/settings-ui.js`.
 
 Der Warnmatrix-Dialog ist standardmäßig breit (bis 1400 px) und lässt sich über die Griffe am rechten Rand, unteren Rand oder der Ecke frei in Breite und Höhe ziehen. Ein Doppelklick auf die Ecke setzt die Größe zurück; die gewählte Größe wird im Browser gespeichert. Die Zeilen der Warnmatrix sind alphabetisch sortiert; „Außerhalb der Bereiche“ steht am Ende.
 
-Standardwerte sind pro Bereich in `DEFAULT_WARNING_SETTINGS` (`js/settings.js`) hinterlegt.
-Allgemeiner Standard (auch für neu hinzugekommene Bereiche, die noch nicht in
-`DEFAULT_WARNING_SETTINGS` stehen):
+Die Live-Regeln kommen aus `config/areas.json`. Fehlt dort eine Angabe, gelten:
 - Meldungen: Unfall (`ACCIDENT`), Sperrung (`ROAD_CLOSED`), Stau-Meldung (`JAM`), Gefahr (`HAZARD`)
-- Schlechtes Wetter: an (`HAZARD_WEATHER*` und `HAZARD_ON_ROAD_ICE`)
+- Schlechtes Wetter: aus, außer der Bereich setzt `weather: true`
 - Stau-Level: 3, 4 und 5
 - Benachrichtigungswege: Ton, visueller Alarm, Popup und Desktop-Benachrichtigung aktiv
 
-„Außerhalb der Bereiche“ (`Andere`) ist standardmäßig auf Unfall (`ACCIDENT`) beschränkt.
 Bereichsnamen werden beim Laden dedupliziert, sodass doppelte Einträge in `rawCategories` weder
 Matrix noch Export beeinflussen.
 
 ### Warnparameter exportieren
 
-Im Abschnitt **„Export“** des Dialogs kopiert **„📋 DEFAULT_WARNING_SETTINGS kopieren“** die aktuell
-gewählte Warnmatrix als fertigen Codeblock `export const DEFAULT_WARNING_SETTINGS = Object.freeze({...});`
-mit einem `areas`-Objekt pro Bereich in die Zwischenablage. Der Block kann direkt in `js/settings.js`
-anstelle des bestehenden `DEFAULT_WARNING_SETTINGS`-Objekts eingefügt werden. Das funktioniert lokal
-über die Clipboard-API (mit Textarea-Fallback) – ohne Server-Speicherung und ohne Anmeldung.
+Im Abschnitt **„Export“** des Dialogs kopiert **„📋 Regeln exportieren“** den gerade angezeigten
+Matrix-Entwurf als gültiges JSON für `config/areas.json` in die Zwischenablage. Geometrie, Namen,
+`irregularities` und unbekannte Felder bleiben aus der geladenen Datei. Der Text kann auf GitHub
+in `config/areas.json` eingefügt werden. Das funktioniert lokal über die Clipboard-API (mit
+Textarea-Fallback) – ohne Server-Speicherung und ohne Anmeldung. Die Live-Regeln ändern sich erst
+nach Merge des Pull Requests.
 
 ### Refresh-Intervall konfigurieren
 
