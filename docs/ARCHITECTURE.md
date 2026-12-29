@@ -310,13 +310,17 @@ config/areas.json
     └─► lib/areas.php → alert.php (CLI, cron)
             ├─► lib/geometry.php + lib/alert-assign.php (Zuordnung wie Client)
             ├─► lib/state.php (gesehene IDs, exklusive Lock-Datei + atomares JSON in sys_get_temp_dir)
-            └─► lib/ntfy.php + lib/topics.php (Topic-Slug pro Bereich)
+            └─► lib/ntfy.php (ein gemeinsames Topic)
                     └─► ntfy.sh / self-hosted → Smartphone (auch ohne offenen Tab)
 ```
 
 - `alert.php` ist **nur per CLI** ausführbar; HTTP-Aufrufe erhalten **403**.
-- Topics: `lib/topics.php` leitet aus dem Bereichsnamen einen Slug `verkehr-…` ab (Umlaute
-  transliteriert). Fallback: `NTFY_FALLBACK_TOPIC` aus `.env`.
+- Topic: alle Warnungen gehen an ein Topic. Der Name kommt aus `NTFY_TOPIC` in `.env`.
+  Ist die Variable leer, gilt noch `NTFY_FALLBACK_TOPIC`. Sind beide leer, ist der Default
+  `feuerwehr-oberndorf-verkehr`. Bereichs-Slugs `verkehr-…` sind kein Versandziel mehr.
+  Der Bereichsname steht weiter im Nachrichtentitel.
+- Wetter: `alertShouldNotify()` in `lib/alert-assign.php` sendet keine Wetterwarnungen
+  (`HAZARD_WEATHER…`) und kein Glatteis (`HAZARD_ON_ROAD_ICE`).
 - Waze-Feed: dieselbe `WAZE_API_URL` und derselbe `User-Agent` wie `proxy.php`.
 
 ### Alarm-Trigger

@@ -4,6 +4,24 @@
 declare(strict_types=1);
 
 /**
+ * Liefert das gemeinsame ntfy-Topic für alle Verkehrswarnungen.
+ * NTFY_TOPIC gewinnt; sonst gilt der bisherige Name NTFY_FALLBACK_TOPIC.
+ * Sind beide leer, bleibt der bisherige Default erhalten.
+ */
+function ntfyConfiguredTopic(): string
+{
+    $topic = ntfyGetEnv('NTFY_TOPIC');
+    if ($topic === null || $topic === '') {
+        $topic = ntfyGetEnv('NTFY_FALLBACK_TOPIC');
+    }
+    if ($topic === null || $topic === '') {
+        return 'feuerwehr-oberndorf-verkehr';
+    }
+
+    return $topic;
+}
+
+/**
  * Sendet eine ntfy-Nachricht. Fehler werden geloggt, liefern aber keinen Abbruch.
  */
 function ntfySend(string $topic, string $title, string $message, string $priority = 'urgent'): bool

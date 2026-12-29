@@ -607,8 +607,11 @@ AMweb bindet die Verkehrsansicht als iframe ein. `X-Frame-Options: DENY` oder `S
 
 ## Push-Benachrichtigungen (`alert.php`)
 
-1. In `.env` (siehe `.env.example`) setzen: `WAZE_API_URL`, optional `NTFY_SERVER`,
-   `NTFY_FALLBACK_TOPIC`.
+1. In `.env` (siehe `.env.example`) setzen: `WAZE_API_URL`, optional `NTFY_SERVER` und
+   `NTFY_TOPIC`. `NTFY_TOPIC` ist das eine Topic für alle Verkehrswarnungen. Fehlt der Wert,
+   liest `alert.php` noch `NTFY_FALLBACK_TOPIC`; fehlt auch der, gilt
+   `feuerwehr-oberndorf-verkehr`. Abonnenten der bisherigen Bereichs-Topics `verkehr-…`
+   müssen auf dieses eine Topic wechseln.
 2. CLI testen: `php alert.php` (beendet mit Exit-Code 0; ohne `WAZE_API_URL` Exit 1).
 3. Cron (typisch Shared Hosting, 1-Minuten-Takt):
 
