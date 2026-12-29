@@ -161,35 +161,37 @@ Der Statuspunkt neben der Überschrift zeigt unabhängig davon, ob die automatis
 
 ### ⚙️ Warnungen
 
-**Zweck:** Einstellen, wann und wie aktiv alarmiert wird.
+**Zweck:** Anzeigen, **welche Bereiche** bei welchen Ereignissen alarmieren (aus `config/areas.json`),
+und einstellen, **wie** das Dashboard Sie informiert.
 
 **Verwendung:**
 1. Klappen Sie **Werkzeuge** auf und klicken Sie auf **"⚙️ Warnungen"**
-2. In der **Warnmatrix** kreuzen Sie pro Bereich an, was dort einen Alarm auslösen soll:
+2. Die **Warnmatrix** zeigt die serverseitigen Regeln (nur Lesen). Änderungen an Unfall-/Stau-Schwellen
+   erfolgen per Pull Request in `config/areas.json`, nicht im Browser.
+3. Früher ankreisbare Zellen sind deaktiviert; zur Kontrolle sehen Sie weiterhin:
    - **Zeilen (Bereiche):** jeder angelegte Bereich (z. B. Bettingen – Altfeld, St 2312, Bischbrunn) sowie **„Außerhalb der Bereiche“** für Meldungen, die keinem Bereich zugeordnet werden können
    - **Spalten (Meldungen):** Unfall, Sperrung, Stau (Meldung), Baustelle, Gefahr (sonstige) sowie **Schlechtes Wetter** (Wetterwarnungen wie Nebel, Starkregen, Schnee, Hagel oder Blitzeis)
    - **Spalten (Stau-Level):** Level 1 (Zähfließender Verkehr) bis Level 5 (Sperrung)
-3. Unter **Benachrichtigungswege** wählen Sie global, wie informiert wird: Akustischer Alarm, visueller Alarm, Popup, Desktop-Benachrichtigung
-4. Klicken Sie auf **"Speichern"**
-5. Mit **"Standard wiederherstellen"** setzen Sie die Einstellungen zurück
-6. Schließen mit **"×"**, Klick außerhalb des Dialogs oder **ESC**
+4. Unter **Benachrichtigungswege** wählen Sie global, wie informiert wird: Akustischer Alarm, visueller Alarm, Popup, Desktop-Benachrichtigung
+5. Klicken Sie auf **"Speichern"** (speichert nur die Benachrichtigungswege lokal)
+6. Mit **"Benachrichtigungs-Methoden zurücksetzen"** setzen Sie nur die Wege zurück
+7. Schließen mit **"×"**, Klick außerhalb des Dialogs oder **ESC**
 
-Die Auswahl wird in `localStorage` unter dem Key `warningSettings` gespeichert – pro Bereich mit den Einstellungen `alerts`, `weather` und `jams` sowie global `methods`.
+Die Benachrichtigungswege (`methods`) werden lokal unter `warningNotificationMethods` gespeichert.
+Bereichsregeln kommen aus `config/areas.json`.
 
-### 📋 Warnparameter exportieren
+### 📱 Push auf dem Smartphone (ntfy)
 
-Die aktuell im Dialog gewählten Warnparameter lassen sich als fertiger Block
-`export const DEFAULT_WARNING_SETTINGS = ...` in die Zwischenablage kopieren:
+Für Benachrichtigungen **ohne offenes Dashboard** abonnieren Sie in der ntfy-App das Topic Ihres
+Bereichs (Slug `verkehr-…`, abgeleitet aus dem Bereichsnamen, z. B. `verkehr-st2312-oberndorf`).
+Der Server pollt `alert.php` per Cron und sendet bei neuen, passenden Meldungen an dieses Topic.
 
-1. Im Dialog **„⚙️ Warnungen“** die gewünschten Optionen wählen
-2. Im Abschnitt **„Export“** auf **„📋 DEFAULT_WARNING_SETTINGS kopieren“** klicken
-3. Bei Erfolg erscheint „DEFAULT_WARNING_SETTINGS in die Zwischenablage kopiert.“
-4. Den kopierten Block in `js/settings.js` einfügen und damit das bestehende
-   `DEFAULT_WARNING_SETTINGS`-Objekt ersetzen
+### 📋 Warnregeln exportieren
 
-Der Export enthält die normalisierten Warnparameter pro Bereich (`areas` mit `alerts`, `weather`, `jams`)
-und die globalen `methods` als `Object.freeze`-Codeblock. Es werden keine Anmeldedaten benötigt und
-nichts an einen Server gesendet.
+Im Dialog **„⚙️ Warnungen“** kopiert **„📋 Regeln exportieren“** die aktuell aus `config/areas.json`
+geladenen Bereichsregeln (plus Ihre lokalen Benachrichtigungswege) als Codeblock
+`DEFAULT_WARNING_SETTINGS` in die Zwischenablage — nur zum Abgleich oder für Pull Requests,
+nicht als Speicherort der produktiven Regeln.
 
 ---
 
@@ -197,23 +199,21 @@ nichts an einen Server gesendet.
 
 ### Alarm-Auslöser
 
-Welche Meldungen einen Alarm auslösen, legen Sie pro Bereich über die **Warnmatrix** unter
-**"⚙️ Warnungen"** fest (siehe [Einstellungen](#einstellungen)). Eine Meldung wird dem Bereich
+Welche Meldungen einen Alarm auslösen, steht pro Bereich in **`config/areas.json`**
+(siehe Warnmatrix unter **"⚙️ Warnungen"**, nur Lesen). Eine Meldung wird dem Bereich
 zugeordnet, in dessen Fläche sie liegt; alles andere fällt unter **„Außerhalb der Bereiche“**.
 Ein Alarm wird nur ausgelöst, wenn die Meldung den Kriterien ihres Bereichs entspricht:
 
 | Typ | Bedingung im Bereich |
 |-----|----------------------|
-| **Alerts (Unfall, Sperrung, Baustelle, Gefahr)** | Typ ist in der Zeile des Bereichs angekreuzt |
-| **Schlechtes Wetter** | HAZARD-Wetterwarnung (`HAZARD_WEATHER*`, `HAZARD_ON_ROAD_ICE`) und „Schlechtes Wetter“ ist in der Zeile des Bereichs angekreuzt |
-| **Stau-Meldung** | Alert-Typ `JAM` ist in der Zeile des Bereichs angekreuzt |
-| **Jams (Staus)** | Stau-Level ist in der Zeile des Bereichs angekreuzt |
+| **Alerts (Unfall, Sperrung, Baustelle, Gefahr)** | Alert-Typ steht unter `warnings.alerts` des Bereichs in `config/areas.json` |
+| **Schlechtes Wetter** | HAZARD-Wetterwarnung und `warnings.weather: true` für den Bereich |
+| **Stau-Meldung** | Alert-Typ `JAM` ist in `warnings.alerts` enthalten |
+| **Jams (Staus)** | Stau-Level in `warnings.jams` des Bereichs |
 
-**Standardwerte:** Allgemeine Bereiche (und neu hinzugekommene Bereiche) warnen standardmäßig bei
-Unfall, Sperrung, Stau-Meldung, Gefahr, schlechtem Wetter sowie Stau-Level 3, 4 und 5; die
-Benachrichtigungswege (Ton, visuell, Popup, Desktop) sind alle aktiv. „Außerhalb der Bereiche“
-(`Andere`) ist standardmäßig auf Unfall beschränkt. Die Werte pro Bereich stehen in
-`DEFAULT_WARNING_SETTINGS` in `js/settings.js` und lassen sich über die Matrix anpassen.
+**Push (ntfy):** Dieselben Regeln nutzt `alert.php` auf dem Server; Änderungen wirken nach Deploy
+und beim nächsten Cron-Lauf. Im Browser gelten zusätzlich Ihre gewählten **Benachrichtigungswege**
+(lokal gespeichert).
 
 Meldungen auf Linien-Bereichen (`LINESTRING`) werden erkannt, wenn sie bis zu 100 m von der Linie
 entfernt liegen. Liegen mehrere Linien in Reichweite, wird die zur Fahrtrichtung passende Linie
@@ -314,9 +314,28 @@ Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmä�
 | `userLocale` | string | `de-DE` | Sprache |
 | `refreshInterval` | number | 30 | Auto-Refresh (Sekunden); effektiv mindestens 60 s bei `slow-2g` |
 | `theme` | string | `light` | Dark Mode (`dark`/`light`) |
-| `warningSettings` | object (JSON) | siehe unten | Warnparameter (UI: „⚙️ Warnungen“) |
+| `warningNotificationMethods` | object (JSON) | alle Wege aktiv | Nur Benachrichtigungswege (Ton, visuell, Popup, Desktop) |
 
-#### `warningSettings` (JSON)
+Bereichsregeln (`alerts`, `weather`, `jams`) liegen in **`config/areas.json`**, nicht in `localStorage`.
+Ältere Keys wie `warningSettings` werden beim Laden nicht mehr als Quelle verwendet.
+
+#### Beispiel `warningNotificationMethods` (JSON)
+
+```json
+{
+  "methods": {
+    "sound": true,
+    "visual": true,
+    "popup": true,
+    "desktop": true
+  }
+}
+```
+
+#### (Historisch) `warningSettings` — nicht mehr als Speicher
+
+Früher lagen Bereichsregeln unter `warningSettings`. Dieses Format dient nur noch der Migration/
+Dokumentation; Beispielstruktur:
 
 ```json
 {
@@ -341,15 +360,7 @@ Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmä�
 }
 ```
 
-- `areas`: Objekt pro Bereich (alle Namen aus `rawCategories`, inkl. `Andere` für außerhalb der Bereiche)
-  - `alerts`: beliebige Teilmenge aus `ACCIDENT`, `ROAD_CLOSED`, `JAM`, `CONSTRUCTION`, `HAZARD`
-  - `weather`: `true` aktiviert Alarm bei HAZARD-Wetterwarnungen (`HAZARD_WEATHER*`, `HAZARD_ON_ROAD_ICE`)
-  - `jams`: beliebige Teilmenge aus `1`–`5`
-- `methods`: globale Benachrichtigungswege (`sound`, `visual`, `popup`, `desktop`)
-
-Ungültige oder fehlende Werte werden beim Laden automatisch durch sichere Standardwerte ersetzt.
-Ältere gespeicherte Einstellungen ohne `areas` (globales Format) werden automatisch auf alle Bereiche
-übernommen.
+Aktuelle Quelle für `areas`: `config/areas.json` (Feld `warnings` pro Eintrag).
 
 ### Einstellungen ändern
 
