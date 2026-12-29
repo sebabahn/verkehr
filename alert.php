@@ -12,7 +12,6 @@ require_once __DIR__ . '/lib/geometry.php';
 require_once __DIR__ . '/lib/areas.php';
 require_once __DIR__ . '/lib/state.php';
 require_once __DIR__ . '/lib/ntfy.php';
-require_once __DIR__ . '/lib/topics.php';
 require_once __DIR__ . '/lib/alert-assign.php';
 
 /**
@@ -164,12 +163,7 @@ function alertProcessFeed(?array $feed, array $categories, array $bigPolygonCoor
                 continue;
             }
 
-            $topic = topicSlugFromAreaName($areaName);
-            $fallback = alertEnv('NTFY_FALLBACK_TOPIC', 'feuerwehr-oberndorf-verkehr');
-            if ($topic === 'verkehr-andere' && is_string($fallback) && $fallback !== '') {
-                $topic = $fallback;
-            }
-
+            $topic = ntfyConfiguredTopic();
             $title = 'Verkehr: ' . $areaName;
             $message = alertBuildMessage($item, $type);
             if (ntfySend($topic, $title, $message)) {

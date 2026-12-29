@@ -184,9 +184,13 @@ per Pull Request. Der Karten-Editor exportiert über **„📋 areas.json“** d
 
 ### 📱 Push auf dem Smartphone (ntfy)
 
-Für Benachrichtigungen **ohne offenes Dashboard** abonnieren Sie in der ntfy-App das Topic Ihres
-Bereichs (Slug `verkehr-…`, abgeleitet aus dem Bereichsnamen, z. B. `verkehr-st2312-oberndorf`).
-Der Server pollt `alert.php` per Cron und sendet bei neuen, passenden Meldungen an dieses Topic.
+Für Benachrichtigungen **ohne offenes Dashboard** abonnieren Sie in der ntfy-App das eine
+gemeinsame Topic, das der Betrieb in `.env` als `NTFY_TOPIC` setzt. Ist die Variable nicht
+gesetzt, lautet der Default `feuerwehr-oberndorf-verkehr`. Fragen Sie den genauen Namen bei der
+Person nach, die den Server betreibt. Bereichs-Topics `verkehr-…` erhalten keine Warnungen mehr.
+Der Bereich steht im Titel der Nachricht (`Verkehr: …`). Der Server pollt `alert.php` per Cron
+und sendet bei neuen, passenden Meldungen an dieses Topic. Wetterwarnungen und Glatteis werden
+weiterhin nicht per ntfy verschickt.
 
 ### 📋 Warnregeln exportieren
 
