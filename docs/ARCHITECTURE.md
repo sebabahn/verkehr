@@ -341,8 +341,11 @@ config/areas.json
   Web-Push-Lauf höchstens 20 Sekunden.
 - Die Subscription-Datei wird unter einer eigenen Lock-Datei gelesen und per Temp-Datei
   plus `rename` ersetzt. Ein abgebrochener Schreibvorgang lässt die vorherige Liste stehen.
+  Die Temp-Datei wird vor dem Schreiben auf `0660` gesetzt, damit Endpunkte und
+  `auth`-Geheimnisse nicht kurzzeitig weltlesbar sind. Fehlt die Lock-Datei oder ist das
+  Verzeichnis nur lesbar, bleibt eine vorhandene Liste trotzdem lesbar.
   Nach einem Wechsel des VAPID-Schlüssels gilt eine bestehende Browser-Anmeldung als
-  veraltet und muss neu aktiviert werden.
+  veraltet. Beim erneuten Aktivieren wird der bisherige Endpunkt auf dem Server entfernt.
 - Der Testalarm sendet auf diesem Stand nur die lokale Alarmierung im geöffneten Dashboard.
   Web Push erreicht die PWA bei Alarmen aus `alert.php`. Ein späterer Testalarm-Endpunkt
   muss `deliverySend` bzw. den Web-Push-Versand eigens anbinden.

@@ -624,6 +624,9 @@ php -r 'require "lib/webpush.php"; $k = webpushGenerateVapidKeys(); echo "VAPID_
    Subscriptions liegen standardmäßig unter
    `sys_get_temp_dir()/verkehr_webpush_subscriptions.json`. Für einen persistenten Ort
    `WEB_PUSH_SUBSCRIPTIONS_FILE` auf eine Datei **außerhalb** des Webroots setzen.
+   Die Datei wird mit Rechten `0660` geschrieben. Das Verzeichnis muss für PHP beschreibbar
+   sein, damit neue Anmeldungen gespeichert werden; Lesen einer vorhandenen Liste braucht
+   das nicht.
    Nach einem Wechsel der VAPID-Schlüssel müssen angemeldete Geräte Web Push erneut aktivieren.
    Es werden höchstens 200 Subscriptions gespeichert; weitere Anmeldungen werden abgelehnt.
    POST an `push-subscribe.php` verlangt `Origin` oder `Referer` vom eigenen Host.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -150,9 +150,56 @@ test('speichert und entfernt Subscriptions in einer eigenen Datei', async () => 
     const source = await readFile(new URL('lib/webpush.php', root), 'utf8');
     assert.match(source, /LOCK_SH/);
     assert.match(source, /rename\(\$temp, \$path\)/);
+    assert.match(source, /chmod\(\$temp, 0660\)/);
     assert.doesNotMatch(source, /ftruncate\(/);
     assert.equal(await readFile(storage, 'utf8'), '[]');
+    const mode = (await stat(storage)).mode & 0o777;
+    assert.equal(mode & 0o004, 0);
   } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('liest vorhandene Subscriptions ohne beschreibbares Lock-Verzeichnis', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'verkehr-webpush-ro-'));
+  const storage = join(dir, 'subs.json');
+  const lock = `${storage}.lock`;
+  try {
+    const saved = JSON.parse(phpEval(`
+      require "lib/webpush.php";
+      $ua = openssl_pkey_new(["private_key_type" => OPENSSL_KEYTYPE_EC, "curve_name" => "prime256v1"]);
+      $details = openssl_pkey_get_details($ua);
+      $uaPub = chr(4) . webpushPadCoordinate($details["ec"]["x"]) . webpushPadCoordinate($details["ec"]["y"]);
+      $ok = webpushSaveSubscription([
+        "endpoint" => "https://fcm.googleapis.com/fcm/send/readonly",
+        "keys" => [
+          "p256dh" => webpushBase64UrlEncode($uaPub),
+          "auth" => webpushBase64UrlEncode(random_bytes(16))
+        ]
+      ]);
+      echo json_encode(["ok" => $ok]);
+    `, { WEB_PUSH_SUBSCRIPTIONS_FILE: storage }));
+    assert.equal(saved.ok, true);
+    await unlink(lock);
+    await chmod(dir, 0o555);
+    const withoutLock = JSON.parse(phpEval(`
+      require "lib/webpush.php";
+      echo json_encode(["count" => count(webpushLoadSubscriptions())]);
+    `, { WEB_PUSH_SUBSCRIPTIONS_FILE: storage }));
+    assert.equal(withoutLock.count, 1);
+
+    await chmod(dir, 0o755);
+    await writeFile(lock, '');
+    await chmod(lock, 0o444);
+    await chmod(dir, 0o555);
+    const withLock = JSON.parse(phpEval(`
+      require "lib/webpush.php";
+      echo json_encode(["count" => count(webpushLoadSubscriptions())]);
+    `, { WEB_PUSH_SUBSCRIPTIONS_FILE: storage }));
+    assert.equal(withLock.count, 1);
+  } finally {
+    await chmod(dir, 0o755).catch(() => {});
+    await chmod(lock, 0o644).catch(() => {});
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -364,6 +411,8 @@ test('Client meldet sich nicht ohne Zustimmung an und beschreibt Plattformen', a
   assert.equal(subscribeFn.includes('serviceWorker.ready'), false);
   assert.match(subscribeFn, /prefetchWebPushClient/);
   assert.match(subscribeFn, /subscriptionKeyIsStale/);
+  assert.match(subscribeFn, /action: 'unsubscribe'/);
+  assert.ok(subscribeFn.indexOf("action: 'unsubscribe'") < subscribeFn.indexOf('pushManager.subscribe'));
   assert.match(source, /prefetchWebPushClient/);
   assert.match(source, /Serverschlüssel geändert/);
 

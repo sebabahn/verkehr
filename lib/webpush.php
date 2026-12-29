@@ -284,20 +284,36 @@ function webpushLockPath(): string
 }
 
 /**
+ * Öffnet die Lock-Datei. Lesen braucht nur eine vorhandene, lesbare Lock-Datei.
+ * Anlegen und Schreiben brauchen ein beschreibbares Verzeichnis.
+ *
  * @return resource|false
  */
 function webpushAcquireLock(int $operation)
 {
     $file = webpushLockPath();
     $dir = dirname($file);
-    if (!is_dir($dir) && @mkdir($dir, 0770, true) === false) {
-        return false;
+    $shared = $operation === LOCK_SH;
+
+    if (!is_dir($dir)) {
+        if ($shared || @mkdir($dir, 0770, true) === false) {
+            return false;
+        }
     }
     if (is_link($file) || is_link(webpushStoragePath())) {
         return false;
     }
 
-    $handle = @fopen($file, 'c+');
+    $handle = false;
+    if ($shared && is_file($file)) {
+        $handle = @fopen($file, 'rb');
+    }
+    if ($handle === false && (!$shared || is_writable($dir))) {
+        $handle = @fopen($file, 'c+');
+        if ($handle !== false) {
+            @chmod($file, 0660);
+        }
+    }
     if ($handle === false) {
         return false;
     }
@@ -358,12 +374,10 @@ function webpushReadSubscriptionsUnlocked(): array
 function webpushLoadSubscriptions(): array
 {
     $lock = webpushAcquireLock(LOCK_SH);
-    if ($lock === false) {
-        return [];
-    }
-
     $subscriptions = webpushReadSubscriptionsUnlocked();
-    webpushReleaseLock($lock);
+    if ($lock !== false) {
+        webpushReleaseLock($lock);
+    }
 
     return $subscriptions;
 }
@@ -393,6 +407,12 @@ function webpushWriteSubscriptionsUnlocked(array $subscriptions): bool
     $temp = $path . '.tmp.' . bin2hex(random_bytes(4));
     $handle = @fopen($temp, 'xb');
     if ($handle === false) {
+        return false;
+    }
+    if (!@chmod($temp, 0660)) {
+        fclose($handle);
+        @unlink($temp);
+
         return false;
     }
 

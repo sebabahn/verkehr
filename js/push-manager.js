@@ -192,6 +192,14 @@ export async function subscribeWebPush() {
 
   const existing = await registration.pushManager.getSubscription();
   if (subscriptionKeyIsStale(existing, status.publicKey)) {
+    const previousEndpoint = typeof existing?.endpoint === 'string' ? existing.endpoint : '';
+    if (previousEndpoint !== '') {
+      await fetchJson(SUBSCRIBE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'unsubscribe', endpoint: previousEndpoint })
+      }).catch(() => {});
+    }
     await existing.unsubscribe().catch(() => {});
   }
 
