@@ -10,3 +10,7 @@ _notes/
 .env
 .env.local
 .env.*.local
+
+# Web-Push-Runtime-Daten (Subscription-Endpunkte, Keys)
+verkehr_webpush_subscriptions.json
+verkehr_webpush_subscriptions.json.lock
