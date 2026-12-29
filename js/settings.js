@@ -2,7 +2,7 @@
 
 "use strict";
 
-import { rawCategories } from './data.js';
+import { rawCategories, getLoadedAreasConfig } from './data.js';
 
 export const WARNING_METHODS_STORAGE_KEY = 'warningNotificationMethods';
 
@@ -185,54 +185,91 @@ export function isWeatherAlert(item) {
   return subtype.startsWith(WEATHER_SUBTYPE_PREFIX) || WEATHER_SUBTYPES.includes(subtype);
 }
 
-function toJsString(value) {
-  return `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+function cloneJson(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function sanitizeDraftArea(raw, fallback) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const alerts = Array.isArray(source.alerts)
+    ? source.alerts.filter(value => ALERT_TRIGGER_TYPES.includes(value))
+    : [...fallback.alerts];
+  const jams = Array.isArray(source.jams)
+    ? source.jams.map(Number).filter(value => JAM_LEVEL_OPTIONS.includes(value))
+    : [...fallback.jams];
+  const weather = typeof source.weather === 'boolean' ? source.weather : fallback.weather;
+  const webPushSource = source.webPush && typeof source.webPush === 'object'
+    ? source.webPush
+    : fallback.webPush;
+
+  return {
+    alerts,
+    weather,
+    jams,
+    irregularities: [...(fallback.irregularities || [])],
+    webPush: cloneWebPush(webPushSource)
+  };
 }
 
 /**
- * Exportiert die aktuellen Regeln als Codeblock (kompatibel zu früheren Workflows;
- * Werte stammen aus config/areas.json).
+ * Draft-Bereiche für den Dialog-Export. Live-Alarme nutzen weiter normalizeWarningSettings().
+ * irregularities kommen immer aus der geladenen Config, nicht aus der Matrix.
+ */
+export function resolveDraftWarningAreas(draftAreas) {
+  const liveAreas = buildAreasFromConfig();
+  const source = draftAreas && typeof draftAreas === 'object' && !Array.isArray(draftAreas)
+    ? draftAreas
+    : null;
+  const areas = {};
+  for (const areaName of getWarningAreaNames()) {
+    const fallback = liveAreas[areaName];
+    areas[areaName] = source && source[areaName]
+      ? sanitizeDraftArea(source[areaName], fallback)
+      : cloneAreaSettings(fallback);
+  }
+  return areas;
+}
+
+function overlayDraftNotifications(area, draft) {
+  if (!area || typeof area !== 'object') return;
+  const notifications = area.notifications && typeof area.notifications === 'object' && !Array.isArray(area.notifications)
+    ? area.notifications
+    : {};
+  notifications.alerts = [...draft.alerts];
+  notifications.jams = [...draft.jams];
+  if (!Array.isArray(notifications.irregularities)) {
+    notifications.irregularities = [...(draft.irregularities || [])];
+  }
+  notifications.weather = draft.weather === true;
+  const existingPush = notifications.webPush && typeof notifications.webPush === 'object' && !Array.isArray(notifications.webPush)
+    ? notifications.webPush
+    : {};
+  for (const key of WEB_PUSH_SWITCHES) {
+    existingPush[key] = draft.webPush[key] !== false;
+  }
+  notifications.webPush = existingPush;
+  area.notifications = notifications;
+}
+
+/**
+ * Exportiert den aktuellen Matrix-Entwurf als JSON für config/areas.json.
+ * Geometrie, Namen, irregularities und unbekannte Felder bleiben aus der geladenen Datei.
  */
 export function serializeWarningSettings(settings) {
-  const normalized = normalizeWarningSettings(settings);
-  const lines = [
-    '// Regeln aus config/areas.json – zum Aktualisieren per Pull Request eintragen',
-    'export const DEFAULT_WARNING_SETTINGS = Object.freeze({',
-    '  areas: Object.freeze({'
-  ];
+  const loaded = getLoadedAreasConfig();
+  if (!loaded || typeof loaded !== 'object') {
+    throw new Error('areas-Konfiguration ist nicht geladen.');
+  }
 
-  const areaNames = getWarningAreaNames();
-  areaNames.forEach((areaName, index) => {
-    const area = normalized.areas[areaName];
-    const alerts = area.alerts.map(toJsString).join(', ');
-    const jams = area.jams.join(', ');
-    const irregularities = (area.irregularities || []).map(toJsString).join(', ');
-    const suffix = index < areaNames.length - 1 ? ',' : '';
+  const cloned = cloneJson(loaded);
+  const draftAreas = resolveDraftWarningAreas(settings?.areas);
+  const areas = Array.isArray(cloned.areas) ? cloned.areas : [];
+  for (const area of areas) {
+    const draft = area && typeof area.name === 'string' ? draftAreas[area.name] : null;
+    if (draft) overlayDraftNotifications(area, draft);
+  }
 
-    lines.push(`    ${toJsString(areaName)}: Object.freeze({`);
-    lines.push(`      alerts: Object.freeze([${alerts}]),`);
-    lines.push(`      weather: ${area.weather},`);
-    lines.push(`      jams: Object.freeze([${jams}]),`);
-    lines.push(`      irregularities: Object.freeze([${irregularities}]),`);
-    lines.push(`      webPush: Object.freeze({`);
-    lines.push(`        accidents: ${area.webPush.accidents},`);
-    lines.push(`        hazards: ${area.webPush.hazards},`);
-    lines.push(`        reports: ${area.webPush.reports},`);
-    lines.push(`        jams: ${area.webPush.jams}`);
-    lines.push(`      })`);
-    lines.push(`    })${suffix}`);
-  });
-
-  lines.push('  }),');
-  lines.push('  methods: Object.freeze({');
-  lines.push(`    sound: ${normalized.methods.sound},`);
-  lines.push(`    visual: ${normalized.methods.visual},`);
-  lines.push(`    popup: ${normalized.methods.popup},`);
-  lines.push(`    desktop: ${normalized.methods.desktop}`);
-  lines.push('  })');
-  lines.push('});');
-
-  return lines.join('\n');
+  return `${JSON.stringify(cloned, null, 2)}\n`;
 }
 
 export async function copyWarningSettingsToClipboard(settings) {
