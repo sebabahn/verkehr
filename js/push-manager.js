@@ -190,7 +190,7 @@ export async function subscribeWebPush() {
     throw new Error('Service Worker ist nicht bereit.');
   }
 
-  const existing = await registration.pushManager.getSubscription();
+  let existing = await registration.pushManager.getSubscription();
   if (subscriptionKeyIsStale(existing, status.publicKey)) {
     const previousEndpoint = typeof existing?.endpoint === 'string' ? existing.endpoint : '';
     if (previousEndpoint !== '') {
@@ -201,24 +201,67 @@ export async function subscribeWebPush() {
       }).catch(() => {});
     }
     await existing.unsubscribe().catch(() => {});
+    existing = null;
   }
 
-  const subscription = await registration.pushManager.subscribe({
+  // Eine schon vorhandene Subscription bleibt erhalten, wenn die Server-Anmeldung
+  // scheitert. Sonst würde ein vorübergehender Fehler den nächsten Abgleich verhindern.
+  const createdNew = !existing;
+  const subscription = existing || await registration.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: urlBase64ToUint8Array(status.publicKey)
   });
 
+  try {
+    await registerSubscriptionWithServer(subscription);
+  } catch (error) {
+    if (createdNew) {
+      await subscription.unsubscribe().catch(() => {});
+    }
+    throw error;
+  }
+
+  return subscription;
+}
+
+async function registerSubscriptionWithServer(subscription) {
   const { response, data } = await fetchJson(SUBSCRIBE_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'subscribe', subscription: subscription.toJSON() })
   });
   if (!response.ok || data.ok !== true) {
-    await subscription.unsubscribe().catch(() => {});
     throw new Error('Anmeldung beim Server fehlgeschlagen.');
   }
+}
 
-  return subscription;
+/**
+ * Meldet eine bereits erteilte Browser-Subscription erneut am Server an.
+ * Ohne diesen Abgleich bleibt ein Gerät lokal „aktiv“, obwohl der Server
+ * die Subscription nicht mehr kennt und der Testalarm es nicht erreicht.
+ * Es wird keine neue Berechtigung angefragt und keine neue Subscription erzeugt.
+ */
+export async function syncExistingWebPushSubscription() {
+  if (!isWebPushSupported()) {
+    return { synced: false, subscription: null };
+  }
+
+  if (!cachedServerStatus?.enabled || !cachedServerStatus.publicKey || !cachedRegistration) {
+    await prefetchWebPushClient();
+  }
+
+  const status = cachedServerStatus;
+  if (!status?.enabled || !status.publicKey) {
+    return { synced: false, subscription: null };
+  }
+
+  const subscription = await getExistingSubscription();
+  if (!subscription || subscriptionKeyIsStale(subscription, status.publicKey)) {
+    return { synced: false, subscription };
+  }
+
+  await registerSubscriptionWithServer(subscription);
+  return { synced: true, subscription };
 }
 
 export async function unsubscribeWebPush() {
@@ -290,6 +333,18 @@ export async function refreshWebPushSettingsUI() {
     subscribeBtn.disabled = !support.canSubscribe || !prepared.registration;
     unsubscribeBtn.disabled = false;
     return;
+  }
+
+  if (subscribed) {
+    try {
+      await syncExistingWebPushSubscription();
+    } catch (error) {
+      statusEl.textContent = error?.message
+        || 'Web Push ist im Browser vorhanden, aber nicht auf dem Server angemeldet.';
+      subscribeBtn.disabled = !support.canSubscribe || !prepared.registration;
+      unsubscribeBtn.disabled = false;
+      return;
+    }
   }
 
   statusEl.textContent = subscribed

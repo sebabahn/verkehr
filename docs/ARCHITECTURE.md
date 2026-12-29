@@ -332,6 +332,8 @@ config/areas.json
 - Clients melden sich über `push-subscribe.php` an, erst nach explizitem Permission-Prompt.
   VAPID-Status und Service-Worker-Registrierung werden vorher geladen, damit
   `pushManager.subscribe` noch in der Nutzeraktivierung liegt.
+  Eine bereits vorhandene Subscription wird beim nächsten Öffnen ohne neuen Prompt
+  erneut an den Server geschickt.
   `sw.js` zeigt eingehende Pushes mit `showNotification` an, auch wenn kein Tab offen ist.
 - Der Zustell-Claim bleibt bestehen, sobald ntfy oder mindestens ein Web-Push-Ziel
   erfolgreich war. So wiederholt ein ntfy-Fehler keine bereits zugestellten Web-Push-Nachrichten.
@@ -346,10 +348,14 @@ config/areas.json
   Verzeichnis nur lesbar, bleibt eine vorhandene Liste trotzdem lesbar.
   Nach einem Wechsel des VAPID-Schlüssels gilt eine bestehende Browser-Anmeldung als
   veraltet. Beim erneuten Aktivieren wird der bisherige Endpunkt auf dem Server entfernt.
+  Beim Öffnen der PWA meldet `syncExistingWebPushSubscription()` eine vorhandene,
+  passende Browser-Subscription erneut per `POST push-subscribe.php` an. Der Abgleich
+  fragt keine neue Berechtigung an und legt keine neue Subscription an.
 - Testalarm: `js/main.js` ruft `POST test-alarm.php` auf. Der Endpunkt sendet über
   `lib/ntfy.php` an dasselbe Topic mit Priorität `high` und Titel `Verkehr: Testalarm`.
   Nach erfolgreichem ntfy-Versand ruft er `deliverySendWebPush()` aus `lib/delivery.php`
-  auf und erreicht damit gespeicherte PWA-Subscriptions über `lib/webpush.php`.
+  auf und erreicht damit alle gespeicherten PWA-Subscriptions über `lib/webpush.php`.
+  Die lokale Desktop-Benachrichtigung des Buttons erscheint nur auf dem auslösenden Gerät.
   Ist Web Push deaktiviert oder fehlen VAPID-Schlüssel, bleibt der ntfy-Testalarm
   erfolgreich und die Antwort setzt `"webPush": false`.
   Er ist per HTTP erreichbar, nur POST, nur gleicher Origin, und verlangt

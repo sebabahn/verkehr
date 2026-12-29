@@ -131,6 +131,7 @@ test('Testalarm-Button ruft den ntfy-Endpunkt einmal auf', async () => {
   const html = await readFile(new URL('index.html', root), 'utf8');
   assert.match(html, /id="test-alarm"/);
   assert.match(mainJs, /fetch\('test-alarm\.php'/);
+  assert.match(mainJs, /triggerImportantAlert\(testItem, 'alerts'/);
   assert.match(mainJs, /method:\s*'POST'/);
   assert.match(mainJs, /X-Test-Alarm-Secret/);
   assert.match(mainJs, /isSendableTestAlarmSecret/);

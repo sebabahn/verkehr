@@ -140,9 +140,64 @@ test('speichert und entfernt Subscriptions in einer eigenen Datei', async () => 
     assert.equal(saved.ok, true);
     assert.equal(saved.count, 1);
 
+    const second = JSON.parse(phpEval(`
+      require "lib/webpush.php";
+      $ua = openssl_pkey_new(["private_key_type" => OPENSSL_KEYTYPE_EC, "curve_name" => "prime256v1"]);
+      $details = openssl_pkey_get_details($ua);
+      $uaPub = chr(4) . webpushPadCoordinate($details["ec"]["x"]) . webpushPadCoordinate($details["ec"]["y"]);
+      $ok = webpushSaveSubscription([
+        "endpoint" => "https://fcm.googleapis.com/fcm/send/xyz",
+        "keys" => [
+          "p256dh" => webpushBase64UrlEncode($uaPub),
+          "auth" => webpushBase64UrlEncode(random_bytes(16))
+        ]
+      ]);
+      $loaded = webpushLoadSubscriptions();
+      echo json_encode([
+        "ok" => $ok,
+        "count" => count($loaded),
+        "endpoints" => array_column($loaded, "endpoint")
+      ]);
+    `, { WEB_PUSH_SUBSCRIPTIONS_FILE: storage }));
+    assert.equal(second.ok, true);
+    assert.equal(second.count, 2);
+    assert.deepEqual(second.endpoints, [
+      'https://fcm.googleapis.com/fcm/send/abc',
+      'https://fcm.googleapis.com/fcm/send/xyz'
+    ]);
+
+    const resynced = JSON.parse(phpEval(`
+      require "lib/webpush.php";
+      file_put_contents(webpushStoragePath(), '[]');
+      $ua = openssl_pkey_new(["private_key_type" => OPENSSL_KEYTYPE_EC, "curve_name" => "prime256v1"]);
+      $details = openssl_pkey_get_details($ua);
+      $uaPub = chr(4) . webpushPadCoordinate($details["ec"]["x"]) . webpushPadCoordinate($details["ec"]["y"]);
+      $keys = [
+        "p256dh" => webpushBase64UrlEncode($uaPub),
+        "auth" => webpushBase64UrlEncode(random_bytes(16))
+      ];
+      $first = webpushSaveSubscription([
+        "endpoint" => "https://fcm.googleapis.com/fcm/send/abc",
+        "keys" => $keys
+      ]);
+      $again = webpushSaveSubscription([
+        "endpoint" => "https://fcm.googleapis.com/fcm/send/xyz",
+        "keys" => $keys
+      ]);
+      echo json_encode([
+        "first" => $first,
+        "again" => $again,
+        "count" => count(webpushLoadSubscriptions())
+      ]);
+    `, { WEB_PUSH_SUBSCRIPTIONS_FILE: storage }));
+    assert.equal(resynced.first, true);
+    assert.equal(resynced.again, true);
+    assert.equal(resynced.count, 2);
+
     const removed = JSON.parse(phpEval(`
       require "lib/webpush.php";
       webpushRemoveSubscription("https://fcm.googleapis.com/fcm/send/abc");
+      webpushRemoveSubscription("https://fcm.googleapis.com/fcm/send/xyz");
       echo json_encode(["count" => count(webpushLoadSubscriptions())]);
     `, { WEB_PUSH_SUBSCRIPTIONS_FILE: storage }));
     assert.equal(removed.count, 0);
@@ -413,6 +468,8 @@ test('Client meldet sich nicht ohne Zustimmung an und beschreibt Plattformen', a
   assert.match(subscribeFn, /subscriptionKeyIsStale/);
   assert.match(subscribeFn, /action: 'unsubscribe'/);
   assert.ok(subscribeFn.indexOf("action: 'unsubscribe'") < subscribeFn.indexOf('pushManager.subscribe'));
+  assert.match(subscribeFn, /const createdNew = !existing/);
+  assert.match(subscribeFn, /if \(createdNew\) \{\s*await subscription\.unsubscribe/);
   assert.match(source, /prefetchWebPushClient/);
   assert.match(source, /Serverschlüssel geändert/);
 
@@ -426,6 +483,16 @@ test('Client meldet sich nicht ohne Zustimmung an und beschreibt Plattformen', a
   assert.equal(subscriptionMatchesServerKey({ options: {} }, 'AQID'), false);
   assert.match(source, /SW_READY_TIMEOUT_MS/);
   assert.equal(source.includes('initWebPushSettingsUI() {\n  subscribeWebPush'), false);
+  assert.match(source, /export async function syncExistingWebPushSubscription/);
+  const syncFn = source.slice(
+    source.indexOf('export async function syncExistingWebPushSubscription'),
+    source.indexOf('export async function unsubscribeWebPush')
+  );
+  assert.match(syncFn, /registerSubscriptionWithServer/);
+  assert.doesNotMatch(syncFn, /requestPermission/);
+  assert.doesNotMatch(syncFn, /pushManager\.subscribe/);
+  const refreshFn = source.slice(source.indexOf('export async function refreshWebPushSettingsUI'));
+  assert.match(refreshFn, /syncExistingWebPushSubscription/);
 
   assert.equal(isIosDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X)', 'iPhone', 5), true);
   assert.equal(isIosDevice('Mozilla/5.0 (Linux; Android 14)', 'Linux armv8l', 5), false);
@@ -453,6 +520,8 @@ test('Dokumentation und .env.example beschreiben Web Push ohne echte Schlüssel'
   assert.match(userGuide, /Android/);
   assert.match(userGuide, /iOS 16\.4/);
   assert.match(userGuide, /Home-Screen-PWA/);
+  assert.match(userGuide, /jedes Gerät, das Web Push aktiviert hat/);
+  assert.match(userGuide, /kein Web Push/);
 
   const api = await readFile(new URL('docs/API.md', root), 'utf8');
   assert.match(api, /push-subscribe\.php/);
