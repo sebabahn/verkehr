@@ -624,6 +624,14 @@ AMweb bindet die Verkehrsansicht als iframe ein. `X-Frame-Options: DENY` oder `S
 4. Bereits gemeldete Alarm-IDs werden unter
    `sys_get_temp_dir()/verkehr_alert_seen_ids.json` gespeichert (analog zum Rate-Limiting),
    nicht im Webroot. Der Pfad liegt serverabhängig z. B. unter `/tmp/…`.
+5. `test-alarm.php` muss per HTTP erreichbar sein. Der Testalarm-Button sendet `POST` und
+   löst darüber die ntfy-Nachricht aus. Topic und Server kommen aus denselben Variablen wie
+   bei `alert.php`. Zusätzlich in `.env` setzen: `TEST_ALARM_SECRET` mit einem Zufallswert
+   von mindestens 16 Zeichen, zum Beispiel `openssl rand -hex 24`. Ohne diesen Wert sendet
+   der Testalarm kein ntfy. Den Wert nicht committen und nicht in den Client schreiben.
+   Beim ersten Testalarm fragt das Dashboard nach dem Schlüssel und speichert ihn nur lokal
+   auf dem Gerät. Origin-Prüfung und Rate-Limit bleiben zusätzlich aktiv.
+   Web Push ist auf diesem Stand nicht Teil des Deployments.
 
 ---
 

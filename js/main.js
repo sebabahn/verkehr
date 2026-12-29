@@ -290,20 +290,131 @@ function getNotificationIcon(item, itemType) {
   return '../assets/stau.png';
 }
 
+const TEST_ALARM_SECRET_STORAGE_KEY = 'verkehrTestAlarmSecret';
+
+function isSendableTestAlarmSecret(secret) {
+  if (!secret) return false;
+  for (let index = 0; index < secret.length; index += 1) {
+    const code = secret.charCodeAt(index);
+    // fetch() accepts header values only as ISO-8859-1 and rejects CR, LF and NUL.
+    if (code > 255 || code === 0 || code === 10 || code === 13) return false;
+  }
+  return true;
+}
+
+function readStoredTestAlarmSecret() {
+  try {
+    const stored = globalThis.localStorage?.getItem(TEST_ALARM_SECRET_STORAGE_KEY);
+    const secret = typeof stored === 'string' ? stored.trim() : '';
+    if (!secret) return '';
+    if (!isSendableTestAlarmSecret(secret)) {
+      clearStoredTestAlarmSecret();
+      return '';
+    }
+    return secret;
+  } catch {
+    return '';
+  }
+}
+
+function storeTestAlarmSecret(secret) {
+  try {
+    globalThis.localStorage?.setItem(TEST_ALARM_SECRET_STORAGE_KEY, secret);
+  } catch {
+    // Ohne localStorage bleibt der Schlüssel nur für diesen Aufruf erhalten.
+  }
+}
+
+function clearStoredTestAlarmSecret() {
+  try {
+    globalThis.localStorage?.removeItem(TEST_ALARM_SECRET_STORAGE_KEY);
+  } catch {
+    // Ignorieren: der nächste Versuch fragt erneut.
+  }
+}
+
+function resolveTestAlarmSecret() {
+  const stored = readStoredTestAlarmSecret();
+  if (stored) return stored;
+
+  if (typeof globalThis.prompt !== 'function') return '';
+  const entered = globalThis.prompt('Testalarm-Schlüssel aus der Server-Konfiguration:');
+  const secret = typeof entered === 'string' ? entered.trim() : '';
+  if (!secret) return '';
+  if (!isSendableTestAlarmSecret(secret)) {
+    console.warn('ntfy-Testalarm übersprungen: Schlüssel lässt sich nicht als Header senden');
+    return '';
+  }
+  return secret;
+}
+
 // Testalarm
-function triggerTestAlarm() {
-  console.log("🧪 Testalarm ausgelöst (3x Piep + visueller Alarm)");
+async function sendTestAlarmPush() {
+  const secret = resolveTestAlarmSecret();
+  if (!secret) {
+    console.warn('ntfy-Testalarm übersprungen: kein Testalarm-Schlüssel');
+    return;
+  }
 
-  const testItem = {
-    type: "ACCIDENT",
-    street: "Teststrecke A3",
-    city: "Oberndorf",
-    pubMillis: Date.now(),
-    id: "test-" + Date.now()
-  };
+  try {
+    const response = await fetch('test-alarm.php', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'X-Test-Alarm-Secret': secret,
+      },
+      cache: 'no-store',
+    });
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    if (response.status === 403) {
+      // Ein späterer Fehlversuch darf einen inzwischen gespeicherten anderen Schlüssel nicht löschen.
+      if (readStoredTestAlarmSecret() === secret) {
+        clearStoredTestAlarmSecret();
+      }
+    } else if (response.ok && data?.ok) {
+      storeTestAlarmSecret(secret);
+    }
+    if (!response.ok || !data?.ok) {
+      console.warn('ntfy-Testalarm fehlgeschlagen', response.status, data);
+      return;
+    }
+    console.log('✅ ntfy-Testalarm gesendet');
+  } catch (error) {
+    console.warn('ntfy-Testalarm konnte nicht gesendet werden', error);
+  }
+}
 
-  appState.userHasInteracted = true;
-  triggerImportantAlert(testItem, 'alerts', "🧪 TESTALARM – Feuerwehr Oberndorf");
+let testAlarmInFlight = false;
+
+async function triggerTestAlarm() {
+  if (testAlarmInFlight) return;
+  testAlarmInFlight = true;
+  const testBtn = document.getElementById('test-alarm');
+  if (testBtn) testBtn.disabled = true;
+
+  try {
+    console.log("🧪 Testalarm ausgelöst (3x Piep + visueller Alarm + ntfy)");
+
+    const testItem = {
+      type: "ACCIDENT",
+      street: "Teststrecke A3",
+      city: "Oberndorf",
+      pubMillis: Date.now(),
+      id: "test-" + Date.now()
+    };
+
+    appState.userHasInteracted = true;
+    triggerImportantAlert(testItem, 'alerts', "🧪 TESTALARM – Feuerwehr Oberndorf");
+    await sendTestAlarmPush();
+  } finally {
+    testAlarmInFlight = false;
+    if (testBtn) testBtn.disabled = false;
+  }
 }
 
 // View Toggle + fixer Zurück-Button
@@ -784,7 +895,6 @@ async function initApp() {
 
   // Buttons registrieren
   document.getElementById('toggle-view')?.addEventListener('click', toggleView);
-  document.getElementById('test-alarm')?.addEventListener('click', triggerTestAlarm);
 
   updateRefreshStatus();
   refreshData();

@@ -104,8 +104,15 @@ Jeder Bereich beginnt mit dem Bereichsnamen. Liegen dort Meldungen außer Unfäl
    - Akustisch (3x Beep)
    - Visuell (roter Bildschirm)
    - Desktop-Benachrichtigung
+   - ntfy-Nachricht `Verkehr: Testalarm` an das gemeinsame Topic (`NTFY_TOPIC`, sonst `NTFY_FALLBACK_TOPIC`, sonst `feuerwehr-oberndorf-verkehr`)
 
-**Wichtig:** Browser-Berechtigung erforderlich!
+**Wichtig:** Browser-Berechtigung erforderlich! Die ntfy-App muss das gemeinsame Topic abonniert haben.
+Für die ntfy-Nachricht fragt das Dashboard beim ersten Mal nach dem Testalarm-Schlüssel.
+Diesen Wert setzt der Betrieb auf dem Server; er steht nicht in der App.
+Der Schlüssel wird erst nach einem erfolgreichen Versand lokal gespeichert.
+Ein falscher oder nicht sendbarer Schlüssel wird verworfen und beim nächsten Klick erneut abgefragt.
+Während ein Testalarm läuft, bleibt der Button gesperrt, damit ein zweiter Klick den gespeicherten Schlüssel nicht überschreibt.
+Web Push an die PWA ist auf diesem Stand noch nicht verfügbar.
 
 ### 📱 Karte vergrößern
 
@@ -189,8 +196,9 @@ gemeinsame Topic, das der Betrieb in `.env` als `NTFY_TOPIC` setzt. Ist die Vari
 gesetzt, lautet der Default `feuerwehr-oberndorf-verkehr`. Fragen Sie den genauen Namen bei der
 Person nach, die den Server betreibt. Bereichs-Topics `verkehr-…` erhalten keine Warnungen mehr.
 Der Bereich steht im Titel der Nachricht (`Verkehr: …`). Der Server pollt `alert.php` per Cron
-und sendet bei neuen, passenden Meldungen an dieses Topic. Wetterwarnungen und Glatteis werden
-weiterhin nicht per ntfy verschickt.
+und sendet bei neuen, passenden Meldungen an dieses Topic. Der **Testalarm** sendet zusätzlich
+sofort eine ntfy-Nachricht an dasselbe Topic, wenn der Testalarm-Schlüssel eingegeben wurde. Wetterwarnungen und Glatteis werden
+weiterhin nicht per ntfy verschickt. Web Push ist hier noch nicht eingerichtet.
 
 ### 📋 Warnregeln exportieren
 
@@ -259,7 +267,9 @@ können die Werte in `localStorage` zurückgesetzt werden:
 localStorage.removeItem('warningSettings');
 ```
 
-Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachrichtigungswege.
+Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachrichtigungswege
+und sendet zusätzlich eine ntfy-Nachricht an das gemeinsame Topic, sofern der Testalarm-Schlüssel
+bekannt ist.
 
 ---
 

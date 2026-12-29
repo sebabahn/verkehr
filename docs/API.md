@@ -9,6 +9,7 @@ Dokumentation der API-Endpunkte und Integrationen für das Verkehrsdashboard.
 - [Übersicht](#übersicht)
 - [Waze API Proxy](#waze-api-proxy)
 - [Tile Proxy](#tile-proxy)
+- [Testalarm](#testalarm)
 - [Frontend Integration](#frontend-integration)
 - [Event API](#event-api)
 - [Data Models](#data-models)
@@ -24,6 +25,7 @@ Dokumentation der API-Endpunkte und Integrationen für das Verkehrsdashboard.
 |----------|---------|--------------|------|
 | `/proxy.php` | GET | Waze Traffic Data | kein |
 | `/tile.php` | GET | OpenStreetMap Tiles | kein |
+| `/test-alarm.php` | POST | Testalarm per ntfy | Origin plus `TEST_ALARM_SECRET` |
 | `/sw.js` | GET | Service Worker | kein |
 | `/manifest.json` | GET | PWA Manifest | kein |
 
@@ -203,6 +205,47 @@ curl -X GET "https://verkehr.example.com/tile.php?x=12345&y=67890&z=15"
 
 - **Content-Type:** `image/png`
 - **Cache-Control:** `max-age=31536000`
+
+---
+
+## 🔔 Testalarm
+
+### Endpunkt
+
+```
+POST /test-alarm.php
+```
+
+Sendet eine ntfy-Nachricht an das gemeinsame Topic (`NTFY_TOPIC`, sonst `NTFY_FALLBACK_TOPIC`,
+sonst `feuerwehr-oberndorf-verkehr`) mit Priorität `high` und dem Titel `Verkehr: Testalarm`.
+Der Aufruf muss vom Dashboard-Origin kommen und den Header `X-Test-Alarm-Secret` mit dem
+Wert aus `TEST_ALARM_SECRET` tragen. Alternativ gilt `Authorization: Bearer …`.
+Andere Methoden liefern 405, fremde Origins oder ein falsches Geheimnis 403.
+Ist `TEST_ALARM_SECRET` leer oder kürzer als 16 Zeichen, antwortet der Endpunkt mit 503
+und sendet kein ntfy. Pro Client gelten 5 erfolgreiche Aufrufe in 60 Sekunden, serverweit 10.
+Das Geheimnis steht nur in der Server-`.env`, nicht im Client-Code.
+Das Dashboard speichert den eingegebenen Schlüssel erst nach einer erfolgreichen Antwort.
+
+Web Push ist auf diesem Stand nicht verfügbar. Die Antwort enthält deshalb `"webPush": false`.
+
+### Request Beispiel
+
+```bash
+curl -X POST "https://verkehr.example.com/test-alarm.php" \
+  -H "Origin: https://verkehr.example.com" \
+  -H "Accept: application/json" \
+  -H "X-Test-Alarm-Secret: $TEST_ALARM_SECRET"
+```
+
+### Antwort bei Erfolg
+
+```json
+{
+  "ok": true,
+  "ntfy": true,
+  "webPush": false
+}
+```
 
 ---
 
