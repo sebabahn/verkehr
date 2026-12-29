@@ -21,7 +21,7 @@ import {
 import { formatDateTime } from './locale.js';
 
 import {
-  DEFAULT_WARNING_SETTINGS,
+  getDefaultWarningSettings,
   isWeatherAlert
 } from './settings.js';
 
@@ -284,7 +284,10 @@ function assignToCategory(itemData, itemType, categories, bigPolygonCoords) {
 // ================================================
 // Benachrichtigungs-Prüfung
 // ================================================
-function shouldTriggerNotification(itemData, itemType, areaName, settings = DEFAULT_WARNING_SETTINGS) {
+function shouldTriggerNotification(itemData, itemType, areaName, settings) {
+  if (!settings) {
+    settings = getDefaultWarningSettings();
+  }
   if (!itemData || !settings || !settings.areas || typeof settings.areas !== 'object') return false;
 
   const area = settings.areas[areaName] || settings.areas.Andere;
