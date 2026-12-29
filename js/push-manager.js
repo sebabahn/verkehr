@@ -3,6 +3,11 @@
 "use strict";
 
 const SUBSCRIBE_URL = 'push-subscribe.php';
+const SW_READY_TIMEOUT_MS = 4000;
+
+let cachedServerStatus = null;
+let cachedRegistration = null;
+let prefetchPromise = null;
 
 export function isWebPushSupported() {
   return typeof window !== 'undefined'
@@ -72,6 +77,14 @@ export function describeWebPushSupport({
   };
 }
 
+function withTimeout(promise, timeoutMs, message) {
+  let timer = 0;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 async function fetchJson(url, options) {
   const response = await fetch(url, options);
   const data = await response.json().catch(() => ({}));
@@ -90,16 +103,45 @@ export async function loadWebPushServerStatus() {
   };
 }
 
-async function getReadyRegistration() {
+async function resolveRegistration() {
   if (!('serviceWorker' in navigator)) {
     throw new Error('Service Worker nicht verfügbar');
   }
-  return navigator.serviceWorker.ready;
+  const existing = await navigator.serviceWorker.getRegistration();
+  if (existing) return existing;
+  return withTimeout(
+    navigator.serviceWorker.ready,
+    SW_READY_TIMEOUT_MS,
+    'Service Worker ist nicht bereit.'
+  );
+}
+
+export async function prefetchWebPushClient() {
+  if (prefetchPromise) return prefetchPromise;
+  prefetchPromise = (async () => {
+    try {
+      cachedServerStatus = await loadWebPushServerStatus();
+    } catch {
+      cachedServerStatus = { enabled: false, publicKey: null, reason: 'unavailable' };
+    }
+    try {
+      cachedRegistration = isWebPushSupported() ? await resolveRegistration() : null;
+    } catch {
+      cachedRegistration = null;
+    }
+    return { status: cachedServerStatus, registration: cachedRegistration };
+  })();
+  try {
+    return await prefetchPromise;
+  } finally {
+    prefetchPromise = null;
+  }
 }
 
 export async function getExistingSubscription() {
   if (!isWebPushSupported()) return null;
-  const registration = await getReadyRegistration();
+  const registration = cachedRegistration || await resolveRegistration();
+  cachedRegistration = registration;
   return registration.pushManager.getSubscription();
 }
 
@@ -108,17 +150,21 @@ export async function subscribeWebPush() {
     throw new Error('Web Push wird in diesem Browser nicht unterstützt.');
   }
 
-  const permission = await Notification.requestPermission();
+  const permissionPromise = Notification.requestPermission();
+  const permission = await permissionPromise;
   if (permission !== 'granted') {
     throw new Error('Ohne Benachrichtigungsberechtigung kann Web Push nicht aktiviert werden.');
   }
 
-  const status = await loadWebPushServerStatus();
-  if (!status.enabled || !status.publicKey) {
+  const status = cachedServerStatus;
+  const registration = cachedRegistration;
+  if (!status?.enabled || !status.publicKey) {
     throw new Error('Web Push ist auf dem Server nicht konfiguriert.');
   }
+  if (!registration) {
+    throw new Error('Service Worker ist nicht bereit.');
+  }
 
-  const registration = await getReadyRegistration();
   const subscription = await registration.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: urlBase64ToUint8Array(status.publicKey)
@@ -173,18 +219,18 @@ export async function refreshWebPushSettingsUI() {
   const support = describeWebPushSupport(currentSupportState());
   if (hintEl) hintEl.textContent = support.message;
 
-  let server = { enabled: false, reason: 'unavailable' };
-  try {
-    server = await loadWebPushServerStatus();
-  } catch {
-    server = { enabled: false, reason: 'unavailable' };
-  }
+  statusEl.textContent = 'Status wird geladen …';
+  const prepared = await prefetchWebPushClient();
+  const server = prepared.status || { enabled: false, reason: 'unavailable' };
 
   let subscribed = false;
   try {
     subscribed = Boolean(await getExistingSubscription());
-  } catch {
-    subscribed = false;
+  } catch (error) {
+    statusEl.textContent = error?.message || 'Service Worker ist nicht bereit.';
+    subscribeBtn.disabled = true;
+    unsubscribeBtn.disabled = true;
+    return;
   }
 
   if (!server.enabled) {
@@ -199,7 +245,7 @@ export async function refreshWebPushSettingsUI() {
   statusEl.textContent = subscribed
     ? 'Web Push ist auf diesem Gerät aktiv.'
     : 'Web Push ist auf diesem Gerät nicht aktiv.';
-  subscribeBtn.disabled = subscribed || !support.canSubscribe;
+  subscribeBtn.disabled = subscribed || !support.canSubscribe || !prepared.registration;
   unsubscribeBtn.disabled = !subscribed;
 }
 
@@ -247,6 +293,7 @@ export function initWebPushSettingsUI() {
     });
   }
 
+  prefetchWebPushClient();
   refreshWebPushSettingsUI();
   return { refresh: refreshWebPushSettingsUI };
 }

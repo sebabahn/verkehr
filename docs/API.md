@@ -250,8 +250,11 @@ Content-Type: application/json
 }
 ```
 
-Nur HTTPS-Endpunkte öffentlicher Push-Dienste. Erfolg: `{ "ok": true }`.
+Nur HTTPS-Endpunkte der Push-Dienste FCM, Mozilla autopush, Apple Web Push und
+Windows Notification Service. Erfolg: `{ "ok": true }`.
 Ohne Server-Konfiguration: HTTP `503` und `webpush_unavailable`.
+Ist die Subscription-Grenze erreicht, antwortet der Endpunkt mit HTTP `409` und
+`subscription_limit`. Bestehende Geräte werden dabei nicht verdrängt.
 
 ### Abmelden
 
@@ -262,8 +265,8 @@ Ohne Server-Konfiguration: HTTP `503` und `webpush_unavailable`.
 }
 ```
 
-Der Endpunkt ist same-origin gedacht und rate-limitiert. Fremde `Origin`-Hosts werden mit
-HTTP `403` abgelehnt.
+POST braucht einen passenden `Origin`- oder `Referer`-Host. Fehlt beides oder weicht der
+Host ab, antwortet der Endpunkt mit HTTP `403`. Der Endpunkt ist rate-limitiert.
 
 ---
 

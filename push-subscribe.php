@@ -15,19 +15,40 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
     exit;
 }
 
+function pushSubscribeSourceHost(): ?string
+{
+    $origin = trim((string) ($_SERVER['HTTP_ORIGIN'] ?? ''));
+    if ($origin !== '') {
+        $originHost = parse_url($origin, PHP_URL_HOST);
+
+        return is_string($originHost) && $originHost !== '' ? $originHost : null;
+    }
+
+    $referer = trim((string) ($_SERVER['HTTP_REFERER'] ?? ''));
+    if ($referer === '') {
+        return null;
+    }
+    $refererHost = parse_url($referer, PHP_URL_HOST);
+
+    return is_string($refererHost) && $refererHost !== '' ? $refererHost : null;
+}
+
 $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
-$origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
-if ($origin !== '' && $host !== '') {
-    $originHost = parse_url($origin, PHP_URL_HOST);
-    $requestHost = explode(':', $host)[0];
-    if (!is_string($originHost) || strcasecmp($originHost, $requestHost) !== 0) {
+$method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+$sourceHost = pushSubscribeSourceHost();
+$requestHost = $host !== '' ? explode(':', $host)[0] : '';
+
+if ($method === 'POST') {
+    if ($sourceHost === null || $requestHost === '' || strcasecmp($sourceHost, $requestHost) !== 0) {
         http_response_code(403);
         echo json_encode(['error' => 'origin_forbidden']);
         exit;
     }
+} elseif ($sourceHost !== null && $requestHost !== '' && strcasecmp($sourceHost, $requestHost) !== 0) {
+    http_response_code(403);
+    echo json_encode(['error' => 'origin_forbidden']);
+    exit;
 }
-
-$method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 
 if ($method === 'GET') {
     $ready = webpushIsReady();
@@ -97,7 +118,19 @@ if (!webpushIsReady()) {
 }
 
 $subscription = webpushNormalizeSubscription($decoded['subscription'] ?? null);
-if ($subscription === null || !webpushSaveSubscription($subscription)) {
+if ($subscription === null) {
+    http_response_code(400);
+    echo json_encode(['error' => 'invalid_subscription']);
+    exit;
+}
+
+if (!webpushHasSubscription($subscription['endpoint']) && webpushSubscriptionCount() >= WEBPUSH_MAX_SUBSCRIPTIONS) {
+    http_response_code(409);
+    echo json_encode(['error' => 'subscription_limit']);
+    exit;
+}
+
+if (!webpushSaveSubscription($subscription)) {
     http_response_code(400);
     echo json_encode(['error' => 'invalid_subscription']);
     exit;

@@ -326,7 +326,14 @@ config/areas.json
 - Die Verschlüsselung (RFC 8291 / RFC 8188) und VAPID (RFC 8292) nutzen die vorhandene
   PHP-OpenSSL-Erweiterung, ohne zusätzliche Composer-Bibliothek.
 - Clients melden sich über `push-subscribe.php` an, erst nach explizitem Permission-Prompt.
+  VAPID-Status und Service-Worker-Registrierung werden vorher geladen, damit
+  `pushManager.subscribe` noch in der Nutzeraktivierung liegt.
   `sw.js` zeigt eingehende Pushes mit `showNotification` an, auch wenn kein Tab offen ist.
+- Der Zustell-Claim bleibt bestehen, sobald ntfy oder mindestens ein Web-Push-Ziel
+  erfolgreich war. So wiederholt ein ntfy-Fehler keine bereits zugestellten Web-Push-Nachrichten.
+- Subscription-Endpunkte sind auf bekannte Push-Hosts begrenzt. Vor dem Versand wird die
+  aufgelöste öffentliche IP festgehalten und die Verbindung dorthin mit dem ursprünglichen
+  Hostnamen aufgebaut.
 
 ### Alarm-Trigger
 

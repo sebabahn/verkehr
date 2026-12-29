@@ -621,6 +621,8 @@ php -r 'require "lib/webpush.php"; $k = webpushGenerateVapidKeys(); echo "VAPID_
    Subscriptions liegen standardmäßig unter
    `sys_get_temp_dir()/verkehr_webpush_subscriptions.json`. Für einen persistenten Ort
    `WEB_PUSH_SUBSCRIPTIONS_FILE` auf eine Datei **außerhalb** des Webroots setzen.
+   Es werden höchstens 200 Subscriptions gespeichert; weitere Anmeldungen werden abgelehnt.
+   POST an `push-subscribe.php` verlangt `Origin` oder `Referer` vom eigenen Host.
 3. CLI testen: `php alert.php` (beendet mit Exit-Code 0; ohne `WAZE_API_URL` Exit 1).
 4. Cron (typisch Shared Hosting, 1-Minuten-Takt):
 

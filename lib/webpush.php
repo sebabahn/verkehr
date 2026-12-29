@@ -106,15 +106,22 @@ function webpushLoadVapidKeys(): ?array
         return null;
     }
 
-    $x = substr($publicRaw, 1, 32);
-    $y = substr($publicRaw, 33, 32);
-    $privateKey = webpushPrivateKeyFromComponents($privateRaw, $x, $y);
+    $privateKey = webpushPrivateKeyFromComponents($privateRaw, $publicRaw);
     if ($privateKey === null) {
         return null;
     }
 
     $details = openssl_pkey_get_details($privateKey);
-    if (!is_array($details) || !isset($details['key']) || !is_string($details['key'])) {
+    if (!is_array($details) || !isset($details['key'], $details['ec']['x'], $details['ec']['y']) || !is_string($details['key'])) {
+        return null;
+    }
+
+    $configuredPublic = webpushPublicKeyFromUncompressed($publicRaw);
+    $signature = '';
+    if ($configuredPublic === null
+        || !openssl_sign('verkehr-vapid-check', $signature, $privateKey, OPENSSL_ALGO_SHA256)
+        || openssl_verify('verkehr-vapid-check', $signature, $configuredPublic, OPENSSL_ALGO_SHA256) !== 1
+    ) {
         return null;
     }
 
@@ -126,21 +133,81 @@ function webpushLoadVapidKeys(): ?array
     ];
 }
 
+function webpushDerLength(int $length): string
+{
+    if ($length < 128) {
+        return chr($length);
+    }
+
+    $encoded = ltrim(pack('N', $length), "\0");
+
+    return chr(0x80 | strlen($encoded)) . $encoded;
+}
+
+function webpushDerSequence(string $body): string
+{
+    return "\x30" . webpushDerLength(strlen($body)) . $body;
+}
+
+function webpushPemEncode(string $der, string $label): string
+{
+    return '-----BEGIN ' . $label . "-----\n"
+        . chunk_split(base64_encode($der), 64, "\n")
+        . '-----END ' . $label . "-----\n";
+}
+
+function webpushPublicKeyPemFromUncompressed(string $uncompressed): ?string
+{
+    if (strlen($uncompressed) !== 65 || $uncompressed[0] !== "\x04") {
+        return null;
+    }
+
+    $prefix = hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200');
+    if (!is_string($prefix)) {
+        return null;
+    }
+
+    return webpushPemEncode($prefix . $uncompressed, 'PUBLIC KEY');
+}
+
+function webpushPrivateKeyPemFromRaw(string $d, string $uncompressed): ?string
+{
+    if (strlen($uncompressed) !== 65 || $uncompressed[0] !== "\x04") {
+        return null;
+    }
+
+    $d = webpushPadCoordinate($d);
+    if (strlen($d) !== 32) {
+        return null;
+    }
+
+    $curve = hex2bin('a00a06082a8648ce3d030107');
+    $algorithm = hex2bin('301306072a8648ce3d020106082a8648ce3d030107');
+    if (!is_string($curve) || !is_string($algorithm)) {
+        return null;
+    }
+
+    $ecPrivate = webpushDerSequence(
+        "\x02\x01\x01" . "\x04\x20" . $d . $curve . "\xa1\x44\x03\x42\x00" . $uncompressed
+    );
+    $pkcs8 = webpushDerSequence(
+        "\x02\x01\x00" . $algorithm . "\x04" . webpushDerLength(strlen($ecPrivate)) . $ecPrivate
+    );
+
+    return webpushPemEncode($pkcs8, 'PRIVATE KEY');
+}
+
 /**
  * @return \OpenSSLAsymmetricKey|null
  */
-function webpushPrivateKeyFromComponents(string $d, string $x, string $y)
+function webpushPrivateKeyFromComponents(string $d, string $uncompressedPublic)
 {
-    $key = openssl_pkey_new([
-        'private_key_type' => OPENSSL_KEYTYPE_EC,
-        'curve_name' => 'prime256v1',
-        'ec' => [
-            'curve_name' => 'prime256v1',
-            'd' => webpushPadCoordinate($d),
-            'x' => webpushPadCoordinate($x),
-            'y' => webpushPadCoordinate($y),
-        ],
-    ]);
+    $pem = webpushPrivateKeyPemFromRaw($d, $uncompressedPublic);
+    if ($pem === null) {
+        return null;
+    }
+
+    $key = openssl_pkey_get_private($pem);
 
     return $key instanceof OpenSSLAsymmetricKey ? $key : null;
 }
@@ -150,19 +217,12 @@ function webpushPrivateKeyFromComponents(string $d, string $x, string $y)
  */
 function webpushPublicKeyFromUncompressed(string $uncompressed)
 {
-    if (strlen($uncompressed) !== 65 || $uncompressed[0] !== "\x04") {
+    $pem = webpushPublicKeyPemFromUncompressed($uncompressed);
+    if ($pem === null) {
         return null;
     }
 
-    $key = openssl_pkey_new([
-        'private_key_type' => OPENSSL_KEYTYPE_EC,
-        'curve_name' => 'prime256v1',
-        'ec' => [
-            'curve_name' => 'prime256v1',
-            'x' => substr($uncompressed, 1, 32),
-            'y' => substr($uncompressed, 33, 32),
-        ],
-    ]);
+    $key = openssl_pkey_get_public($pem);
 
     return $key instanceof OpenSSLAsymmetricKey ? $key : null;
 }
@@ -300,7 +360,29 @@ function webpushEndpointLooksValid(string $endpoint): bool
 
     $host = strtolower((string) $parts['host']);
 
-    return $host !== '' && $host !== 'localhost' && !str_ends_with($host, '.localhost');
+    return webpushEndpointHostAllowed($host);
+}
+
+function webpushEndpointHostAllowed(string $host): bool
+{
+    $host = strtolower(trim($host));
+    if ($host === '' || $host === 'localhost' || str_ends_with($host, '.localhost')) {
+        return false;
+    }
+
+    $exact = [
+        'fcm.googleapis.com',
+        'android.googleapis.com',
+        'updates.push.services.mozilla.com',
+        'web.push.apple.com',
+    ];
+    if (in_array($host, $exact, true)) {
+        return true;
+    }
+
+    return str_ends_with($host, '.notify.windows.com')
+        || str_ends_with($host, '.push.apple.com')
+        || str_ends_with($host, '.push.services.mozilla.com');
 }
 
 function webpushEndpointIsAllowed(string $endpoint): bool
@@ -331,6 +413,48 @@ function webpushEndpointIsAllowed(string $endpoint): bool
     }
 
     return true;
+}
+
+function webpushPublicIpForEndpoint(string $endpoint): ?string
+{
+    if (!webpushEndpointIsAllowed($endpoint)) {
+        return null;
+    }
+
+    $parts = parse_url($endpoint);
+    if (!is_array($parts) || !isset($parts['host'])) {
+        return null;
+    }
+
+    $ips = webpushResolveHost(strtolower((string) $parts['host']));
+    foreach ($ips as $ip) {
+        if (webpushIpIsPublic($ip) && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return $ip;
+        }
+    }
+    foreach ($ips as $ip) {
+        if (webpushIpIsPublic($ip)) {
+            return $ip;
+        }
+    }
+
+    return null;
+}
+
+function webpushPinnedUrl(string $endpoint, string $ip): ?string
+{
+    $parts = parse_url($endpoint);
+    if (!is_array($parts)) {
+        return null;
+    }
+
+    $path = ($parts['path'] ?? '/');
+    if (isset($parts['query'])) {
+        $path .= '?' . $parts['query'];
+    }
+    $hostIp = str_contains($ip, ':') ? '[' . $ip . ']' : $ip;
+
+    return 'https://' . $hostIp . $path;
 }
 
 /**
@@ -380,20 +504,40 @@ function webpushSaveSubscription(array $subscription): bool
         return false;
     }
 
-    return webpushMutateSubscriptions(static function (array $subscriptions) use ($normalized): array {
+    $stored = false;
+    $written = webpushMutateSubscriptions(static function (array $subscriptions) use ($normalized, &$stored): array {
         $next = [];
         foreach ($subscriptions as $existing) {
             if ($existing['endpoint'] !== $normalized['endpoint']) {
                 $next[] = $existing;
             }
         }
-        $next[] = $normalized;
-        if (count($next) > WEBPUSH_MAX_SUBSCRIPTIONS) {
-            $next = array_slice($next, -WEBPUSH_MAX_SUBSCRIPTIONS);
+        if (count($next) >= WEBPUSH_MAX_SUBSCRIPTIONS) {
+            return $subscriptions;
         }
+        $next[] = $normalized;
+        $stored = true;
 
         return $next;
     });
+
+    return $written && $stored;
+}
+
+function webpushSubscriptionCount(): int
+{
+    return count(webpushLoadSubscriptions());
+}
+
+function webpushHasSubscription(string $endpoint): bool
+{
+    foreach (webpushLoadSubscriptions() as $existing) {
+        if ($existing['endpoint'] === $endpoint) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 function webpushRemoveSubscription(string $endpoint): bool
@@ -693,7 +837,11 @@ function webpushSendToSubscription(array $subscription, string $payload): bool
     }
 
     $audience = webpushAudienceFromEndpoint($subscription['endpoint']);
-    if ($audience === null || !webpushEndpointIsAllowed($subscription['endpoint'])) {
+    $parts = parse_url($subscription['endpoint']);
+    $host = is_array($parts) ? strtolower((string) ($parts['host'] ?? '')) : '';
+    $pinnedIp = webpushPublicIpForEndpoint($subscription['endpoint']);
+    $pinnedUrl = is_string($pinnedIp) ? webpushPinnedUrl($subscription['endpoint'], $pinnedIp) : null;
+    if ($audience === null || $host === '' || $pinnedUrl === null) {
         return false;
     }
 
@@ -704,6 +852,7 @@ function webpushSendToSubscription(array $subscription, string $payload): bool
     }
 
     $headers = [
+        'Host: ' . $host,
         'TTL: ' . WEBPUSH_TTL_SECONDS,
         'Urgency: high',
         'Content-Encoding: aes128gcm',
@@ -722,9 +871,15 @@ function webpushSendToSubscription(array $subscription, string $payload): bool
             'ignore_errors' => true,
             'follow_location' => 0,
         ],
+        'ssl' => [
+            'peer_name' => $host,
+            'verify_peer' => true,
+            'verify_peer_name' => true,
+            'SNI_enabled' => true,
+        ],
     ]);
 
-    $result = @file_get_contents($subscription['endpoint'], false, $context);
+    $result = @file_get_contents($pinnedUrl, false, $context);
     $status = webpushLastHttpStatus($http_response_header ?? []);
     if ($status === 404 || $status === 410) {
         webpushRemoveSubscription($subscription['endpoint']);
