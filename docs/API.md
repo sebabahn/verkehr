@@ -9,6 +9,7 @@ Dokumentation der API-Endpunkte und Integrationen für das Verkehrsdashboard.
 - [Übersicht](#übersicht)
 - [Waze API Proxy](#waze-api-proxy)
 - [Tile Proxy](#tile-proxy)
+- [Testalarm](#testalarm)
 - [Frontend Integration](#frontend-integration)
 - [Event API](#event-api)
 - [Data Models](#data-models)
@@ -24,6 +25,7 @@ Dokumentation der API-Endpunkte und Integrationen für das Verkehrsdashboard.
 |----------|---------|--------------|------|
 | `/proxy.php` | GET | Waze Traffic Data | kein |
 | `/tile.php` | GET | OpenStreetMap Tiles | kein |
+| `/test-alarm.php` | POST | Testalarm per ntfy | gleicher Origin |
 | `/sw.js` | GET | Service Worker | kein |
 | `/manifest.json` | GET | PWA Manifest | kein |
 
@@ -203,6 +205,40 @@ curl -X GET "https://verkehr.example.com/tile.php?x=12345&y=67890&z=15"
 
 - **Content-Type:** `image/png`
 - **Cache-Control:** `max-age=31536000`
+
+---
+
+## 🔔 Testalarm
+
+### Endpunkt
+
+```
+POST /test-alarm.php
+```
+
+Sendet eine ntfy-Nachricht an das gemeinsame Topic (`NTFY_TOPIC`, sonst `NTFY_FALLBACK_TOPIC`,
+sonst `feuerwehr-oberndorf-verkehr`). Der Aufruf muss vom Dashboard-Origin kommen.
+Andere Methoden liefern 405, fremde Origins 403. Pro Client gelten 5 Aufrufe in 60 Sekunden.
+
+Web Push ist auf diesem Stand nicht verfügbar. Die Antwort enthält deshalb `"webPush": false`.
+
+### Request Beispiel
+
+```bash
+curl -X POST "https://verkehr.example.com/test-alarm.php" \
+  -H "Origin: https://verkehr.example.com" \
+  -H "Accept: application/json"
+```
+
+### Antwort bei Erfolg
+
+```json
+{
+  "ok": true,
+  "ntfy": true,
+  "webPush": false
+}
+```
 
 ---
 

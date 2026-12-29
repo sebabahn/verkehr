@@ -322,6 +322,10 @@ config/areas.json
 - Wetter: `alertShouldNotify()` in `lib/alert-assign.php` sendet keine Wetterwarnungen
   (`HAZARD_WEATHER…`) und kein Glatteis (`HAZARD_ON_ROAD_ICE`).
 - Waze-Feed: dieselbe `WAZE_API_URL` und derselbe `User-Agent` wie `proxy.php`.
+- Testalarm: `js/main.js` ruft `POST test-alarm.php` auf. Der Endpunkt sendet über
+  `lib/ntfy.php` an dasselbe Topic. Er ist per HTTP erreichbar, nur POST, nur gleicher Origin,
+  und rate-limitiert. Web Push (`push-subscribe.php`, `lib/webpush.php`) ist auf `development`
+  nicht vorhanden; der Testalarm kann deshalb noch keinen Web Push senden.
 
 ### Alarm-Trigger
 
@@ -347,7 +351,8 @@ config/areas.json
 
 Ton und visueller Alarm laufen nur nach der ersten Nutzer-Interaktion (Autoplay-Regel) und
 werden über `appState.isAlarmPlaying` gegen Überlagerung geschützt. Der Testalarm verwendet
-ebenfalls die konfigurierten Benachrichtigungswege.
+ebenfalls die konfigurierten Benachrichtigungswege und sendet zusätzlich `POST test-alarm.php`
+für die ntfy-Nachricht.
 
 Die Notification API wird nur genutzt, wenn der Browser sie unterstützt: `isNotificationSupported()`
 prüft `window.Notification`, bevor eine Berechtigung angefragt oder eine Benachrichtigung erzeugt

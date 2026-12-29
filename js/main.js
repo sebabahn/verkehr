@@ -291,8 +291,31 @@ function getNotificationIcon(item, itemType) {
 }
 
 // Testalarm
-function triggerTestAlarm() {
-  console.log("🧪 Testalarm ausgelöst (3x Piep + visueller Alarm)");
+async function sendTestAlarmPush() {
+  try {
+    const response = await fetch('test-alarm.php', {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    if (!response.ok || !data?.ok) {
+      console.warn('ntfy-Testalarm fehlgeschlagen', response.status, data);
+      return;
+    }
+    console.log('✅ ntfy-Testalarm gesendet');
+  } catch (error) {
+    console.warn('ntfy-Testalarm konnte nicht gesendet werden', error);
+  }
+}
+
+async function triggerTestAlarm() {
+  console.log("🧪 Testalarm ausgelöst (3x Piep + visueller Alarm + ntfy)");
 
   const testItem = {
     type: "ACCIDENT",
@@ -304,6 +327,7 @@ function triggerTestAlarm() {
 
   appState.userHasInteracted = true;
   triggerImportantAlert(testItem, 'alerts', "🧪 TESTALARM – Feuerwehr Oberndorf");
+  await sendTestAlarmPush();
 }
 
 // View Toggle + fixer Zurück-Button
@@ -784,7 +808,6 @@ async function initApp() {
 
   // Buttons registrieren
   document.getElementById('toggle-view')?.addEventListener('click', toggleView);
-  document.getElementById('test-alarm')?.addEventListener('click', triggerTestAlarm);
 
   updateRefreshStatus();
   refreshData();

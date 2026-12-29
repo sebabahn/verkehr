@@ -116,7 +116,7 @@ verkehr/
 - Desktop-Benachrichtigungen
 - Warnmatrix über UI einstellbar: pro Bereich (inkl. „Außerhalb der Bereiche“) individuelle Auswahl von Meldungstypen, schlechtem Wetter und Stau-Leveln; Benachrichtigungswege global
 - Warnparameter-Export als `DEFAULT_WARNING_SETTINGS`-Codeblock in die Zwischenablage (lokal, ohne Anmeldung)
-- Testalarm-Button (nutzt die eingestellten Benachrichtigungswege)
+- Testalarm-Button (nutzt die eingestellten Benachrichtigungswege und sendet ntfy)
 
 ### Responsive Design
 - Mobile-first
