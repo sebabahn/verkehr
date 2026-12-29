@@ -583,10 +583,18 @@ export function exportWKT(features) {
     .join('\n\n');
 }
 
+const WEB_PUSH_SWITCHES = Object.freeze(['accidents', 'hazards', 'reports', 'jams']);
+
 export const DEFAULT_NOTIFICATIONS = Object.freeze({
   alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
   jams: Object.freeze([1, 2, 3, 4, 5]),
-  irregularities: Object.freeze(['SMALL', 'MEDIUM', 'LARGE', 'HUGE'])
+  irregularities: Object.freeze(['SMALL', 'MEDIUM', 'LARGE', 'HUGE']),
+  webPush: Object.freeze({
+    accidents: true,
+    hazards: true,
+    reports: true,
+    jams: true
+  })
 });
 
 const EMPTY_NOTIFICATIONS = Object.freeze({
@@ -613,6 +621,19 @@ function toCompactWKT(feature) {
   return `LINESTRING(${pairs.join(',')})`;
 }
 
+function normalizeWebPush(webPush) {
+  if (!webPush || typeof webPush !== 'object' || Array.isArray(webPush)) {
+    return null;
+  }
+  const normalized = {};
+  for (const key of WEB_PUSH_SWITCHES) {
+    if (typeof webPush[key] === 'boolean') {
+      normalized[key] = webPush[key];
+    }
+  }
+  return normalized;
+}
+
 function normalizeCategoryNotifications(notifications, fallback) {
   if (!notifications || typeof notifications !== 'object') {
     const defaults = {
@@ -622,6 +643,10 @@ function normalizeCategoryNotifications(notifications, fallback) {
     };
     if (typeof fallback.weather === 'boolean') {
       defaults.weather = fallback.weather;
+    }
+    const fallbackWebPush = normalizeWebPush(fallback.webPush);
+    if (fallbackWebPush) {
+      defaults.webPush = fallbackWebPush;
     }
     return defaults;
   }
@@ -640,6 +665,10 @@ function normalizeCategoryNotifications(notifications, fallback) {
     normalized.weather = notifications.weather;
   } else if (typeof fallback.weather === 'boolean') {
     normalized.weather = fallback.weather;
+  }
+  const webPush = normalizeWebPush(notifications.webPush);
+  if (webPush) {
+    normalized.webPush = webPush;
   }
   return normalized;
 }
