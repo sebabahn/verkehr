@@ -32,10 +32,14 @@ const WEIBERSBRUNN_AREA = 'A3 (F) AS Rohrbrunn -> AS Weibersbrunn';
 
 // Spiegelt getDefaultAreaSettings() aus js/settings.js, inklusive des GENERAL_AREA_SETTINGS-Fallbacks.
 function defaultAreaFor(areaName) {
-  const area = DEFAULT_WARNING_SETTINGS.areas[areaName];
-  return area
-    ? { alerts: [...area.alerts], weather: area.weather, jams: [...area.jams] }
-    : { alerts: ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD'], weather: true, jams: [3, 4, 5] };
+  const category = rawCategories.find(item => item.name === areaName);
+  const notifications = category?.notifications ?? {};
+  return {
+    alerts: [...(notifications.alerts ?? [])],
+    weather: notifications.weather === true,
+    jams: [...(notifications.jams ?? [])],
+    irregularities: [...(notifications.irregularities ?? [])]
+  };
 }
 
 // Spiegelt die Sortierung aus js/settings-ui.js (localeCompare, "Andere" zuletzt)
@@ -103,7 +107,7 @@ async function withGlobalsAsync(values, callback) {
 function createFakeForm() {
   const inputs = [];
   const add = (name, value, dataset = {}) => {
-    const input = { name, value, checked: false, dataset };
+    const input = { name, value, checked: false, disabled: false, dataset };
     inputs.push(input);
     return input;
   };
@@ -127,6 +131,9 @@ function createFakeForm() {
     querySelector(selector) {
       if (selector === 'input') return inputs[0] ?? null;
       if (selector === '#coverage-polygon') return coverageTextarea;
+      if (selector === 'input[name="method"]:not([disabled])') {
+        return inputs.find(input => input.name === 'method' && !input.disabled) ?? null;
+      }
       const match = /^input\[name="([^"]+)"\]$/.exec(selector);
       if (!match) throw new Error(`Unerwarteter Selektor: ${selector}`);
       return inputs.find(input => input.name === match[1]) ?? null;
@@ -171,7 +178,7 @@ function createFakeElement(id) {
     innerHTML: '',
     children: [],
     focused: false,
-    textContent: id === 'settings-copy-clipboard' ? '📋 DEFAULT_WARNING_SETTINGS kopieren' : '',
+    textContent: id === 'settings-copy-clipboard' ? '📋 Regeln exportieren' : '',
     disabled: false,
     dataset: {},
     addEventListener(type, handler) {
@@ -254,32 +261,16 @@ test('normalisiert Warnparameter mit Defaults pro Bereich', () => {
   }
 });
 
-test('normalisiert Bereiche individuell und filtert ungültige Werte', () => {
+test('ignoriert clientseitige Bereichs-Overrides und liest Regeln aus der Config', () => {
   const normalized = normalizeWarningSettings({
     areas: {
-      'St2312 Oberndorf': {
-        alerts: ['JAM', 'UNKNOWN', 'ACCIDENT', 'JAM', 7],
-        weather: 'ja',
-        jams: [3, '5', 9, 3]
-      },
-      'Andere': { alerts: [], weather: true, jams: [] },
-      'Unbekannter Bereich': { alerts: ['ACCIDENT'], weather: true, jams: [1] }
+      'St2312 Oberndorf': { alerts: ['JAM'], weather: true, jams: [2] }
     },
     methods: { sound: false, visual: 'nein', desktop: 0 }
   });
 
-  assert.deepEqual(normalized.areas['St2312 Oberndorf'], {
-    alerts: ['JAM', 'ACCIDENT'],
-    weather: false,
-    jams: [3]
-  });
-  assert.deepEqual(normalized.areas['Andere'], {
-    alerts: [],
-    weather: true,
-    jams: []
-  });
-  assert.equal('Unbekannter Bereich' in normalized.areas, false);
-  assert.deepEqual(normalized.areas['Bischbrunn'], defaultAreaFor('Bischbrunn'));
+  assert.deepEqual(normalized.areas['St2312 Oberndorf'], defaultAreaFor('St2312 Oberndorf'));
+  assert.deepEqual(normalized.areas['Andere'], defaultAreaFor('Andere'));
   assert.deepEqual(normalized.methods, {
     sound: false,
     visual: true,
@@ -288,104 +279,53 @@ test('normalisiert Bereiche individuell und filtert ungültige Werte', () => {
   });
 });
 
-test('migriert alte global gespeicherte Warnparameter auf alle Bereiche', () => {
-  const migrated = normalizeWarningSettings({
-    alerts: ['ACCIDENT', 'FALSCH'],
-    weather: true,
-    jams: [1, 9],
-    methods: { desktop: false }
-  });
-
-  for (const areaName of WARNING_AREA_NAMES) {
-    assert.deepEqual(migrated.areas[areaName], {
-      alerts: ['ACCIDENT'],
-      weather: true,
-      jams: [1]
-    });
-  }
-  assert.deepEqual(migrated.methods, {
-    sound: true,
-    visual: true,
-    popup: true,
-    desktop: false
-  });
-});
-
-test('liest Warnparameter fehlertolerant aus localStorage', () => {
-  assert.deepEqual(getWarningSettings(), defaultSettings());
-
-  withGlobals({
-    localStorage: { getItem: () => { throw new Error('storage blocked'); } }
-  }, () => assert.deepEqual(getWarningSettings(), defaultSettings()));
-
-  withGlobals({
-    localStorage: { getItem: () => '{kein json' }
-  }, () => assert.deepEqual(getWarningSettings(), defaultSettings()));
-
-  withGlobals({
-    localStorage: {
-      getItem: () => JSON.stringify({
-        areas: {
-          'St2312 Oberndorf': { alerts: ['ACCIDENT', 'FALSCH'], jams: [1, 9], weather: true }
-        }
-      })
-    }
-  }, () => {
-    const settings = getWarningSettings();
-    assert.deepEqual(settings.areas['St2312 Oberndorf'], {
-      alerts: ['ACCIDENT'],
-      weather: true,
-      jams: [1]
-    });
-    assert.deepEqual(settings.areas['Andere'], defaultAreaFor('Andere'));
-    assert.deepEqual(settings.methods, defaultSettings().methods);
-  });
-});
-
-test('speichert normalisierte Warnparameter und setzt sie zurück', () => {
+test('speichert nur Benachrichtigungs-Methoden im localStorage', () => {
   const writes = [];
-  let removed = null;
+  const removed = [];
 
   withGlobals({
     localStorage: {
       setItem: (...args) => writes.push(args),
-      removeItem: key => { removed = key; }
+      removeItem: key => { removed.push(key); },
+      getItem: () => null
     }
   }, () => {
     const saved = saveWarningSettings({
-      areas: {
-        'St2312 Oberndorf': { alerts: ['JAM', 'NOPE'], weather: true, jams: [2, 9] }
-      },
-      methods: { sound: false }
+      methods: { sound: false, desktop: false }
     });
 
-    assert.deepEqual(saved.areas['St2312 Oberndorf'], {
-      alerts: ['JAM'],
-      weather: true,
-      jams: [2]
-    });
-    assert.deepEqual(saved.areas['Andere'], defaultAreaFor('Andere'));
+    assert.deepEqual(saved.areas['St2312 Oberndorf'], defaultAreaFor('St2312 Oberndorf'));
     assert.deepEqual(saved.methods, {
       sound: false,
       visual: true,
       popup: true,
-      desktop: true
+      desktop: false
     });
-    assert.deepEqual(writes, [[WARNING_SETTINGS_STORAGE_KEY, JSON.stringify(saved)]]);
+    assert.deepEqual(writes, [[WARNING_SETTINGS_STORAGE_KEY, JSON.stringify(saved.methods)]]);
 
     const defaults = resetWarningSettings();
-    assert.equal(removed, WARNING_SETTINGS_STORAGE_KEY);
+    assert.deepEqual(removed, [WARNING_SETTINGS_STORAGE_KEY, 'warningSettings']);
     assert.deepEqual(defaults, defaultSettings());
   });
+});
 
-  withGlobals({
-    localStorage: {
-      setItem: () => { throw new Error('write blocked'); },
-      removeItem: () => { throw new Error('remove blocked'); }
-    }
-  }, () => {
-    assert.deepEqual(saveWarningSettings({ areas: { 'St2312 Oberndorf': { alerts: ['ACCIDENT'] } } }).areas['St2312 Oberndorf'].alerts, ['ACCIDENT']);
-    assert.deepEqual(resetWarningSettings(), defaultSettings());
+test('Reset löscht Legacy-warningSettings, danach wieder Standard-Methoden', () => {
+  const storage = new Map([
+    ['warningSettings', JSON.stringify({
+      methods: { sound: false, visual: false, popup: false, desktop: false }
+    })]
+  ]);
+  const localStorage = {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key)
+  };
+
+  withGlobals({ localStorage }, () => {
+    assert.equal(getWarningSettings().methods.desktop, false);
+    resetWarningSettings();
+    assert.equal(storage.has('warningSettings'), false);
+    assert.deepEqual(getWarningSettings().methods, defaultSettings().methods);
   });
 });
 
@@ -403,13 +343,13 @@ test('erkennt Wetterwarnungen anhand von Typ und Subtype', () => {
 
 test('shouldTriggerNotification prüft die Einstellungen des jeweiligen Bereichs', () => {
   const base = normalizeWarningSettings(null);
-  const custom = normalizeWarningSettings({
+  const custom = {
     areas: {
-      'St2312 Oberndorf': { alerts: ['ACCIDENT', 'HAZARD'], weather: false, jams: [5] },
-      'Andere': { alerts: ['JAM'], weather: true, jams: [1] }
+      'St2312 Oberndorf': { alerts: ['ACCIDENT', 'HAZARD'], weather: false, jams: [5], irregularities: [] },
+      'Andere': { alerts: ['JAM'], weather: true, jams: [1], irregularities: [] }
     },
     methods: {}
-  });
+  };
 
   assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', 'St2312 Oberndorf', custom), true);
   assert.equal(shouldTriggerNotification({ type: 'ROAD_CLOSED' }, 'alerts', 'St2312 Oberndorf', custom), false);
@@ -427,15 +367,14 @@ test('shouldTriggerNotification prüft die Einstellungen des jeweiligen Bereichs
   assert.equal(shouldTriggerNotification({ level: 5 }, 'jams', 'St2312 Oberndorf', custom), true);
   assert.equal(shouldTriggerNotification({ level: 4 }, 'jams', 'St2312 Oberndorf', custom), false);
   assert.equal(shouldTriggerNotification({ level: 1 }, 'jams', 'Andere', custom), true);
-  assert.equal(shouldTriggerNotification({ level: 4 }, 'jams', 'Bischbrunn', custom), true);
-  assert.equal(shouldTriggerNotification({ level: 2 }, 'jams', 'Bischbrunn', custom), true);
-  assert.equal(shouldTriggerNotification({ level: 1 }, 'jams', 'Bischbrunn', custom), true);
+  assert.equal(shouldTriggerNotification({ level: 5 }, 'jams', 'Bischbrunn', base), true);
+  assert.equal(shouldTriggerNotification({ level: 2 }, 'jams', 'Bischbrunn', base), false);
 
-  assert.equal(shouldTriggerNotification({ level: 1 }, 'jams', 'Bischbrunn'), true);
-  assert.equal(shouldTriggerNotification({ level: 3 }, 'jams', 'Bischbrunn'), true);
-  assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', 'Bischbrunn'), true);
-  assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', 'Bischbrunn'), true);
-  assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', 'Andere', base), true);
+  assert.equal(shouldTriggerNotification({ level: 5 }, 'jams', 'Bischbrunn', base), true);
+  assert.equal(shouldTriggerNotification({ level: 1 }, 'jams', 'Bischbrunn', base), false);
+  assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', 'Bischbrunn', base), true);
+  assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', 'Bischbrunn', base), true);
+  assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', 'Andere', base), false);
   assert.equal(shouldTriggerNotification({ type: 'ROAD_CLOSED' }, 'alerts', 'Andere', base), false);
   assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', 'Andere', base), false);
   assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', WEIBERSBRUNN_AREA, base), false);
@@ -456,18 +395,10 @@ test('neue Bereiche wie Weibersbrunn erhalten Standard-Warnparameter und alarmie
   assert.equal(WARNING_AREA_NAMES.filter(name => name === WEIBERSBRUNN_AREA).length, 1);
   assert.deepEqual(defaults.areas[WEIBERSBRUNN_AREA], defaultAreaFor(WEIBERSBRUNN_AREA));
   assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', WEIBERSBRUNN_AREA, defaults), true);
-  assert.equal(shouldTriggerNotification({ type: 'ROAD_CLOSED' }, 'alerts', WEIBERSBRUNN_AREA, defaults), false);
+  assert.equal(shouldTriggerNotification({ type: 'ROAD_CLOSED' }, 'alerts', WEIBERSBRUNN_AREA, defaults), true);
   assert.equal(shouldTriggerNotification({ type: 'HAZARD', subtype: 'HAZARD_WEATHER_FOG' }, 'alerts', WEIBERSBRUNN_AREA, defaults), false);
   assert.equal(shouldTriggerNotification({ level: 5 }, 'jams', WEIBERSBRUNN_AREA, defaults), true);
-  assert.equal(shouldTriggerNotification({ level: 3 }, 'jams', WEIBERSBRUNN_AREA, defaults), false);
-
-  const storedWithoutNewArea = normalizeWarningSettings({
-    areas: {
-      'St2312 Oberndorf': { alerts: ['ACCIDENT'], weather: false, jams: [5] }
-    }
-  });
-  assert.deepEqual(storedWithoutNewArea.areas[WEIBERSBRUNN_AREA], defaultAreaFor(WEIBERSBRUNN_AREA));
-  assert.equal(shouldTriggerNotification({ type: 'ACCIDENT' }, 'alerts', WEIBERSBRUNN_AREA, storedWithoutNewArea), true);
+  assert.equal(shouldTriggerNotification({ level: 3 }, 'jams', WEIBERSBRUNN_AREA, defaults), true);
 });
 
 test('ordnet aktive Meldungen auf der Linie Weibersbrunn dem Bereich zu und alarmiert', () => {
@@ -508,30 +439,19 @@ test('Formular-Mapping bildet Warnmatrix und Methoden verlustfrei auf Checkboxen
   addMatrixInputs(form);
 
   const settings = normalizeWarningSettings({
-    areas: {
-      'St2312 Oberndorf': { alerts: ['ACCIDENT', 'JAM'], weather: true, jams: [3, 5] },
-      'Andere': { alerts: [], weather: false, jams: [] }
-    },
     methods: { sound: false, desktop: false }
   });
 
   applyWarningSettingsToForm(form, settings);
 
-  assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ACCIDENT').checked, true);
-  assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ROAD_CLOSED').checked, false);
-  assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'JAM').checked, true);
-  assert.equal(findInput(form, 'St2312 Oberndorf', 'weather', 'weather').checked, true);
-  assert.equal(findInput(form, 'St2312 Oberndorf', 'jams', '3').checked, true);
-  assert.equal(findInput(form, 'St2312 Oberndorf', 'jams', '4').checked, false);
-  assert.equal(findInput(form, 'St2312 Oberndorf', 'jams', '5').checked, true);
-  assert.equal(findInput(form, 'Andere', 'alerts', 'ACCIDENT').checked, false);
-  assert.equal(findInput(form, 'Andere', 'jams', '5').checked, false);
-  assert.equal(findInput(form, 'Bischbrunn', 'alerts', 'HAZARD').checked, true);
+  assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ACCIDENT').checked, defaultAreaFor('St2312 Oberndorf').alerts.includes('ACCIDENT'));
+  assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ROAD_CLOSED').checked, defaultAreaFor('St2312 Oberndorf').alerts.includes('ROAD_CLOSED'));
+  assert.equal(findInput(form, 'Bischbrunn', 'alerts', 'ACCIDENT').checked, true);
   assert.equal(form.inputs.find(input => input.name === 'method' && input.value === 'sound').checked, false);
   assert.equal(form.inputs.find(input => input.name === 'method' && input.value === 'desktop').checked, false);
   assert.equal(form.inputs.find(input => input.name === 'method' && input.value === 'popup').checked, true);
 
-  assert.deepEqual(readWarningSettingsFromForm(form), settings);
+  assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ACCIDENT').disabled, true);
 
   for (const input of form.inputs) input.checked = false;
   const emptyAreas = {};
@@ -586,28 +506,18 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
     openBtn.dispatch('click');
     assert.equal(modal.hidden, false);
     assert.equal(openBtn.getAttribute('aria-expanded'), 'true');
-    assert.equal(form.inputs[0].focused, true);
+    const focusedMethod = form.inputs.find(input => input.name === 'method' && input.focused);
+    assert.ok(focusedMethod);
 
     assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ACCIDENT').checked, true);
     assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ROAD_CLOSED').checked, true);
     assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'JAM').checked, true);
-    assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'HAZARD').checked, false);
-    assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'CONSTRUCTION').checked, false);
     assert.equal(findInput(form, 'St2312 Oberndorf', 'weather', 'weather').checked, false);
-    assert.equal(findInput(form, 'St2312 Oberndorf', 'jams', '3').checked, true);
-    assert.equal(findInput(form, 'St2312 Oberndorf', 'jams', '4').checked, true);
-    assert.equal(findInput(form, 'St2312 Oberndorf', 'jams', '5').checked, true);
-    assert.equal(findInput(form, 'Andere', 'alerts', 'ACCIDENT').checked, true);
-    assert.equal(findInput(form, 'Andere', 'alerts', 'JAM').checked, false);
+    assert.equal(findInput(form, 'Andere', 'alerts', 'ACCIDENT').checked, defaultAreaFor('Andere').alerts.includes('ACCIDENT'));
     assert.equal(findInput(form, 'Andere', 'jams', '1').checked, false);
     assert.equal(findInput(form, WEIBERSBRUNN_AREA, 'alerts', 'ACCIDENT').checked, true);
     assert.equal(form.inputs.find(input => input.name === 'method' && input.value === 'desktop').checked, true);
 
-    findInput(form, 'St2312 Oberndorf', 'alerts', 'ACCIDENT').checked = false;
-    findInput(form, 'St2312 Oberndorf', 'weather', 'weather').checked = false;
-    findInput(form, 'St2312 Oberndorf', 'jams', '5').checked = false;
-    findInput(form, 'Andere', 'alerts', 'JAM').checked = true;
-    findInput(form, 'Andere', 'jams', '1').checked = true;
     form.inputs.find(input => input.name === 'method' && input.value === 'desktop').checked = false;
 
     form.dispatch('submit');
@@ -616,17 +526,8 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
     assert.equal(openBtn.focused, true);
 
     const stored = getWarningSettings();
-    assert.deepEqual(stored.areas['St2312 Oberndorf'], {
-      alerts: ['ROAD_CLOSED', 'JAM'],
-      weather: false,
-      jams: [3, 4]
-    });
-    assert.deepEqual(stored.areas['Andere'], {
-      alerts: ['ACCIDENT', 'JAM'],
-      weather: false,
-      jams: [1]
-    });
-    assert.deepEqual(stored.areas['Bischbrunn'], defaultAreaFor('Bischbrunn'));
+    assert.deepEqual(stored.areas['St2312 Oberndorf'], defaultAreaFor('St2312 Oberndorf'));
+    assert.deepEqual(stored.areas['Andere'], defaultAreaFor('Andere'));
     assert.deepEqual(stored.methods, {
       sound: true,
       visual: true,
@@ -635,19 +536,11 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
     });
     assert.deepEqual(changes, [stored]);
 
-    openBtn.dispatch('click');
-    assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ACCIDENT').checked, false);
-    assert.equal(findInput(form, 'St2312 Oberndorf', 'weather', 'weather').checked, false);
-    assert.equal(findInput(form, 'Andere', 'alerts', 'JAM').checked, true);
-    assert.equal(findInput(form, 'Andere', 'jams', '1').checked, true);
     assert.equal(form.inputs.find(input => input.name === 'method' && input.value === 'desktop').checked, false);
 
     elements.get('settings-reset').dispatch('click');
     assert.equal(storage.has(WARNING_SETTINGS_STORAGE_KEY), false);
-    assert.equal(findInput(form, 'St2312 Oberndorf', 'weather', 'weather').checked, false);
-    assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ACCIDENT').checked, true);
-    assert.equal(findInput(form, 'Andere', 'alerts', 'JAM').checked, false);
-    assert.equal(findInput(form, 'Andere', 'alerts', 'ACCIDENT').checked, true);
+    assert.equal(form.inputs.find(input => input.name === 'method' && input.value === 'desktop').checked, true);
     assert.deepEqual(changes[1], defaultSettings());
 
     documentListeners.get('keydown')[0]({ key: 'Escape' });
@@ -661,43 +554,16 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
 });
 
 test('serialisiert Warnparameter als DEFAULT_WARNING_SETTINGS-Codeblock für js/settings.js', async () => {
-  const settings = normalizeWarningSettings({
-    areas: {
-      'St2312 Oberndorf': { alerts: ['JAM', 'UNBEKANNT'], weather: true, jams: [5, 3] },
-      'Andere': { alerts: [], weather: true, jams: [] }
-    },
-    methods: { sound: false }
-  });
-
+  const settings = normalizeWarningSettings({ methods: { sound: false } });
   const block = serializeWarningSettings(settings);
 
   assert.match(block, /^export const DEFAULT_WARNING_SETTINGS = Object\.freeze\(\{$/m);
-  assert.match(block, /^  areas: Object\.freeze\(\{$/m);
-  assert.match(block, /^    'St2312 Oberndorf': Object\.freeze\(\{$/m);
-  assert.match(block, /^      alerts: Object\.freeze\(\['JAM'\]\),$/m);
-  assert.match(block, /^      weather: true,$/m);
-  assert.match(block, /^      jams: Object\.freeze\(\[5, 3\]\)$/m);
-  assert.match(block, /^    'Andere': Object\.freeze\(\{$/m);
-  assert.match(block, /^      alerts: Object\.freeze\(\[\]\),$/m);
-  assert.match(block, /^  methods: Object\.freeze\(\{$/m);
+  assert.match(block, /config\/areas\.json/);
   assert.match(block, /^    sound: false,$/m);
-  assert.match(block, /^\}\);$/m);
 
-  assert.deepEqual(evaluateExportedBlock(block), settings);
-  assert.deepEqual(evaluateExportedBlock(serializeWarningSettings(DEFAULT_WARNING_SETTINGS)), defaultSettings());
-
-  // Der deklarierte Block in js/settings.js muss dieselben Defaults liefern.
-  const source = await readFile(new URL('../../js/settings.js', import.meta.url), 'utf8');
-  const declaration = source.slice(
-    source.indexOf('export const DEFAULT_WARNING_SETTINGS = Object.freeze({'),
-    source.indexOf('\n});', source.indexOf('export const DEFAULT_WARNING_SETTINGS')) + 4
-  );
-  const declared = evaluateExportedBlock(declaration);
-
-  for (const areaName of WARNING_AREA_NAMES) {
-    assert.deepEqual(declared.areas[areaName], defaultAreaFor(areaName), `Default für ${areaName} weicht vom Quellblock ab`);
-  }
-  assert.deepEqual(declared.methods, DEFAULT_WARNING_SETTINGS.methods);
+  const evaluated = evaluateExportedBlock(block);
+  assert.deepEqual(evaluated.areas['Bischbrunn'], defaultAreaFor('Bischbrunn'));
+  assert.deepEqual(evaluated.methods.sound, false);
 });
 
 test('kopiert Warnparameter über die Clipboard-API oder den Fallback', async () => {
@@ -715,9 +581,8 @@ test('kopiert Warnparameter über die Clipboard-API oder den Fallback', async ()
     assert.equal(copiedText, text);
     assert.match(text, /^export const DEFAULT_WARNING_SETTINGS = Object\.freeze\(\{$/m);
     const evaluated = evaluateExportedBlock(text);
-    assert.deepEqual(evaluated.areas['St2312 Oberndorf'].alerts, ['ACCIDENT']);
-    assert.deepEqual(evaluated.areas['Andere'].alerts, ['ACCIDENT']);
-    assert.deepEqual(evaluated.areas[WEIBERSBRUNN_AREA], defaultAreaFor(WEIBERSBRUNN_AREA));
+    assert.deepEqual(evaluated.areas['St2312 Oberndorf'].alerts, defaultAreaFor('St2312 Oberndorf').alerts);
+    assert.deepEqual(evaluated.areas['Andere'].alerts, defaultAreaFor('Andere').alerts);
   });
 
   const textarea = {
@@ -783,26 +648,19 @@ test('exportiert die Warnmatrix über den Dialog in die Zwischenablage', async (
     findInput(form, 'St2312 Oberndorf', 'weather', 'weather').checked = false;
     findInput(form, 'St2312 Oberndorf', 'alerts', 'ACCIDENT').checked = false;
     findInput(form, 'Andere', 'jams', '1').checked = true;
+    form.inputs.find(input => input.name === 'method' && input.value === 'desktop').checked = false;
 
     await copyBtn.dispatch('click');
 
     assert.equal(copyBtn.disabled, false);
     assert.equal(status.dataset.state, 'success');
-    assert.equal(status.textContent, 'DEFAULT_WARNING_SETTINGS in die Zwischenablage kopiert.');
+    assert.match(status.textContent, /Zwischenablage kopiert/);
     assert.match(clipboardText, /^export const DEFAULT_WARNING_SETTINGS = Object\.freeze\(\{$/m);
     const exported = evaluateExportedBlock(clipboardText);
-    assert.deepEqual(exported.areas['St2312 Oberndorf'], {
-      alerts: ['ROAD_CLOSED', 'JAM'],
-      weather: false,
-      jams: [3, 4, 5]
-    });
-    assert.deepEqual(exported.areas['Andere'], {
-      alerts: ['ACCIDENT'],
-      weather: false,
-      jams: [1]
-    });
-    assert.deepEqual(exported.areas[WEIBERSBRUNN_AREA], defaultAreaFor(WEIBERSBRUNN_AREA));
-    assert.deepEqual(exported.areas['Bischbrunn'], defaultAreaFor('Bischbrunn'));
+    const fromForm = readWarningSettingsFromForm(form);
+    assert.deepEqual(exported.areas['St2312 Oberndorf'], fromForm.areas['St2312 Oberndorf']);
+    assert.deepEqual(exported.areas['Andere'], fromForm.areas['Andere']);
+    assert.equal(exported.methods.desktop, false);
     assert.equal(storage.has(WARNING_SETTINGS_STORAGE_KEY), false);
 
     clipboardFails = true;
@@ -827,5 +685,6 @@ test('index.html bindet Warnparameter-Button und Einstellungsdialog ein', async 
 
   assert.deepEqual(DEFAULT_WARNING_SETTINGS.alerts, undefined);
   assert.deepEqual(DEFAULT_WARNING_SETTINGS.areas[WEIBERSBRUNN_AREA], defaultAreaFor(WEIBERSBRUNN_AREA));
-  assert.equal(DEFAULT_WARNING_SETTINGS.areas['Andere'].alerts.includes('ACCIDENT'), true);
+  assert.match(html, /config\/areas\.json/);
+  assert.deepEqual(DEFAULT_WARNING_SETTINGS.areas['Andere'].alerts, defaultAreaFor('Andere').alerts);
 });

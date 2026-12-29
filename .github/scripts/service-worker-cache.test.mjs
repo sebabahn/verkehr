@@ -93,16 +93,18 @@ function loadServiceWorker(scope = 'https://production.example/') {
 
 test('revalidiert App-Dateien und trennt den Cache externer Ressourcen', () => {
   const { routes, precacheCalls, cacheDetails } = loadServiceWorker();
-  const [phpRoute, appRoute, externalRoute] = routes;
+  const [phpRoute, areasRoute, appRoute, externalRoute] = routes;
   const request = (destination, href) => ({ request: { destination }, url: new URL(href) });
 
   assert.equal(precacheCalls, 0); // sw.js pflegt den Cache selbst und ruft die Workbox-Precaching-API nicht auf
-  assert.equal(routes.length, 3);
+  assert.equal(routes.length, 4);
   assert.match(cacheDetails.suffix, /^v[1-9]\d*$/);
   assert.equal(appRoute.strategy.options.cacheName, `feuerwehr-verkehr-static-${cacheDetails.suffix}`);
   assert.equal(externalRoute.strategy.options.cacheName, `feuerwehr-verkehr-external-${cacheDetails.suffix}`);
   assert.equal(phpRoute.strategy.kind, 'network-only');
   assert.equal(phpRoute.match(request('', 'https://production.example/proxy.php')), true);
+  assert.equal(areasRoute.strategy.kind, 'network-first');
+  assert.equal(areasRoute.match(request('', 'https://production.example/config/areas.json')), true);
   assert.equal(appRoute.strategy.kind, 'network-first');
   assert.equal(appRoute.strategy.options.fetchOptions.cache, 'no-cache');
   assert.equal(appRoute.match(request('document', 'https://production.example/')), true);
@@ -145,6 +147,7 @@ test('legt den App-Shell-Cache für den Offline-Start an und nutzt index.html al
   assert.match(cacheDetails.suffix, /^v[1-9]\d*$/);
   assert.ok(cachedUrls.has('https://production.example/verkehr/index.html'));
   assert.ok(cachedUrls.has('https://production.example/verkehr/js/app.js?v=9'));
+  assert.ok(cachedUrls.has('https://production.example/verkehr/config/areas.json'));
   assert.ok(cachedUrls.has('https://production.example/verkehr/vendor/turf/geometry.js'));
   assert.ok(cachedUrls.has('https://production.example/verkehr/css/design.css'));
   assert.ok(cachedUrls.has('https://production.example/verkehr/assets/stau.png'));

@@ -3,16 +3,22 @@
 "use strict";
 
 // Import für Abschnittslinien und Geometrie‑Hilfen
-import { rawCategories } from './data.js';
+import { rawCategories, loadAreasConfig } from './data.js';
 import { parseWKT } from './geometry.js';
 import { COLOR_PALETTE } from './editor-core.js';
 
-document.addEventListener('DOMContentLoaded', function initMap() {
+document.addEventListener('DOMContentLoaded', async function initMap() {
     const container = document.getElementById('map-container');
     if (!container) {
         console.error("FEHLER: #map-container wurde nicht gefunden!");
         return;
     }
+
+    const areasLoadPromise = loadAreasConfig().catch(error => {
+        window.__areasConfigLoadError = error;
+        console.error('Abschnittslinien: areas-Konfiguration konnte nicht geladen werden', error);
+        return null;
+    });
 
     const map = L.map('map-container', {
         zoomControl: true,
@@ -26,17 +32,12 @@ document.addEventListener('DOMContentLoaded', function initMap() {
         subdomains: 'abc'
     };
 
-    // Light Layer: Direct OSM tiles (kein API-Key nötig)
     const lightLayer = L.tileLayer(osmTileUrl, osmTileOptions);
-
-    // Dark Layer: gleiche OSM-Kacheln, im Dark Mode dunkelt css/design.css
-    // die Kacheln per Filter ab (kein externer Anbieter, kein API-Key nötig).
     const darkLayer = L.tileLayer(osmTileUrl, { ...osmTileOptions });
 
     window.lightTileLayer = lightLayer;
     window.darkTileLayer = darkLayer;
 
-    // LayerGroup für Abschnittslinien (ein-/ausschaltbar)
     const sectionLinesGroup = L.layerGroup();
     window.sectionLinesGroup = sectionLinesGroup;
 
@@ -55,12 +56,6 @@ document.addEventListener('DOMContentLoaded', function initMap() {
             sectionLinesGroup.addLayer(polyline);
         });
     }
-
-    // Die Karte zeigt ausschließlich die Konfiguration aus js/data.js.
-    // Editor-Entwürfe im localStorage werden erst nach Export in data.js übernommen.
-    // Die Abschnittslinien sind standardmäßig ausgeblendet und werden über die
-    // Schaltfläche in der linken Navigation ein- und ausgeblendet.
-    addBaseSectionLines();
 
     const linesToggleBtn = document.getElementById('toggle-section-lines');
 
@@ -84,12 +79,8 @@ document.addEventListener('DOMContentLoaded', function initMap() {
 
     (document.documentElement.classList.contains('dark') ? darkLayer : lightLayer).addTo(map);
 
-    // Globale Referenzen für andere Skripte
     window.leafletMap = map;
-    window.lightTileLayer = lightLayer;
-    window.darkTileLayer = darkLayer;
 
-    // Icons
     const iconConfig = {
         iconSize: [24, 24],
         iconAnchor: [12, 12],
@@ -116,9 +107,14 @@ document.addEventListener('DOMContentLoaded', function initMap() {
     window.alertIcons = icons;
     window.defaultAlertIcon = defaultAlertIcon;
 
-    console.log("✅ Leaflet Map erfolgreich initialisiert – Abschnittslinien bereit");
+  const areasLoaded = await areasLoadPromise;
+    if (areasLoaded) {
+        addBaseSectionLines();
+        console.log("✅ Leaflet Map erfolgreich initialisiert – Abschnittslinien bereit");
+    } else {
+        console.warn('Karte ohne Abschnittslinien – areas-Konfiguration fehlt');
+    }
 
-    // WICHTIG: Starte main.js erst, wenn die Karte fertig ist
     if (typeof window.startMain === 'function') {
         window.startMain();
     }

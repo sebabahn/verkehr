@@ -1,178 +1,144 @@
-// settings.js – Benutzerdefinierbare Warnparameter (Speicherung in localStorage)
+// settings.js – Warnparameter aus config/areas.json (Viewer); Methoden optional lokal
 
 "use strict";
 
 import { rawCategories } from './data.js';
 
-export const WARNING_SETTINGS_STORAGE_KEY = 'warningSettings';
+export const WARNING_METHODS_STORAGE_KEY = 'warningNotificationMethods';
 
 export const ALERT_TRIGGER_TYPES = ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'CONSTRUCTION', 'HAZARD'];
 export const JAM_LEVEL_OPTIONS = [1, 2, 3, 4, 5];
 export const NOTIFICATION_METHODS = ['sound', 'visual', 'popup', 'desktop'];
-export const WARNING_AREA_NAMES = Object.freeze([
-  ...new Set(rawCategories.map(category => category.name))
-]);
 
-const GENERAL_AREA_SETTINGS = Object.freeze({
-  alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
-  weather: true,
-  jams: Object.freeze([3, 4, 5])
-});
-
-export const DEFAULT_WARNING_SETTINGS = Object.freeze({
-  areas: Object.freeze({
-    'A3 (Wü) Rastanlage Spessart Süd - Kohlsberg Süd': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([4, 5])
-    }),
-    'Bischbrunn': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'CONSTRUCTION', 'HAZARD']),
-      weather: true,
-      jams: Object.freeze([1, 2, 3, 4, 5])
-    }),
-    'A3 (Wü) Kohlsberg Süd -> AS Altfeld': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([3, 4, 5])
-    }),
-    'A3 (Wü) AS Altfeld -> AS Bettingen': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([3, 4, 5])
-    }),
-    'A3 (F) Rettungszufahrt -> Spessart Nord': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([4, 5])
-    }),
-    'A3 (F) AS Rohrbrunn -> AS Weibersbrunn': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT']),
-      weather: false,
-      jams: Object.freeze([5])
-    }),
-    'A3 (Wü) Spessart Süd -> Kohlsberg Süd': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT']),
-      weather: false,
-      jams: Object.freeze([4, 5])
-    }),
-    'A3 (F) AS Bettingen -> AS Altfeld': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT']),
-      weather: false,
-      jams: Object.freeze([5])
-    }),
-    'A3 (F) Spessart Nord -> AS Rohrbrunn': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT']),
-      weather: false,
-      jams: Object.freeze([4, 5])
-    }),
-    'A3 (Wü) AS Rohrbrunn -> Spessart Süd': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT']),
-      weather: false,
-      jams: Object.freeze([5])
-    }),
-    'A3 (F) Kohlsberg Nord -> Rettungszufahrt': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([4, 5])
-    }),
-    'St2312 Rohrbrunn - Bischbrunn': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([3, 4, 5])
-    }),
-    'St2312 Oberndorf': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([3, 4, 5])
-    }),
-    'St2312 Esselbach': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT']),
-      weather: false,
-      jams: Object.freeze([4, 5])
-    }),
-    'Michelrieth': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED']),
-      weather: false,
-      jams: Object.freeze([4, 5])
-    }),
-    'Steinmark': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT']),
-      weather: false,
-      jams: Object.freeze([4, 5])
-    }),
-    'A3 (F) AS Altfeld -> Kohlsberg Nord': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([4, 5])
-    }),
-    'A3 (F) PP Kohlsberg Nord': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([4, 5])
-    }),
-    'A3 (Wü) PP Kohlsberg Süd': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM']),
-      weather: false,
-      jams: Object.freeze([3, 4, 5])
-    }),
-    'Andere': Object.freeze({
-      alerts: Object.freeze(['ACCIDENT']),
-      weather: false,
-      jams: Object.freeze([])
-    })
-  }),
-  methods: Object.freeze({
-    sound: true,
-    visual: true,
-    popup: true,
-    desktop: true
-  })
-});
-
-const WEATHER_SUBTYPE_PREFIX = 'HAZARD_WEATHER';
-const WEATHER_SUBTYPES = ['HAZARD_ON_ROAD_ICE'];
-
-function uniqueAllowed(values, allowed) {
-  if (!Array.isArray(values)) return null;
-
-  const result = [];
-  for (const value of values) {
-    if (allowed.includes(value) && !result.includes(value)) {
-      result.push(value);
-    }
-  }
-  return result;
+export function getWarningAreaNames() {
+  return Object.freeze([...new Set(rawCategories.map(category => category.name))]);
 }
 
-function normalizeAreaSettings(rawArea, fallbackArea) {
-  if (!rawArea || typeof rawArea !== 'object' || Array.isArray(rawArea)) {
-    return cloneAreaSettings(fallbackArea);
-  }
+const LEGACY_WARNING_SETTINGS_KEY = 'warningSettings';
 
-  const alerts = uniqueAllowed(rawArea.alerts, ALERT_TRIGGER_TYPES);
-  const jams = uniqueAllowed(rawArea.jams, JAM_LEVEL_OPTIONS);
-
-  return {
-    alerts: alerts ?? [...fallbackArea.alerts],
-    weather: typeof rawArea.weather === 'boolean' ? rawArea.weather : fallbackArea.weather,
-    jams: jams ?? [...fallbackArea.jams]
-  };
-}
+const DEFAULT_NOTIFICATION_METHODS = Object.freeze({
+  sound: true,
+  visual: true,
+  popup: true,
+  desktop: true
+});
 
 function cloneAreaSettings(area) {
   return {
     alerts: [...area.alerts],
     weather: area.weather,
-    jams: [...area.jams]
+    jams: [...area.jams],
+    irregularities: [...(area.irregularities || [])]
   };
 }
 
-function getDefaultAreaSettings(areaName) {
-  return DEFAULT_WARNING_SETTINGS.areas[areaName] || GENERAL_AREA_SETTINGS;
+const FALLBACK_AREA_NOTIFICATIONS = Object.freeze({
+  alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
+  weather: false,
+  jams: Object.freeze([3, 4, 5]),
+  irregularities: Object.freeze([])
+});
+
+function areaSettingsFromNotifications(notifications) {
+  const source = notifications && typeof notifications === 'object' ? notifications : {};
+  const hasAlerts = Object.prototype.hasOwnProperty.call(source, 'alerts');
+  const hasJams = Object.prototype.hasOwnProperty.call(source, 'jams');
+  const hasIrregularities = Object.prototype.hasOwnProperty.call(source, 'irregularities');
+
+  const alerts = Array.isArray(source.alerts)
+    ? source.alerts.filter(value => ALERT_TRIGGER_TYPES.includes(value))
+    : hasAlerts
+      ? []
+      : [...FALLBACK_AREA_NOTIFICATIONS.alerts];
+  const jams = Array.isArray(source.jams)
+    ? source.jams.map(Number).filter(value => JAM_LEVEL_OPTIONS.includes(value))
+    : hasJams
+      ? []
+      : [...FALLBACK_AREA_NOTIFICATIONS.jams];
+  const irregularities = Array.isArray(source.irregularities)
+    ? source.irregularities.map(value => String(value))
+    : hasIrregularities
+      ? []
+      : [...FALLBACK_AREA_NOTIFICATIONS.irregularities];
+  const weather = typeof source.weather === 'boolean'
+    ? source.weather
+    : FALLBACK_AREA_NOTIFICATIONS.weather;
+
+  return {
+    alerts,
+    weather,
+    jams,
+    irregularities
+  };
 }
 
-function canonicalAreaName(name) {
+function buildAreasFromConfig() {
+  const areas = {};
+  for (const category of rawCategories) {
+    areas[category.name] = areaSettingsFromNotifications(category.notifications);
+  }
+  return areas;
+}
+
+function normalizeMethods(rawMethods) {
+  const source = rawMethods && typeof rawMethods === 'object' && !Array.isArray(rawMethods) ? rawMethods : {};
+  const methods = {};
+  for (const key of NOTIFICATION_METHODS) {
+    methods[key] = typeof source[key] === 'boolean' ? source[key] : DEFAULT_NOTIFICATION_METHODS[key];
+  }
+  return methods;
+}
+
+function loadStoredMethods() {
+  try {
+    const stored = localStorage.getItem(WARNING_METHODS_STORAGE_KEY);
+    if (stored) {
+      return normalizeMethods(JSON.parse(stored));
+    }
+    const legacy = localStorage.getItem(LEGACY_WARNING_SETTINGS_KEY);
+    if (legacy) {
+      const parsed = JSON.parse(legacy);
+      if (parsed?.methods) {
+        return normalizeMethods(parsed.methods);
+      }
+    }
+  } catch (error) {
+    console.warn('Benachrichtigungs-Methoden konnten nicht gelesen werden:', error);
+  }
+  return { ...DEFAULT_NOTIFICATION_METHODS };
+}
+
+export function normalizeWarningSettings(raw) {
+  const areas = buildAreasFromConfig();
+  const methods = normalizeMethods(raw?.methods);
+  return { areas, methods };
+}
+
+export function getWarningSettings() {
+  return normalizeWarningSettings({ methods: loadStoredMethods() });
+}
+
+export function saveWarningSettings(settings) {
+  const normalized = normalizeWarningSettings(settings);
+  try {
+    localStorage.setItem(WARNING_METHODS_STORAGE_KEY, JSON.stringify(normalized.methods));
+  } catch (error) {
+    console.warn('Benachrichtigungs-Methoden konnten nicht gespeichert werden:', error);
+  }
+  return normalized;
+}
+
+export function resetWarningSettings() {
+  try {
+    localStorage.removeItem(WARNING_METHODS_STORAGE_KEY);
+    localStorage.removeItem(LEGACY_WARNING_SETTINGS_KEY);
+  } catch (error) {
+    console.warn('Benachrichtigungs-Methoden konnten nicht zurückgesetzt werden:', error);
+  }
+  return normalizeWarningSettings(null);
+}
+
+export function canonicalAreaName(name) {
   return String(name || '')
     .trim()
     .toLowerCase()
@@ -180,164 +146,8 @@ function canonicalAreaName(name) {
     .replace(/\s+/g, ' ');
 }
 
-function directionOf(name) {
-  const match = String(name || '').trim().match(/\((f|w|wü|wu|wue)\)\s*$/i);
-  if (!match) return null;
-  return match[1].toLowerCase().replace('wue', 'wü').replace('wu', 'wü');
-}
-
-function areaTokens(name) {
-  return canonicalAreaName(name)
-    .replace(/[()]/g, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
-}
-
-function findSimilarStoredKey(rawKeys, usedKeys, areaName) {
-  const tokens = new Set(areaTokens(areaName));
-  const direction = directionOf(areaName);
-  let bestKey = null;
-  let bestScore = 0;
-  let tied = false;
-
-  for (const key of rawKeys) {
-    if (usedKeys.has(key)) continue;
-    const keyDirection = directionOf(key);
-    if (direction && keyDirection && direction !== keyDirection) continue;
-    const keyTokens = new Set(areaTokens(key));
-    let intersection = 0;
-    for (const token of tokens) {
-      if (keyTokens.has(token)) intersection++;
-    }
-    const union = tokens.size + keyTokens.size - intersection;
-    const score = union > 0 ? intersection / union : 0;
-    if (score > bestScore + 1e-9) {
-      bestScore = score;
-      bestKey = key;
-      tied = false;
-    } else if (bestKey && Math.abs(score - bestScore) < 1e-9) {
-      tied = true;
-    }
-  }
-
-  if (bestKey && !tied && bestScore >= 0.65) {
-    usedKeys.add(bestKey);
-    return bestKey;
-  }
-  return null;
-}
-
-function findStoredArea(rawAreas, rawKeys, usedKeys, areaName, index, allowPositional) {
-  if (Object.prototype.hasOwnProperty.call(rawAreas, areaName) && !usedKeys.has(areaName)) {
-    usedKeys.add(areaName);
-    return rawAreas[areaName];
-  }
-
-  const canonical = canonicalAreaName(areaName);
-  const fuzzyMatches = rawKeys.filter(key => !usedKeys.has(key) && canonicalAreaName(key) === canonical);
-  if (fuzzyMatches.length === 1) {
-    usedKeys.add(fuzzyMatches[0]);
-    return rawAreas[fuzzyMatches[0]];
-  }
-
-  const similarKey = findSimilarStoredKey(rawKeys, usedKeys, areaName);
-  if (similarKey !== null) {
-    return rawAreas[similarKey];
-  }
-
-  if (allowPositional) {
-    const candidateKey = rawKeys[index];
-    if (candidateKey !== undefined && !usedKeys.has(candidateKey)) {
-      usedKeys.add(candidateKey);
-      return rawAreas[candidateKey];
-    }
-  }
-
-  return undefined;
-}
-
-function normalizeMethods(rawMethods, fallbackMethods) {
-  const source = rawMethods && typeof rawMethods === 'object' && !Array.isArray(rawMethods) ? rawMethods : {};
-  const methods = {};
-  for (const key of NOTIFICATION_METHODS) {
-    methods[key] = typeof source[key] === 'boolean' ? source[key] : fallbackMethods[key];
-  }
-  return methods;
-}
-
-export function normalizeWarningSettings(raw) {
-  const defaultAreas = {};
-  for (const areaName of WARNING_AREA_NAMES) {
-    defaultAreas[areaName] = cloneAreaSettings(getDefaultAreaSettings(areaName));
-  }
-
-  const fallback = {
-    areas: defaultAreas,
-    methods: { ...DEFAULT_WARNING_SETTINGS.methods }
-  };
-
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fallback;
-
-  const methods = normalizeMethods(raw.methods, fallback.methods);
-  const rawAreas = raw.areas && typeof raw.areas === 'object' && !Array.isArray(raw.areas) ? raw.areas : null;
-
-  if (rawAreas) {
-    const areas = {};
-    const rawKeys = Object.keys(rawAreas);
-    const usedKeys = new Set();
-    // Umbenannte Bereiche behalten ihre gespeicherten Warnparameter über
-    // Schreibweisen-Abgleich bzw. Positionszuordnung bei gleicher Bereichsanzahl.
-    const allowPositional = rawKeys.length === WARNING_AREA_NAMES.length;
-    WARNING_AREA_NAMES.forEach((areaName, index) => {
-      const storedArea = findStoredArea(rawAreas, rawKeys, usedKeys, areaName, index, allowPositional);
-      areas[areaName] = normalizeAreaSettings(storedArea, getDefaultAreaSettings(areaName));
-    });
-    return { areas, methods };
-  }
-
-  // Migration alter global gespeicherter Warnparameter: auf alle Bereiche anwenden
-  if ('alerts' in raw || 'weather' in raw || 'jams' in raw) {
-    const legacyArea = normalizeAreaSettings(raw, getDefaultAreaSettings(WARNING_AREA_NAMES[0]));
-    const areas = {};
-    for (const areaName of WARNING_AREA_NAMES) {
-      areas[areaName] = cloneAreaSettings(legacyArea);
-    }
-    return { areas, methods };
-  }
-
-  return { areas: fallback.areas, methods };
-}
-
-export function getWarningSettings() {
-  try {
-    const stored = localStorage.getItem(WARNING_SETTINGS_STORAGE_KEY);
-    if (stored !== null && stored !== '') {
-      return normalizeWarningSettings(JSON.parse(stored));
-    }
-  } catch (error) {
-    console.warn('Warnparameter konnten nicht aus dem Speicher gelesen werden:', error);
-  }
-  return normalizeWarningSettings(null);
-}
-
-export function saveWarningSettings(settings) {
-  const normalized = normalizeWarningSettings(settings);
-  try {
-    localStorage.setItem(WARNING_SETTINGS_STORAGE_KEY, JSON.stringify(normalized));
-  } catch (error) {
-    console.warn('Warnparameter konnten nicht gespeichert werden:', error);
-  }
-  return normalized;
-}
-
-export function resetWarningSettings() {
-  try {
-    localStorage.removeItem(WARNING_SETTINGS_STORAGE_KEY);
-  } catch (error) {
-    console.warn('Warnparameter konnten nicht zurückgesetzt werden:', error);
-  }
-  return normalizeWarningSettings(null);
-}
+const WEATHER_SUBTYPE_PREFIX = 'HAZARD_WEATHER';
+const WEATHER_SUBTYPES = ['HAZARD_ON_ROAD_ICE'];
 
 export function isWeatherAlert(item) {
   if (!item || item.type !== 'HAZARD') return false;
@@ -350,23 +160,31 @@ function toJsString(value) {
   return `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 }
 
+/**
+ * Exportiert die aktuellen Regeln als Codeblock (kompatibel zu früheren Workflows;
+ * Werte stammen aus config/areas.json).
+ */
 export function serializeWarningSettings(settings) {
   const normalized = normalizeWarningSettings(settings);
   const lines = [
+    '// Regeln aus config/areas.json – zum Aktualisieren per Pull Request eintragen',
     'export const DEFAULT_WARNING_SETTINGS = Object.freeze({',
     '  areas: Object.freeze({'
   ];
 
-  WARNING_AREA_NAMES.forEach((areaName, index) => {
+  const areaNames = getWarningAreaNames();
+  areaNames.forEach((areaName, index) => {
     const area = normalized.areas[areaName];
     const alerts = area.alerts.map(toJsString).join(', ');
     const jams = area.jams.join(', ');
-    const suffix = index < WARNING_AREA_NAMES.length - 1 ? ',' : '';
+    const irregularities = (area.irregularities || []).map(toJsString).join(', ');
+    const suffix = index < areaNames.length - 1 ? ',' : '';
 
     lines.push(`    ${toJsString(areaName)}: Object.freeze({`);
     lines.push(`      alerts: Object.freeze([${alerts}]),`);
     lines.push(`      weather: ${area.weather},`);
-    lines.push(`      jams: Object.freeze([${jams}])`);
+    lines.push(`      jams: Object.freeze([${jams}]),`);
+    lines.push(`      irregularities: Object.freeze([${irregularities}])`);
     lines.push(`    })${suffix}`);
   });
 
@@ -391,7 +209,7 @@ export async function copyWarningSettingsToClipboard(settings) {
       await clipboard.writeText(text);
       return text;
     } catch (error) {
-      // Fallback für Browser ohne Clipboard-Berechtigung
+      // Fallback
     }
   }
 
@@ -420,3 +238,17 @@ export async function copyWarningSettingsToClipboard(settings) {
   error.code = 'clipboard_unavailable';
   throw error;
 }
+
+export function getDefaultWarningSettings() {
+  return normalizeWarningSettings(null);
+}
+
+/** @deprecated Nutze getWarningAreaNames() – nach loadAreasConfig() aktuell */
+export const WARNING_AREA_NAMES = getWarningAreaNames();
+
+/**
+ * Abwärtskompatibilität: in Node mit vorab geladener Config gültig; im Browser nach
+ * loadAreasConfig() getDefaultWarningSettings() oder getWarningSettings() nutzen.
+ */
+export const DEFAULT_WARNING_SETTINGS = getDefaultWarningSettings();
+export const WARNING_SETTINGS_STORAGE_KEY = WARNING_METHODS_STORAGE_KEY;
