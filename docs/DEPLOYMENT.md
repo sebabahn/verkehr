@@ -618,6 +618,10 @@ AMweb bindet die Verkehrsansicht als iframe ein. `X-Frame-Options: DENY` oder `S
 
 `alert.php` darf **nicht** öffentlich per HTTP erreichbar sein (liefert sonst 403).
 
+4. Bereits gemeldete Alarm-IDs werden unter
+   `sys_get_temp_dir()/verkehr_alert_seen_ids.json` gespeichert (analog zum Rate-Limiting),
+   nicht im Webroot. Der Pfad liegt serverabhängig z. B. unter `/tmp/…`.
+
 ---
 
 ## 📚 Referenzen
