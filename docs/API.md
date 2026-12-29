@@ -25,7 +25,7 @@ Dokumentation der API-Endpunkte und Integrationen für das Verkehrsdashboard.
 |----------|---------|--------------|------|
 | `/proxy.php` | GET | Waze Traffic Data | kein |
 | `/tile.php` | GET | OpenStreetMap Tiles | kein |
-| `/test-alarm.php` | POST | Testalarm per ntfy | gleicher Origin |
+| `/test-alarm.php` | POST | Testalarm per ntfy | Origin plus `TEST_ALARM_SECRET` |
 | `/sw.js` | GET | Service Worker | kein |
 | `/manifest.json` | GET | PWA Manifest | kein |
 
@@ -218,9 +218,12 @@ POST /test-alarm.php
 
 Sendet eine ntfy-Nachricht an das gemeinsame Topic (`NTFY_TOPIC`, sonst `NTFY_FALLBACK_TOPIC`,
 sonst `feuerwehr-oberndorf-verkehr`) mit Priorität `high` und dem Titel `Verkehr: Testalarm`.
-Der Aufruf muss vom Dashboard-Origin kommen. Andere Methoden liefern 405, fremde Origins 403.
-Pro Client gelten 5 Aufrufe in 60 Sekunden, serverweit 10 Aufrufe in 60 Sekunden.
-Das Dashboard hat keine Anmeldung; der Origin-Vergleich ist keine Authentifizierung.
+Der Aufruf muss vom Dashboard-Origin kommen und den Header `X-Test-Alarm-Secret` mit dem
+Wert aus `TEST_ALARM_SECRET` tragen. Alternativ gilt `Authorization: Bearer …`.
+Andere Methoden liefern 405, fremde Origins oder ein falsches Geheimnis 403.
+Ist `TEST_ALARM_SECRET` leer oder kürzer als 16 Zeichen, antwortet der Endpunkt mit 503
+und sendet kein ntfy. Pro Client gelten 5 erfolgreiche Aufrufe in 60 Sekunden, serverweit 10.
+Das Geheimnis steht nur in der Server-`.env`, nicht im Client-Code.
 
 Web Push ist auf diesem Stand nicht verfügbar. Die Antwort enthält deshalb `"webPush": false`.
 
@@ -229,7 +232,8 @@ Web Push ist auf diesem Stand nicht verfügbar. Die Antwort enthält deshalb `"w
 ```bash
 curl -X POST "https://verkehr.example.com/test-alarm.php" \
   -H "Origin: https://verkehr.example.com" \
-  -H "Accept: application/json"
+  -H "Accept: application/json" \
+  -H "X-Test-Alarm-Secret: $TEST_ALARM_SECRET"
 ```
 
 ### Antwort bei Erfolg

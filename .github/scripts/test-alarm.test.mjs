@@ -45,6 +45,7 @@ async function clearTestAlarmRateLimit() {
       .filter(name =>
         name.startsWith('verkehr_rate_limit_test-alarm_')
         || name.startsWith('verkehr_rate_limit_test-alarm-global_')
+        || name.startsWith('verkehr_rate_limit_test-alarm-auth_')
       )
       .map(name => unlink(join(dir, name)).catch(() => {}))
   );
@@ -93,6 +94,8 @@ test('Testalarm-Button ruft den ntfy-Endpunkt einmal auf', async () => {
   assert.match(html, /id="test-alarm"/);
   assert.match(mainJs, /fetch\('test-alarm\.php'/);
   assert.match(mainJs, /method:\s*'POST'/);
+  assert.match(mainJs, /X-Test-Alarm-Secret/);
+  assert.doesNotMatch(mainJs, /TEST_ALARM_SECRET\s*=\s*['"][^'"]+['"]/);
   assert.equal([...mainJs.matchAll(/addEventListener\('click', triggerTestAlarm\)/g)].length, 1);
 });
 
@@ -107,6 +110,9 @@ test('test-alarm.php nutzt das gemeinsame ntfy-Topic und kein Web-Push-Modul', a
   assert.match(php, /POST/);
   assert.match(php, /test-alarm-global/);
   assert.match(php, /'high'/);
+  assert.match(php, /TEST_ALARM_SECRET/);
+  assert.match(php, /hash_equals/);
+  assert.doesNotMatch(php, /TEST_ALARM_SECRET',\s*'[^']+'/);
 });
 
 test('Wetterwarnungen bleiben vom ntfy-Push ausgeschlossen', async () => {
@@ -125,7 +131,43 @@ test('Wetterwarnungen bleiben vom ntfy-Push ausgeschlossen', async () => {
   assert.deepEqual(JSON.parse(out), [false, false]);
 });
 
-test('test-alarm.php sendet ntfy nur per POST vom gleichen Origin', async () => {
+const TEST_ALARM_SECRET = 'test-alarm-secret-ok';
+
+test('ohne TEST_ALARM_SECRET sendet der Endpunkt kein ntfy', async () => {
+  await clearTestAlarmRateLimit();
+  const ntfy = await startNtfyMock();
+  const port = await reservePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const env = { ...process.env };
+  delete env.TEST_ALARM_SECRET;
+  env.NTFY_SERVER = `http://127.0.0.1:${ntfy.port}`;
+  env.NTFY_TOPIC = 'testalarm-topic';
+  const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', repoRoot], {
+    stdio: 'ignore',
+    env,
+  });
+
+  try {
+    await waitForServer(`${baseUrl}/index.html`, php);
+    const response = await fetch(`${baseUrl}/test-alarm.php`, {
+      method: 'POST',
+      headers: {
+        Origin: baseUrl,
+        Accept: 'application/json',
+        'X-Test-Alarm-Secret': TEST_ALARM_SECRET,
+      },
+    });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error, 'secret_not_configured');
+    assert.equal(ntfy.received.length, 0);
+  } finally {
+    php.kill();
+    await ntfy.close();
+    await clearTestAlarmRateLimit();
+  }
+});
+
+test('test-alarm.php sendet ntfy nur per POST vom gleichen Origin mit Secret', async () => {
   await clearTestAlarmRateLimit();
   const ntfy = await startNtfyMock();
   const port = await reservePort();
@@ -137,6 +179,7 @@ test('test-alarm.php sendet ntfy nur per POST vom gleichen Origin', async () => 
       NTFY_SERVER: `http://127.0.0.1:${ntfy.port}`,
       NTFY_TOPIC: 'testalarm-topic',
       NTFY_FALLBACK_TOPIC: 'fallback-darf-nicht-gelten',
+      TEST_ALARM_SECRET,
     },
   });
 
@@ -148,18 +191,46 @@ test('test-alarm.php sendet ntfy nur per POST vom gleichen Origin', async () => 
 
     const foreign = await fetch(`${baseUrl}/test-alarm.php`, {
       method: 'POST',
-      headers: { Origin: 'https://evil.example' },
+      headers: {
+        Origin: 'https://evil.example',
+        'X-Test-Alarm-Secret': TEST_ALARM_SECRET,
+      },
     });
     assert.equal(foreign.status, 403);
 
-    const missingOrigin = await fetch(`${baseUrl}/test-alarm.php`, { method: 'POST' });
+    const missingOrigin = await fetch(`${baseUrl}/test-alarm.php`, {
+      method: 'POST',
+      headers: { 'X-Test-Alarm-Secret': TEST_ALARM_SECRET },
+    });
     assert.equal(missingOrigin.status, 403);
+
+    const missingSecret = await fetch(`${baseUrl}/test-alarm.php`, {
+      method: 'POST',
+      headers: {
+        Origin: baseUrl,
+        Accept: 'application/json',
+      },
+    });
+    assert.equal(missingSecret.status, 403);
+    assert.equal(ntfy.received.length, 0);
+
+    const wrongSecret = await fetch(`${baseUrl}/test-alarm.php`, {
+      method: 'POST',
+      headers: {
+        Origin: baseUrl,
+        Accept: 'application/json',
+        'X-Test-Alarm-Secret': 'wrong-secret-value',
+      },
+    });
+    assert.equal(wrongSecret.status, 403);
+    assert.equal(ntfy.received.length, 0);
 
     const ok = await fetch(`${baseUrl}/test-alarm.php`, {
       method: 'POST',
       headers: {
         Origin: baseUrl,
         Accept: 'application/json',
+        'X-Test-Alarm-Secret': TEST_ALARM_SECRET,
       },
     });
     assert.equal(ok.status, 200);
@@ -186,6 +257,7 @@ test('ohne NTFY_TOPIC nutzt der Testalarm NTFY_FALLBACK_TOPIC', async () => {
   delete env.NTFY_TOPIC;
   env.NTFY_SERVER = `http://127.0.0.1:${ntfy.port}`;
   env.NTFY_FALLBACK_TOPIC = 'fallback-topic';
+  env.TEST_ALARM_SECRET = TEST_ALARM_SECRET;
   const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', repoRoot], {
     stdio: 'ignore',
     env,
@@ -195,7 +267,11 @@ test('ohne NTFY_TOPIC nutzt der Testalarm NTFY_FALLBACK_TOPIC', async () => {
     await waitForServer(`${baseUrl}/index.html`, php);
     const ok = await fetch(`${baseUrl}/test-alarm.php`, {
       method: 'POST',
-      headers: { Origin: baseUrl, Accept: 'application/json' },
+      headers: {
+        Origin: baseUrl,
+        Accept: 'application/json',
+        'X-Test-Alarm-Secret': TEST_ALARM_SECRET,
+      },
     });
     assert.equal(ok.status, 200);
     assert.equal(ntfy.received[0].url, '/fallback-topic');

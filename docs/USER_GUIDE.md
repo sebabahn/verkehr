@@ -107,6 +107,8 @@ Jeder Bereich beginnt mit dem Bereichsnamen. Liegen dort Meldungen außer Unfäl
    - ntfy-Nachricht `Verkehr: Testalarm` an das gemeinsame Topic (`NTFY_TOPIC`, sonst `NTFY_FALLBACK_TOPIC`, sonst `feuerwehr-oberndorf-verkehr`)
 
 **Wichtig:** Browser-Berechtigung erforderlich! Die ntfy-App muss das gemeinsame Topic abonniert haben.
+Für die ntfy-Nachricht fragt das Dashboard beim ersten Mal nach dem Testalarm-Schlüssel.
+Diesen Wert setzt der Betrieb auf dem Server; er steht nicht in der App.
 Web Push an die PWA ist auf diesem Stand noch nicht verfügbar.
 
 ### 📱 Karte vergrößern
@@ -192,7 +194,7 @@ gesetzt, lautet der Default `feuerwehr-oberndorf-verkehr`. Fragen Sie den genaue
 Person nach, die den Server betreibt. Bereichs-Topics `verkehr-…` erhalten keine Warnungen mehr.
 Der Bereich steht im Titel der Nachricht (`Verkehr: …`). Der Server pollt `alert.php` per Cron
 und sendet bei neuen, passenden Meldungen an dieses Topic. Der **Testalarm** sendet zusätzlich
-sofort eine ntfy-Nachricht an dasselbe Topic. Wetterwarnungen und Glatteis werden
+sofort eine ntfy-Nachricht an dasselbe Topic, wenn der Testalarm-Schlüssel eingegeben wurde. Wetterwarnungen und Glatteis werden
 weiterhin nicht per ntfy verschickt. Web Push ist hier noch nicht eingerichtet.
 
 ### 📋 Warnregeln exportieren
@@ -263,7 +265,8 @@ localStorage.removeItem('warningSettings');
 ```
 
 Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachrichtigungswege
-und sendet zusätzlich eine ntfy-Nachricht an das gemeinsame Topic.
+und sendet zusätzlich eine ntfy-Nachricht an das gemeinsame Topic, sofern der Testalarm-Schlüssel
+bekannt ist.
 
 ---
 

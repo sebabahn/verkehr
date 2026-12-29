@@ -9,7 +9,10 @@ require_once __DIR__ . '/lib/ntfy.php';
 
 const TEST_ALARM_RATE_LIMIT_MAX = 5;
 const TEST_ALARM_GLOBAL_RATE_LIMIT_MAX = 10;
+const TEST_ALARM_AUTH_RATE_LIMIT_MAX = 10;
 const TEST_ALARM_RATE_LIMIT_WINDOW = 60;
+const TEST_ALARM_SECRET_MIN_LENGTH = 16;
+const TEST_ALARM_SECRET_HEADER = 'HTTP_X_TEST_ALARM_SECRET';
 
 function testAlarmJson(int $status, array $payload): void
 {
@@ -40,6 +43,41 @@ function testAlarmHostFromUrl(string $url): ?string
     }
 
     return $host;
+}
+
+function testAlarmConfiguredSecret(): ?string
+{
+    $secret = ntfyGetEnv('TEST_ALARM_SECRET');
+    if (!is_string($secret)) {
+        return null;
+    }
+
+    $secret = trim($secret);
+    if (strlen($secret) < TEST_ALARM_SECRET_MIN_LENGTH) {
+        return null;
+    }
+
+    return $secret;
+}
+
+function testAlarmProvidedSecret(): string
+{
+    $header = $_SERVER[TEST_ALARM_SECRET_HEADER] ?? '';
+    if (is_string($header) && trim($header) !== '') {
+        return trim($header);
+    }
+
+    $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+    if (is_string($authorization) && preg_match('/^Bearer\s+(\S+)/i', trim($authorization), $matches)) {
+        return $matches[1];
+    }
+
+    return '';
+}
+
+function testAlarmSecretMatches(string $provided, string $expected): bool
+{
+    return hash_equals(hash('sha256', $expected), hash('sha256', $provided));
 }
 
 function testAlarmSameOrigin(): bool
@@ -76,6 +114,33 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 }
 
 if (!testAlarmSameOrigin()) {
+    testAlarmJson(403, [
+        'ok' => false,
+        'error' => 'forbidden',
+    ]);
+}
+
+$configuredSecret = testAlarmConfiguredSecret();
+if ($configuredSecret === null) {
+    testAlarmJson(503, [
+        'ok' => false,
+        'error' => 'secret_not_configured',
+        'webPush' => false,
+    ]);
+}
+
+$authKey = rateLimitClientKey($_SERVER['REMOTE_ADDR'] ?? '', 'test-alarm-auth');
+$authLimit = rateLimitCheck(
+    'test-alarm-auth',
+    TEST_ALARM_AUTH_RATE_LIMIT_MAX,
+    TEST_ALARM_RATE_LIMIT_WINDOW,
+    $authKey
+);
+if (!$authLimit['allowed']) {
+    rateLimitRespond($authLimit, 'Zu viele Testalarme. Bitte kurz warten.');
+}
+
+if (!testAlarmSecretMatches(testAlarmProvidedSecret(), $configuredSecret)) {
     testAlarmJson(403, [
         'ok' => false,
         'error' => 'forbidden',

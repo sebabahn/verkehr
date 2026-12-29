@@ -290,12 +290,59 @@ function getNotificationIcon(item, itemType) {
   return '../assets/stau.png';
 }
 
+const TEST_ALARM_SECRET_STORAGE_KEY = 'verkehrTestAlarmSecret';
+
+function readStoredTestAlarmSecret() {
+  try {
+    const stored = globalThis.localStorage?.getItem(TEST_ALARM_SECRET_STORAGE_KEY);
+    return typeof stored === 'string' ? stored.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+function storeTestAlarmSecret(secret) {
+  try {
+    globalThis.localStorage?.setItem(TEST_ALARM_SECRET_STORAGE_KEY, secret);
+  } catch {
+    // Ohne localStorage bleibt der Schlüssel nur für diesen Aufruf erhalten.
+  }
+}
+
+function clearStoredTestAlarmSecret() {
+  try {
+    globalThis.localStorage?.removeItem(TEST_ALARM_SECRET_STORAGE_KEY);
+  } catch {
+    // Ignorieren: der nächste Versuch fragt erneut.
+  }
+}
+
+function resolveTestAlarmSecret() {
+  const stored = readStoredTestAlarmSecret();
+  if (stored) return stored;
+
+  if (typeof globalThis.prompt !== 'function') return '';
+  const entered = globalThis.prompt('Testalarm-Schlüssel aus der Server-Konfiguration:');
+  const secret = typeof entered === 'string' ? entered.trim() : '';
+  if (secret) storeTestAlarmSecret(secret);
+  return secret;
+}
+
 // Testalarm
 async function sendTestAlarmPush() {
+  const secret = resolveTestAlarmSecret();
+  if (!secret) {
+    console.warn('ntfy-Testalarm übersprungen: kein Testalarm-Schlüssel');
+    return;
+  }
+
   try {
     const response = await fetch('test-alarm.php', {
       method: 'POST',
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        'X-Test-Alarm-Secret': secret,
+      },
       cache: 'no-store',
     });
     let data = null;
@@ -303,6 +350,9 @@ async function sendTestAlarmPush() {
       data = await response.json();
     } catch {
       data = null;
+    }
+    if (response.status === 403) {
+      clearStoredTestAlarmSecret();
     }
     if (!response.ok || !data?.ok) {
       console.warn('ntfy-Testalarm fehlgeschlagen', response.status, data);

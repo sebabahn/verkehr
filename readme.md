@@ -392,7 +392,8 @@ Standardwerte zurücksetzen.
 
 Klappen Sie **Werkzeuge** auf und klicken Sie auf **"🔔 Testalarm"**, um das Alarm-System zu testen. Der Testalarm
 verwendet die aktuell eingestellten Benachrichtigungswege und sendet zusätzlich eine ntfy-Nachricht
-an das gemeinsame Topic. Die Leiste ist beim Laden geschlossen. Web Push ist auf diesem Stand noch nicht verfügbar.
+an das gemeinsame Topic. Dafür wird der Testalarm-Schlüssel aus der Server-Konfiguration benötigt.
+Die Leiste ist beim Laden geschlossen. Web Push ist auf diesem Stand noch nicht verfügbar.
 
 ### Kartenansicht maximieren
 
