@@ -15,7 +15,13 @@
         "irregularities": [
           "HUGE"
         ],
-        "weather": true
+        "weather": true,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -41,7 +47,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -67,7 +79,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -93,7 +111,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -119,7 +143,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -145,7 +175,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -171,7 +207,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -197,7 +239,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -223,7 +271,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -249,7 +303,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -275,7 +335,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -301,7 +367,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -327,7 +399,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -353,7 +431,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -379,7 +463,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -405,7 +495,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -431,7 +527,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -457,7 +559,13 @@
           "LARGE",
           "HUGE"
         ],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     },
     {
@@ -468,7 +576,13 @@
         "alerts": [],
         "jams": [],
         "irregularities": [],
-        "weather": false
+        "weather": false,
+        "webPush": {
+          "accidents": true,
+          "hazards": true,
+          "reports": true,
+          "jams": true
+        }
       }
     }
   ]
