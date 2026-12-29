@@ -12,6 +12,7 @@ import {
   describeWebPushSupport,
   isIosDevice,
   isStandaloneDisplay,
+  subscriptionMatchesServerKey,
   urlBase64ToUint8Array
 } from '../../js/push-manager.js';
 
@@ -145,6 +146,12 @@ test('speichert und entfernt Subscriptions in einer eigenen Datei', async () => 
       echo json_encode(["count" => count(webpushLoadSubscriptions())]);
     `, { WEB_PUSH_SUBSCRIPTIONS_FILE: storage }));
     assert.equal(removed.count, 0);
+
+    const source = await readFile(new URL('lib/webpush.php', root), 'utf8');
+    assert.match(source, /LOCK_SH/);
+    assert.match(source, /rename\(\$temp, \$path\)/);
+    assert.doesNotMatch(source, /ftruncate\(/);
+    assert.equal(await readFile(storage, 'utf8'), '[]');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -355,7 +362,19 @@ test('Client meldet sich nicht ohne Zustimmung an und beschreibt Plattformen', a
   assert.ok(subscribeFn.indexOf('requestPermission') < subscribeFn.indexOf('pushManager.subscribe'));
   assert.equal(subscribeFn.includes('loadWebPushServerStatus'), false);
   assert.equal(subscribeFn.includes('serviceWorker.ready'), false);
+  assert.match(subscribeFn, /prefetchWebPushClient/);
+  assert.match(subscribeFn, /subscriptionKeyIsStale/);
   assert.match(source, /prefetchWebPushClient/);
+  assert.match(source, /Serverschlüssel geändert/);
+
+  const settingsUi = await readFile(new URL('js/settings-ui.js', root), 'utf8');
+  assert.match(settingsUi, /id="webpush-subscribe"[^>]*disabled/);
+  assert.match(settingsUi, /id="webpush-unsubscribe"[^>]*disabled/);
+
+  const matching = { options: { applicationServerKey: urlBase64ToUint8Array('AQID').buffer } };
+  assert.equal(subscriptionMatchesServerKey(matching, 'AQID'), true);
+  assert.equal(subscriptionMatchesServerKey(matching, 'AQIE'), false);
+  assert.equal(subscriptionMatchesServerKey({ options: {} }, 'AQID'), false);
   assert.match(source, /SW_READY_TIMEOUT_MS/);
   assert.equal(source.includes('initWebPushSettingsUI() {\n  subscribeWebPush'), false);
 

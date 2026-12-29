@@ -206,6 +206,7 @@ Plattformhinweise:
 - **iOS:** Web Push ist erst ab iOS 16.4 möglich und nur für die installierte
   Home-Screen-PWA. Ohne Installation auf dem Home-Bildschirm kommt keine Web-Push-Nachricht an.
 - Ist Web Push auf dem Server nicht eingerichtet, bleibt ntfy unverändert nutzbar.
+- Wechselt der Betrieb den Serverschlüssel, zeigt der Dialog die erneute Aktivierung an.
 
 ### 📋 Warnregeln exportieren
 

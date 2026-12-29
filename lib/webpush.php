@@ -278,10 +278,53 @@ function webpushStoragePath(): string
     return sys_get_temp_dir() . '/verkehr_' . WEBPUSH_STORAGE_FILE;
 }
 
+function webpushLockPath(): string
+{
+    return webpushStoragePath() . '.lock';
+}
+
 /**
+ * @return resource|false
+ */
+function webpushAcquireLock(int $operation)
+{
+    $file = webpushLockPath();
+    $dir = dirname($file);
+    if (!is_dir($dir) && @mkdir($dir, 0770, true) === false) {
+        return false;
+    }
+    if (is_link($file) || is_link(webpushStoragePath())) {
+        return false;
+    }
+
+    $handle = @fopen($file, 'c+');
+    if ($handle === false) {
+        return false;
+    }
+    if (!flock($handle, $operation)) {
+        fclose($handle);
+
+        return false;
+    }
+
+    return $handle;
+}
+
+/**
+ * @param resource $handle
+ */
+function webpushReleaseLock($handle): void
+{
+    flock($handle, LOCK_UN);
+    fclose($handle);
+}
+
+/**
+ * Liest die Subscription-Datei ohne eigene Sperre. Aufrufer halten die Lock-Datei.
+ *
  * @return list<array{endpoint: string, keys: array{p256dh: string, auth: string}}>
  */
-function webpushLoadSubscriptions(): array
+function webpushReadSubscriptionsUnlocked(): array
 {
     $path = webpushStoragePath();
     if (is_link($path) || !is_file($path)) {
@@ -307,6 +350,74 @@ function webpushLoadSubscriptions(): array
     }
 
     return $subscriptions;
+}
+
+/**
+ * @return list<array{endpoint: string, keys: array{p256dh: string, auth: string}}>
+ */
+function webpushLoadSubscriptions(): array
+{
+    $lock = webpushAcquireLock(LOCK_SH);
+    if ($lock === false) {
+        return [];
+    }
+
+    $subscriptions = webpushReadSubscriptionsUnlocked();
+    webpushReleaseLock($lock);
+
+    return $subscriptions;
+}
+
+/**
+ * Schreibt zuerst vollständig in eine Temp-Datei und ersetzt die Subscription-Datei
+ * erst danach per rename. Scheitert Schreiben oder Flush, bleibt der vorherige Inhalt.
+ *
+ * @param list<array{endpoint: string, keys: array{p256dh: string, auth: string}}> $subscriptions
+ */
+function webpushWriteSubscriptionsUnlocked(array $subscriptions): bool
+{
+    $path = webpushStoragePath();
+    $dir = dirname($path);
+    if (!is_dir($dir) && @mkdir($dir, 0770, true) === false) {
+        return false;
+    }
+    if (is_link($path)) {
+        return false;
+    }
+
+    $payload = json_encode(array_values($subscriptions), JSON_UNESCAPED_SLASHES);
+    if (!is_string($payload)) {
+        return false;
+    }
+
+    $temp = $path . '.tmp.' . bin2hex(random_bytes(4));
+    $handle = @fopen($temp, 'xb');
+    if ($handle === false) {
+        return false;
+    }
+
+    $written = fwrite($handle, $payload);
+    $flushed = $written === strlen($payload) && fflush($handle);
+    if ($flushed && function_exists('fsync')) {
+        $flushed = fsync($handle);
+    }
+    fclose($handle);
+
+    if (!$flushed) {
+        @unlink($temp);
+
+        return false;
+    }
+
+    if (!@rename($temp, $path)) {
+        @unlink($temp);
+
+        return false;
+    }
+
+    @chmod($path, 0660);
+
+    return true;
 }
 
 /**
@@ -562,52 +673,14 @@ function webpushRemoveSubscription(string $endpoint): bool
  */
 function webpushMutateSubscriptions(callable $mutator): bool
 {
-    $path = webpushStoragePath();
-    $dir = dirname($path);
-    if (!is_dir($dir) && @mkdir($dir, 0770, true) === false) {
-        return false;
-    }
-    if (is_link($path)) {
+    $lock = webpushAcquireLock(LOCK_EX);
+    if ($lock === false) {
         return false;
     }
 
-    $handle = @fopen($path, 'c+');
-    if ($handle === false) {
-        return false;
-    }
-    if (!flock($handle, LOCK_EX)) {
-        fclose($handle);
-
-        return false;
-    }
-
-    rewind($handle);
-    $raw = stream_get_contents($handle);
-    $decoded = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
-    $current = [];
-    if (is_array($decoded)) {
-        foreach ($decoded as $entry) {
-            $normalized = webpushNormalizeSubscription($entry);
-            if ($normalized !== null) {
-                $current[] = $normalized;
-            }
-        }
-    }
-
-    $next = $mutator($current);
-    $payload = json_encode(array_values($next), JSON_UNESCAPED_SLASHES);
-    $ok = false;
-    if (is_string($payload)) {
-        rewind($handle);
-        if (ftruncate($handle, 0) !== false) {
-            $written = fwrite($handle, $payload);
-            $ok = $written !== false && $written === strlen($payload) && fflush($handle);
-        }
-    }
-
-    flock($handle, LOCK_UN);
-    fclose($handle);
-    @chmod($path, 0660);
+    $next = $mutator(webpushReadSubscriptionsUnlocked());
+    $ok = webpushWriteSubscriptionsUnlocked($next);
+    webpushReleaseLock($lock);
 
     return $ok;
 }

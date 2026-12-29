@@ -132,8 +132,8 @@ export function buildWarningSettingsMarkup() {
       <p id="webpush-hint" class="settings-hint"></p>
       <p id="webpush-status" class="settings-webpush-status" role="status" aria-live="polite">Status wird geladen …</p>
       <div class="settings-webpush-actions">
-        <button type="button" id="webpush-subscribe" class="settings-export-btn">Web Push aktivieren</button>
-        <button type="button" id="webpush-unsubscribe" class="settings-export-btn">Web Push deaktivieren</button>
+        <button type="button" id="webpush-subscribe" class="settings-export-btn" disabled>Web Push aktivieren</button>
+        <button type="button" id="webpush-unsubscribe" class="settings-export-btn" disabled>Web Push deaktivieren</button>
       </div>
     </fieldset>
     <fieldset class="settings-group settings-export-group">

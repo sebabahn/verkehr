@@ -145,6 +145,27 @@ export async function getExistingSubscription() {
   return registration.pushManager.getSubscription();
 }
 
+export function subscriptionMatchesServerKey(subscription, publicKey) {
+  if (!subscription || typeof publicKey !== 'string' || publicKey === '') return false;
+  const existing = subscription.options?.applicationServerKey;
+  if (!existing) return false;
+  const current = urlBase64ToUint8Array(publicKey);
+  const bytes = existing instanceof ArrayBuffer
+    ? new Uint8Array(existing)
+    : new Uint8Array(existing.buffer || existing, existing.byteOffset || 0, existing.byteLength || existing.length);
+  if (bytes.length !== current.length) return false;
+  for (let i = 0; i < bytes.length; i += 1) {
+    if (bytes[i] !== current[i]) return false;
+  }
+  return true;
+}
+
+function subscriptionKeyIsStale(subscription, publicKey) {
+  if (!subscription || typeof publicKey !== 'string' || publicKey === '') return false;
+  if (!subscription.options?.applicationServerKey) return false;
+  return !subscriptionMatchesServerKey(subscription, publicKey);
+}
+
 export async function subscribeWebPush() {
   if (!isWebPushSupported()) {
     throw new Error('Web Push wird in diesem Browser nicht unterstützt.');
@@ -156,6 +177,10 @@ export async function subscribeWebPush() {
     throw new Error('Ohne Benachrichtigungsberechtigung kann Web Push nicht aktiviert werden.');
   }
 
+  if (!cachedServerStatus?.enabled || !cachedServerStatus.publicKey || !cachedRegistration) {
+    await prefetchWebPushClient();
+  }
+
   const status = cachedServerStatus;
   const registration = cachedRegistration;
   if (!status?.enabled || !status.publicKey) {
@@ -163,6 +188,11 @@ export async function subscribeWebPush() {
   }
   if (!registration) {
     throw new Error('Service Worker ist nicht bereit.');
+  }
+
+  const existing = await registration.pushManager.getSubscription();
+  if (subscriptionKeyIsStale(existing, status.publicKey)) {
+    await existing.unsubscribe().catch(() => {});
   }
 
   const subscription = await registration.pushManager.subscribe({
@@ -220,12 +250,14 @@ export async function refreshWebPushSettingsUI() {
   if (hintEl) hintEl.textContent = support.message;
 
   statusEl.textContent = 'Status wird geladen …';
+  subscribeBtn.disabled = true;
+  unsubscribeBtn.disabled = true;
   const prepared = await prefetchWebPushClient();
   const server = prepared.status || { enabled: false, reason: 'unavailable' };
 
-  let subscribed = false;
+  let subscription = null;
   try {
-    subscribed = Boolean(await getExistingSubscription());
+    subscription = await getExistingSubscription();
   } catch (error) {
     statusEl.textContent = error?.message || 'Service Worker ist nicht bereit.';
     subscribeBtn.disabled = true;
@@ -233,12 +265,22 @@ export async function refreshWebPushSettingsUI() {
     return;
   }
 
+  const stale = subscriptionKeyIsStale(subscription, server.publicKey);
+  const subscribed = Boolean(subscription) && !stale;
+
   if (!server.enabled) {
     statusEl.textContent = server.reason === 'vapid_missing'
       ? 'Web Push ist serverseitig nicht eingerichtet (VAPID-Schlüssel fehlen). ntfy bleibt aktiv.'
       : 'Web Push ist serverseitig deaktiviert. ntfy bleibt der Standardkanal.';
     subscribeBtn.disabled = true;
-    unsubscribeBtn.disabled = !subscribed;
+    unsubscribeBtn.disabled = !subscription;
+    return;
+  }
+
+  if (stale) {
+    statusEl.textContent = 'Web Push muss neu aktiviert werden, weil sich der Serverschlüssel geändert hat.';
+    subscribeBtn.disabled = !support.canSubscribe || !prepared.registration;
+    unsubscribeBtn.disabled = false;
     return;
   }
 
