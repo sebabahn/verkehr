@@ -178,7 +178,9 @@ und einstellen, **wie** das Dashboard Sie informiert.
 7. Schließen mit **"×"**, Klick außerhalb des Dialogs oder **ESC**
 
 Die Benachrichtigungswege (`methods`) werden lokal unter `warningNotificationMethods` gespeichert.
-Bereichsregeln kommen aus `config/areas.json`.
+Bereichsregeln kommen aus `config/areas.json`. Geometrie und Warnregeln pflegst du in dieser Datei
+per Pull Request. Der Karten-Editor exportiert über **„📋 areas.json“** dieselbe JSON-Struktur
+(`bigPolygonWKT` plus Bereiche mit `notifications`, inklusive `weather` falls vorhanden).
 
 ### 📱 Push auf dem Smartphone (ntfy)
 

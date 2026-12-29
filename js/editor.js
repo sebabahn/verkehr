@@ -1,7 +1,7 @@
 // editor.js – grafischer Browser-Editor für Abschnittslinien und Polygone
 "use strict";
 
-import { rawCategories, loadAreasConfig } from './data.js';
+import { rawCategories, bigPolygonWKT, loadAreasConfig } from './data.js';
 import { parseWKT } from './geometry.js';
 import {
   COLOR_PALETTE,
@@ -28,7 +28,7 @@ import {
   toGeoJSON,
   fromGeoJSON,
   exportWKT,
-  serializeRawCategories,
+  serializeAreasConfig,
   buildBaseFeaturesFromCategories,
   sortFeaturesAlphabetically,
   getDuplicateFeatureIds,
@@ -1152,19 +1152,19 @@ async function copyTextToClipboard(text) {
   }
 }
 
-async function exportRawCategoriesBlock() {
+async function exportAreasConfig() {
   const features = ensureValidFeatures(state.features);
   if (features.length === 0) {
-    setMessage('Keine Elemente für rawCategories vorhanden.');
+    setMessage('Keine Elemente für config/areas.json vorhanden.');
     return;
   }
-  const code = serializeRawCategories(features, rawCategories);
-  const copied = await copyTextToClipboard(code);
+  const json = serializeAreasConfig(features, rawCategories, bigPolygonWKT);
+  const copied = await copyTextToClipboard(json);
   if (copied) {
-    setMessage(`Export (${features.length + 1} Kategorien) kopiert – Geometrie in config/areas.json per Pull Request pflegen.`);
+    setMessage(`areas.json (${features.length + 1} Bereiche inkl. Andere) kopiert – Datei config/areas.json per Pull Request ersetzen.`);
   } else {
-    downloadFile('rawCategories-block.js', code, 'text/javascript;charset=utf-8');
-    setMessage('Kopieren nicht möglich – rawCategories-Block wurde als Datei heruntergeladen.');
+    downloadFile('areas.json', json, 'application/json;charset=utf-8');
+    setMessage('Kopieren nicht möglich – areas.json wurde als Datei heruntergeladen.');
   }
 }
 
@@ -1523,7 +1523,7 @@ async function initEditor() {
   const exportWktBtn = document.getElementById('export-wkt');
   if (exportWktBtn) exportWktBtn.addEventListener('click', exportWktFile);
   const exportRawBtn = document.getElementById('export-raw-categories');
-  if (exportRawBtn) exportRawBtn.addEventListener('click', exportRawCategoriesBlock);
+  if (exportRawBtn) exportRawBtn.addEventListener('click', exportAreasConfig);
 
   map.on('click', event => {
     if (state.mode === 'edit') {

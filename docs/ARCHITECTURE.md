@@ -309,7 +309,7 @@ config/areas.json
     ├─► js/data.js (loadAreasConfig) → Dashboard
     └─► lib/areas.php → alert.php (CLI, cron)
             ├─► lib/geometry.php + lib/alert-assign.php (Zuordnung wie Client)
-            ├─► lib/state.php (gesehene IDs, flock + JSON in sys_get_temp_dir)
+            ├─► lib/state.php (gesehene IDs, exklusive Lock-Datei + atomares JSON in sys_get_temp_dir)
             └─► lib/ntfy.php + lib/topics.php (Topic-Slug pro Bereich)
                     └─► ntfy.sh / self-hosted → Smartphone (auch ohne offenen Tab)
 ```

@@ -10,15 +10,33 @@ const STATE_STORAGE_FILE = 'alert_seen_ids.json';
  */
 function stateLoad(): array
 {
-    return stateReadFile(stateStoragePath());
+    $lock = stateAcquireLock();
+    if ($lock === false) {
+        return [];
+    }
+
+    $seen = stateReadFile(stateStoragePath());
+    stateReleaseLock($lock);
+
+    return $seen;
 }
 
 /**
+ * Ersetzt die gesamte ID-Liste unter derselben exklusiven Sperre wie stateTryClaim.
+ *
  * @param list<string> $seen
  */
 function stateSave(array $seen): bool
 {
-    return stateWriteFile(stateStoragePath(), stateNormalizeIds($seen));
+    $lock = stateAcquireLock();
+    if ($lock === false) {
+        return false;
+    }
+
+    $ok = stateWriteFile(stateStoragePath(), stateNormalizeIds($seen));
+    stateReleaseLock($lock);
+
+    return $ok;
 }
 
 function stateIsNew(string $id): bool
@@ -28,13 +46,13 @@ function stateIsNew(string $id): bool
         return false;
     }
 
-    $handle = stateOpenLockedFile(stateStoragePath());
-    if ($handle === false) {
+    $lock = stateAcquireLock();
+    if ($lock === false) {
         return true;
     }
 
-    $seen = stateReadSeen($handle);
-    stateUnlock($handle);
+    $seen = stateReadFile(stateStoragePath());
+    stateReleaseLock($lock);
 
     return !in_array($id, $seen, true);
 }
@@ -50,21 +68,21 @@ function stateTryClaim(string $id): bool
         return false;
     }
 
-    $handle = stateOpenLockedFile(stateStoragePath());
-    if ($handle === false) {
+    $lock = stateAcquireLock();
+    if ($lock === false) {
         return false;
     }
 
-    $seen = stateReadSeen($handle);
+    $seen = stateReadFile(stateStoragePath());
     if (in_array($id, $seen, true)) {
-        stateUnlock($handle);
+        stateReleaseLock($lock);
 
         return false;
     }
 
     $seen[] = $id;
-    $ok = stateWriteSeen($handle, $seen);
-    stateUnlock($handle);
+    $ok = stateWriteFile(stateStoragePath(), $seen);
+    stateReleaseLock($lock);
 
     return $ok;
 }
@@ -76,21 +94,21 @@ function stateReleaseClaim(string $id): bool
         return false;
     }
 
-    $handle = stateOpenLockedFile(stateStoragePath());
-    if ($handle === false) {
+    $lock = stateAcquireLock();
+    if ($lock === false) {
         return false;
     }
 
-    $seen = stateReadSeen($handle);
+    $seen = stateReadFile(stateStoragePath());
     $next = array_values(array_filter($seen, static fn (string $value): bool => $value !== $id));
     if (count($next) === count($seen)) {
-        stateUnlock($handle);
+        stateReleaseLock($lock);
 
         return true;
     }
 
-    $ok = stateWriteSeen($handle, $next);
-    stateUnlock($handle);
+    $ok = stateWriteFile(stateStoragePath(), $next);
+    stateReleaseLock($lock);
 
     return $ok;
 }
@@ -102,29 +120,38 @@ function stateMarkSeen(string $id): bool
         return false;
     }
 
-    $path = stateStoragePath();
-    $handle = stateOpenLockedFile($path);
-    if ($handle === false) {
+    $lock = stateAcquireLock();
+    if ($lock === false) {
         return false;
     }
 
-    $seen = stateReadSeen($handle);
+    $seen = stateReadFile(stateStoragePath());
     if (in_array($id, $seen, true)) {
-        stateUnlock($handle);
+        stateReleaseLock($lock);
 
         return true;
     }
 
     $seen[] = $id;
-    $ok = stateWriteSeen($handle, $seen);
-    stateUnlock($handle);
+    $ok = stateWriteFile(stateStoragePath(), $seen);
+    stateReleaseLock($lock);
 
     return $ok;
 }
 
 function stateStoragePath(): string
 {
+    $override = getenv('VERKEHR_STATE_PATH');
+    if (is_string($override) && $override !== '') {
+        return $override;
+    }
+
     return sys_get_temp_dir() . '/verkehr_' . STATE_STORAGE_FILE;
+}
+
+function stateLockPath(): string
+{
+    return stateStoragePath() . '.lock';
 }
 
 /**
@@ -167,16 +194,21 @@ function stateReadFile(string $file): array
 }
 
 /**
+ * Hält eine prozessübergreifende exklusive Sperre auf einer eigenen Lock-Datei.
+ * Die Statusdatei selbst wird per Temp-Datei + rename ersetzt und darf deshalb
+ * nicht der flock-Anker sein.
+ *
  * @return resource|false
  */
-function stateOpenLockedFile(string $file)
+function stateAcquireLock()
 {
+    $file = stateLockPath();
     $dir = dirname($file);
     if (!is_dir($dir) && @mkdir($dir, 0770, true) === false) {
         return false;
     }
 
-    if (is_link($file)) {
+    if (is_link($file) || is_link(stateStoragePath())) {
         return false;
     }
 
@@ -195,50 +227,10 @@ function stateOpenLockedFile(string $file)
 }
 
 /**
- * @param resource $handle
- * @return list<string>
- */
-function stateReadSeen($handle): array
-{
-    rewind($handle);
-    $raw = stream_get_contents($handle);
-    if (!is_string($raw) || $raw === '') {
-        return [];
-    }
-
-    $decoded = json_decode($raw, true);
-    if (!is_array($decoded)) {
-        return [];
-    }
-
-    return stateNormalizeIds($decoded);
-}
-
-/**
- * @param resource $handle
- * @param list<string> $seen
- */
-function stateWriteSeen($handle, array $seen): bool
-{
-    $payload = json_encode(array_values($seen), JSON_UNESCAPED_SLASHES);
-    if (!is_string($payload)) {
-        return false;
-    }
-
-    rewind($handle);
-    if (ftruncate($handle, 0) === false) {
-        return false;
-    }
-
-    $written = fwrite($handle, $payload);
-    if ($written === false || $written !== strlen($payload)) {
-        return false;
-    }
-
-    return fflush($handle);
-}
-
-/**
+ * Schreibt den neuen Inhalt zuerst vollständig in eine Temp-Datei und ersetzt die
+ * Statusdatei erst danach per rename. Scheitert Schreiben oder Flush, bleibt der
+ * vorherige Inhalt erhalten.
+ *
  * @param list<string> $seen
  */
 function stateWriteFile(string $file, array $seen): bool
@@ -257,8 +249,19 @@ function stateWriteFile(string $file, array $seen): bool
     }
 
     $temp = $file . '.tmp.' . bin2hex(random_bytes(4));
-    $written = @file_put_contents($temp, $payload, LOCK_EX);
-    if ($written === false || $written !== strlen($payload)) {
+    $handle = @fopen($temp, 'xb');
+    if ($handle === false) {
+        return false;
+    }
+
+    $written = fwrite($handle, $payload);
+    $flushed = $written === strlen($payload) && fflush($handle);
+    if ($flushed && function_exists('fsync')) {
+        $flushed = fsync($handle);
+    }
+    fclose($handle);
+
+    if (!$flushed) {
         @unlink($temp);
 
         return false;
@@ -278,7 +281,7 @@ function stateWriteFile(string $file, array $seen): bool
 /**
  * @param resource $handle
  */
-function stateUnlock($handle): void
+function stateReleaseLock($handle): void
 {
     flock($handle, LOCK_UN);
     fclose($handle);
