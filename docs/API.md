@@ -9,6 +9,7 @@ Dokumentation der API-Endpunkte und Integrationen für das Verkehrsdashboard.
 - [Übersicht](#übersicht)
 - [Waze API Proxy](#waze-api-proxy)
 - [Tile Proxy](#tile-proxy)
+- [Web-Push-Subscriptions](#web-push-subscriptions)
 - [Frontend Integration](#frontend-integration)
 - [Event API](#event-api)
 - [Data Models](#data-models)
@@ -24,6 +25,7 @@ Dokumentation der API-Endpunkte und Integrationen für das Verkehrsdashboard.
 |----------|---------|--------------|------|
 | `/proxy.php` | GET | Waze Traffic Data | kein |
 | `/tile.php` | GET | OpenStreetMap Tiles | kein |
+| `/push-subscribe.php` | GET, POST | Web-Push-Status und Subscriptions | kein |
 | `/sw.js` | GET | Service Worker | kein |
 | `/manifest.json` | GET | PWA Manifest | kein |
 
@@ -203,6 +205,65 @@ curl -X GET "https://verkehr.example.com/tile.php?x=12345&y=67890&z=15"
 
 - **Content-Type:** `image/png`
 - **Cache-Control:** `max-age=31536000`
+
+---
+
+## Web-Push-Subscriptions
+
+Neuer, klar begrenzter Endpunkt. `proxy.php` bleibt unverändert.
+
+### Status
+
+```
+GET /push-subscribe.php
+```
+
+```json
+{
+  "enabled": true,
+  "publicKey": "BASE64URL_VAPID_PUBLIC_KEY",
+  "reason": null
+}
+```
+
+`enabled` ist nur `true`, wenn `WEB_PUSH_ENABLED` aktiv ist und gültige VAPID-Schlüssel
+vorliegen. Sonst ist `publicKey` `null` und `reason` ist `disabled` oder `vapid_missing`.
+Der private VAPID-Schlüssel wird nie ausgeliefert.
+
+### Anmelden
+
+```
+POST /push-subscribe.php
+Content-Type: application/json
+```
+
+```json
+{
+  "action": "subscribe",
+  "subscription": {
+    "endpoint": "https://fcm.googleapis.com/fcm/send/…",
+    "keys": {
+      "p256dh": "…",
+      "auth": "…"
+    }
+  }
+}
+```
+
+Nur HTTPS-Endpunkte öffentlicher Push-Dienste. Erfolg: `{ "ok": true }`.
+Ohne Server-Konfiguration: HTTP `503` und `webpush_unavailable`.
+
+### Abmelden
+
+```json
+{
+  "action": "unsubscribe",
+  "endpoint": "https://fcm.googleapis.com/fcm/send/…"
+}
+```
+
+Der Endpunkt ist same-origin gedacht und rate-limitiert. Fremde `Origin`-Hosts werden mit
+HTTP `403` abgelehnt.
 
 ---
 
