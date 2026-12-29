@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { readdir, readFile, unlink } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
@@ -60,7 +60,26 @@ function createIsolatedDocRoot() {
   copyFileSync(join(repoRoot, 'test-alarm.php'), join(dir, 'test-alarm.php'));
   copyFileSync(join(repoRoot, 'rate-limit.php'), join(dir, 'rate-limit.php'));
   copyFileSync(join(repoRoot, 'lib/ntfy.php'), join(dir, 'lib/ntfy.php'));
+  copyFileSync(join(repoRoot, 'lib/delivery.php'), join(dir, 'lib/delivery.php'));
+  copyFileSync(join(repoRoot, 'lib/webpush.php'), join(dir, 'lib/webpush.php'));
   return dir;
+}
+
+function isolatedTestAlarmEnv(overrides = {}) {
+  const env = { ...process.env, ...overrides };
+  if (!Object.prototype.hasOwnProperty.call(overrides, 'WEB_PUSH_ENABLED')) {
+    env.WEB_PUSH_ENABLED = 'false';
+  }
+  if (!Object.prototype.hasOwnProperty.call(overrides, 'VAPID_PUBLIC_KEY')) {
+    delete env.VAPID_PUBLIC_KEY;
+  }
+  if (!Object.prototype.hasOwnProperty.call(overrides, 'VAPID_PRIVATE_KEY')) {
+    delete env.VAPID_PRIVATE_KEY;
+  }
+  if (!Object.prototype.hasOwnProperty.call(overrides, 'WEB_PUSH_SUBSCRIPTIONS_FILE')) {
+    delete env.WEB_PUSH_SUBSCRIPTIONS_FILE;
+  }
+  return env;
 }
 
 function startNtfyMock() {
@@ -94,11 +113,17 @@ function startNtfyMock() {
   });
 }
 
-test('Testalarm sendet kein Web Push', async () => {
+test('Testalarm sendet Web Push über die bestehende Zustellschicht', async () => {
   const php = await readFile(new URL('test-alarm.php', root), 'utf8');
-  assert.doesNotMatch(php, /webpush\.php/);
-  assert.doesNotMatch(php, /delivery\.php/);
-  assert.match(php, /'webPush'\s*=>\s*false/);
+  const delivery = await readFile(new URL('lib/delivery.php', root), 'utf8');
+  assert.match(php, /lib\/delivery\.php/);
+  assert.match(php, /deliverySendWebPush\(/);
+  assert.match(php, /'Verkehr: Testalarm'/);
+  assert.match(php, /TESTALARM - Feuerwehr Oberndorf/);
+  assert.match(php, /'webPush'\s*=>\s*\$webPushSent/);
+  assert.match(delivery, /function deliverySendWebPush/);
+  assert.doesNotMatch(php, /deliverySend\(/);
+  assert.doesNotMatch(php, /webpushSendToAll\(/);
 });
 
 test('Testalarm-Button ruft den ntfy-Endpunkt einmal auf', async () => {
@@ -120,13 +145,13 @@ test('Testalarm-Button ruft den ntfy-Endpunkt einmal auf', async () => {
   assert.equal([...mainJs.matchAll(/addEventListener\('click', triggerTestAlarm\)/g)].length, 1);
 });
 
-test('test-alarm.php nutzt das gemeinsame ntfy-Topic und kein Web-Push-Modul', async () => {
+test('test-alarm.php nutzt das gemeinsame ntfy-Topic und die Web-Push-Zustellschicht', async () => {
   const php = await readFile(new URL('test-alarm.php', root), 'utf8');
   assert.match(php, /ntfyConfiguredTopic\(\)/);
   assert.match(php, /ntfySend\(/);
   assert.match(php, /lib\/ntfy\.php/);
-  assert.doesNotMatch(php, /webpush\.php/);
-  assert.doesNotMatch(php, /delivery\.php/);
+  assert.match(php, /lib\/delivery\.php/);
+  assert.match(php, /deliverySendWebPush\(/);
   assert.match(php, /REQUEST_METHOD/);
   assert.match(php, /POST/);
   assert.match(php, /test-alarm-global/);
@@ -160,7 +185,7 @@ test('ohne TEST_ALARM_SECRET sendet der Endpunkt kein ntfy', async () => {
   const docRoot = createIsolatedDocRoot();
   const port = await reservePort();
   const baseUrl = `http://127.0.0.1:${port}`;
-  const env = { ...process.env };
+  const env = isolatedTestAlarmEnv();
   delete env.TEST_ALARM_SECRET;
   env.NTFY_SERVER = `http://127.0.0.1:${ntfy.port}`;
   env.NTFY_TOPIC = 'testalarm-topic';
@@ -198,13 +223,12 @@ test('test-alarm.php sendet ntfy nur per POST vom gleichen Origin mit Secret', a
   const baseUrl = `http://127.0.0.1:${port}`;
   const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', docRoot], {
     stdio: 'ignore',
-    env: {
-      ...process.env,
+    env: isolatedTestAlarmEnv({
       NTFY_SERVER: `http://127.0.0.1:${ntfy.port}`,
       NTFY_TOPIC: 'testalarm-topic',
       NTFY_FALLBACK_TOPIC: 'fallback-darf-nicht-gelten',
       TEST_ALARM_SECRET,
-    },
+    }),
   });
 
   try {
@@ -279,7 +303,7 @@ test('ohne NTFY_TOPIC nutzt der Testalarm NTFY_FALLBACK_TOPIC', async () => {
   const docRoot = createIsolatedDocRoot();
   const port = await reservePort();
   const baseUrl = `http://127.0.0.1:${port}`;
-  const env = { ...process.env };
+  const env = isolatedTestAlarmEnv();
   delete env.NTFY_TOPIC;
   env.NTFY_SERVER = `http://127.0.0.1:${ntfy.port}`;
   env.NTFY_FALLBACK_TOPIC = 'fallback-topic';
@@ -300,6 +324,7 @@ test('ohne NTFY_TOPIC nutzt der Testalarm NTFY_FALLBACK_TOPIC', async () => {
       },
     });
     assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).webPush, false);
     assert.equal(ntfy.received[0].url, '/fallback-topic');
   } finally {
     php.kill();
@@ -307,4 +332,167 @@ test('ohne NTFY_TOPIC nutzt der Testalarm NTFY_FALLBACK_TOPIC', async () => {
     rmSync(docRoot, { recursive: true, force: true });
     await clearTestAlarmRateLimit();
   }
+});
+
+async function postTestAlarm(baseUrl) {
+  return await fetch(`${baseUrl}/test-alarm.php`, {
+    method: 'POST',
+    headers: {
+      Origin: baseUrl,
+      Accept: 'application/json',
+      'X-Test-Alarm-Secret': TEST_ALARM_SECRET,
+    },
+  });
+}
+
+function generateVapidKeys() {
+  return JSON.parse(execFileSync('php', ['-r', 'require "lib/webpush.php"; echo json_encode(webpushGenerateVapidKeys());'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  }));
+}
+
+function writeTestSubscription(storagePath) {
+  const script = `
+    require "lib/webpush.php";
+    $ua = openssl_pkey_new(["private_key_type" => OPENSSL_KEYTYPE_EC, "curve_name" => "prime256v1"]);
+    $details = openssl_pkey_get_details($ua);
+    $uaPub = chr(4) . webpushPadCoordinate($details["ec"]["x"]) . webpushPadCoordinate($details["ec"]["y"]);
+    echo json_encode([[
+      "endpoint" => "https://fcm.googleapis.com/fcm/send/test-alarm",
+      "keys" => [
+        "p256dh" => webpushBase64UrlEncode($uaPub),
+        "auth" => webpushBase64UrlEncode(random_bytes(16))
+      ]
+    ]]);
+  `;
+  const payload = execFileSync('php', ['-r', script], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env: { ...process.env, WEB_PUSH_SUBSCRIPTIONS_FILE: storagePath },
+  });
+  writeFileSync(storagePath, payload);
+}
+
+test('ohne konfiguriertes Web Push bleibt der ntfy-Testalarm erfolgreich', async () => {
+  await clearTestAlarmRateLimit();
+  const ntfy = await startNtfyMock();
+  const docRoot = createIsolatedDocRoot();
+  const port = await reservePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', docRoot], {
+    stdio: 'ignore',
+    env: isolatedTestAlarmEnv({
+      NTFY_SERVER: `http://127.0.0.1:${ntfy.port}`,
+      NTFY_TOPIC: 'testalarm-topic',
+      TEST_ALARM_SECRET,
+      WEB_PUSH_ENABLED: 'true',
+    }),
+  });
+
+  try {
+    await waitForServer(`${baseUrl}/test-alarm.php`, php);
+    const ok = await postTestAlarm(baseUrl);
+    assert.equal(ok.status, 200);
+    assert.deepEqual(await ok.json(), { ok: true, ntfy: true, webPush: false });
+    assert.equal(ntfy.received.length, 1);
+  } finally {
+    php.kill();
+    await ntfy.close();
+    rmSync(docRoot, { recursive: true, force: true });
+    await clearTestAlarmRateLimit();
+  }
+});
+
+test('aktiviertes Web Push ohne Subscription lässt den ntfy-Testalarm erfolgreich', async () => {
+  await clearTestAlarmRateLimit();
+  const ntfy = await startNtfyMock();
+  const docRoot = createIsolatedDocRoot();
+  const storage = join(docRoot, 'subs.json');
+  writeFileSync(storage, '[]');
+  const vapid = generateVapidKeys();
+  const port = await reservePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', docRoot], {
+    stdio: 'ignore',
+    env: isolatedTestAlarmEnv({
+      NTFY_SERVER: `http://127.0.0.1:${ntfy.port}`,
+      NTFY_TOPIC: 'testalarm-topic',
+      TEST_ALARM_SECRET,
+      WEB_PUSH_ENABLED: 'true',
+      VAPID_PUBLIC_KEY: vapid.publicKey,
+      VAPID_PRIVATE_KEY: vapid.privateKey,
+      WEB_PUSH_SUBSCRIPTIONS_FILE: storage,
+    }),
+  });
+
+  try {
+    await waitForServer(`${baseUrl}/test-alarm.php`, php);
+    const ok = await postTestAlarm(baseUrl);
+    assert.equal(ok.status, 200);
+    assert.deepEqual(await ok.json(), { ok: true, ntfy: true, webPush: false });
+    assert.equal(ntfy.received.length, 1);
+  } finally {
+    php.kill();
+    await ntfy.close();
+    rmSync(docRoot, { recursive: true, force: true });
+    await clearTestAlarmRateLimit();
+  }
+});
+
+test('aktiviertes Web Push versucht den Versand an gespeicherte Subscriptions', async () => {
+  await clearTestAlarmRateLimit();
+  const ntfy = await startNtfyMock();
+  const docRoot = createIsolatedDocRoot();
+  const storage = join(docRoot, 'subs.json');
+  writeTestSubscription(storage);
+  const vapid = generateVapidKeys();
+  const port = await reservePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const env = isolatedTestAlarmEnv({
+    NTFY_SERVER: `http://127.0.0.1:${ntfy.port}`,
+    NTFY_TOPIC: 'testalarm-topic',
+    TEST_ALARM_SECRET,
+    WEB_PUSH_ENABLED: 'true',
+    VAPID_PUBLIC_KEY: vapid.publicKey,
+    VAPID_PRIVATE_KEY: vapid.privateKey,
+    WEB_PUSH_SUBSCRIPTIONS_FILE: storage,
+  });
+  const ready = JSON.parse(execFileSync('php', ['-r', 'require "lib/webpush.php"; echo json_encode(["ready" => webpushIsReady(), "count" => webpushSubscriptionCount()]);'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env,
+  }));
+  assert.equal(ready.ready, true);
+  assert.equal(ready.count, 1);
+
+  const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', docRoot], {
+    stdio: 'ignore',
+    env,
+  });
+
+  try {
+    await waitForServer(`${baseUrl}/test-alarm.php`, php);
+    const ok = await postTestAlarm(baseUrl);
+    assert.equal(ok.status, 200);
+    const body = await ok.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.ntfy, true);
+    assert.equal(typeof body.webPush, 'boolean');
+    assert.equal(ntfy.received.length, 1);
+    // Die Test-Subscription zeigt auf einen echten Push-Host ohne gültige Zustellung.
+    // Der ntfy-Testalarm bleibt erfolgreich; Web Push gilt nur bei Annahme als gesendet.
+    assert.equal(body.webPush, false);
+  } finally {
+    php.kill();
+    await ntfy.close();
+    rmSync(docRoot, { recursive: true, force: true });
+    await clearTestAlarmRateLimit();
+  }
+});
+
+test('alert.php behält den bisherigen Versand über deliverySend', async () => {
+  const alertPhp = await readFile(new URL('alert.php', root), 'utf8');
+  assert.match(alertPhp, /deliverySend\(\$topic, \$title, \$message, \$areaName\)/);
+  assert.doesNotMatch(alertPhp, /test-alarm/);
 });

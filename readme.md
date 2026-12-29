@@ -86,7 +86,7 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen und Linien (
 - „Bestand laden“ setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `config/areas.json` zurück
 
 ### ⚙️ Erweiterte Funktionen
-- Testalarm-Button für Schulungszwecke (löst zusätzlich ntfy aus)
+- Testalarm-Button für Schulungszwecke (löst zusätzlich ntfy und optional Web Push aus)
 - Manuelle Aktualisierung
 - Konfigurierbares Refresh-Intervall
 - Speicherung von Einstellungen (localStorage)
@@ -392,8 +392,9 @@ Standardwerte zurücksetzen.
 
 Klappen Sie **Werkzeuge** auf und klicken Sie auf **"🔔 Testalarm"**, um das Alarm-System zu testen. Der Testalarm
 verwendet die aktuell eingestellten Benachrichtigungswege und sendet zusätzlich eine ntfy-Nachricht
-an das gemeinsame Topic. Dafür wird der Testalarm-Schlüssel aus der Server-Konfiguration benötigt.
-Die Leiste ist beim Laden geschlossen. Der Testalarm sendet Web Push noch nicht an die PWA.
+an das gemeinsame Topic. Ist Web Push eingerichtet und auf dem Gerät aktiviert, erreicht derselbe
+Testalarm auch die PWA. Dafür wird der Testalarm-Schlüssel aus der Server-Konfiguration benötigt.
+Die Leiste ist beim Laden geschlossen.
 
 ### Kartenansicht maximieren
 
