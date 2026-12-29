@@ -346,9 +346,15 @@ config/areas.json
   Verzeichnis nur lesbar, bleibt eine vorhandene Liste trotzdem lesbar.
   Nach einem Wechsel des VAPID-Schlüssels gilt eine bestehende Browser-Anmeldung als
   veraltet. Beim erneuten Aktivieren wird der bisherige Endpunkt auf dem Server entfernt.
-- Der Testalarm sendet auf diesem Stand nur die lokale Alarmierung im geöffneten Dashboard.
-  Web Push erreicht die PWA bei Alarmen aus `alert.php`. Ein späterer Testalarm-Endpunkt
-  muss `deliverySend` bzw. den Web-Push-Versand eigens anbinden.
+- Testalarm: `js/main.js` ruft `POST test-alarm.php` auf. Der Endpunkt sendet über
+  `lib/ntfy.php` an dasselbe Topic mit Priorität `high` und Titel `Verkehr: Testalarm`.
+  Er ist per HTTP erreichbar, nur POST, nur gleicher Origin, und verlangt
+  `TEST_ALARM_SECRET` aus der Server-`.env` im Header `X-Test-Alarm-Secret`.
+  Das Geheimnis ist kein Client-Default. Fehlt es auf dem Server, sendet der Endpunkt
+  kein ntfy. Zusätzlich gelten Rate-Limits pro Client und serverweit.
+  Der Testalarm sendet kein Web Push. Verkehrswarnungen aus `alert.php` können die PWA
+  über Web Push erreichen. Eine spätere Anbindung des Testalarms muss den Web-Push-Versand
+  eigens aufrufen.
 
 ### Alarm-Trigger
 
@@ -374,7 +380,8 @@ config/areas.json
 
 Ton und visueller Alarm laufen nur nach der ersten Nutzer-Interaktion (Autoplay-Regel) und
 werden über `appState.isAlarmPlaying` gegen Überlagerung geschützt. Der Testalarm verwendet
-ebenfalls die konfigurierten Benachrichtigungswege.
+ebenfalls die konfigurierten Benachrichtigungswege und sendet zusätzlich `POST test-alarm.php`
+für die ntfy-Nachricht.
 
 Die Notification API wird nur genutzt, wenn der Browser sie unterstützt: `isNotificationSupported()`
 prüft `window.Notification`, bevor eine Berechtigung angefragt oder eine Benachrichtigung erzeugt
