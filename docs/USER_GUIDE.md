@@ -22,8 +22,7 @@ Eine Anleitung zur Verwendung des Verkehrsdashboards für Feuerwehr Oberndorf.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ Verkehrsansicht ●                                                            │
-│ ▸ Werkzeuge  (standardmäßig eingeklappt)                                     │
+│ Verkehrsansicht ● ⚙️  (Werkzeuge; standardmäßig eingeklappt)               │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │  🔴 A3 RettZufahrt (3)  🟠 St 2312 (2)  🟡 Bischbrunn (1)                 │
 │  ─────────────────────────────────────────────────────────────────────────  │
@@ -35,7 +34,7 @@ Eine Anleitung zur Verwendung des Verkehrsdashboards für Feuerwehr Oberndorf.
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Die Aktionsleiste (Karten-Editor, Testalarm, Aktualisieren, Dark Mode, Warnungen, Karte vergrößern, Abschnittslinien, Auto-Refresh) sowie **Aktueller Stand** und **Nächste Aktualisierung** liegen unter **Werkzeuge**. Sie ist beim Laden geschlossen, damit mehr Ereignisse sichtbar sind. Ein Klick auf **Werkzeuge** klappt die Leiste auf, ein weiterer Klick wieder zu. Der Zustand wird nicht gespeichert.
+Die Aktionsleiste (Karten-Editor, Testalarm, Aktualisieren, Dark Mode, Warnungen, Karte vergrößern, Abschnittslinien, Auto-Refresh) sowie **Aktueller Stand** und **Nächste Aktualisierung** liegen im **Werkzeuge**-Menü, das über das ⚙️-Zahnradsymbol direkt neben dem Statuspunkt gesteuert wird. Es ist beim Laden geschlossen, damit mehr Ereignisse sichtbar sind. Ein Klick auf das **Zahnradsymbol** klappt die Leiste auf, ein weiterer Klick wieder zu. Der Zustand wird nicht gespeichert.
 
 Neben der Überschrift bleibt ein kleiner Statuspunkt dauerhaft sichtbar:
 - **Grün:** Die automatische Aktualisierung läuft plangerecht und die letzte Abfrage war erfolgreich.
@@ -72,7 +71,7 @@ Der Zeitstempel „Aktueller Stand“ und der Countdown zeigen die Aktualisierun
 Der Ladehinweis erscheint nur beim ersten Laden oder bei einem Fehler.
 
 **Manuell aktualisieren:**
-- Klappen Sie **Werkzeuge** auf und klicken Sie auf "↻ Aktualisieren"
+- Öffnen Sie das **⚙️**-Symbol und klicken Sie auf "↻ Aktualisieren"
 - Der Button zeigt kurz „Lädt...“; die Seite wird dabei nicht neu aufgebaut
 
 ### 3. Kategorie wählen
@@ -99,7 +98,7 @@ Jeder Bereich beginnt mit dem Bereichsnamen. Liegen dort Meldungen außer Unfäl
 **Zweck:** Alarm-System für Schulungen testen.
 
 **Verwendung:**
-1. Klappen Sie **Werkzeuge** auf und klicken Sie auf "🔔 Testalarm"
+1. Öffnen Sie das **⚙️**-Symbol und klicken Sie auf "🔔 Testalarm"
 2. Der Alarm wird ausgeführt:
    - Akustisch (3x Beep)
    - Visuell (roter Bildschirm)
@@ -113,14 +112,14 @@ Diesen Wert setzt der Betrieb auf dem Server; er steht nicht in der App.
 Der Schlüssel wird erst nach einem erfolgreichen Versand lokal gespeichert.
 Ein falscher oder nicht sendbarer Schlüssel wird verworfen und beim nächsten Klick erneut abgefragt.
 Während ein Testalarm läuft, bleibt der Button gesperrt, damit ein zweiter Klick den gespeicherten Schlüssel nicht überschreibt.
-Für die PWA-Benachrichtigung muss Web Push unter **Werkzeuge → ⚙️ Warnungen** auf **jedem** Gerät aktiviert sein. Das Öffnen der PWA allein reicht nicht. Die Desktop-Benachrichtigung des Testalarms erscheint nur auf dem auslösenden Gerät und ist kein Web Push.
+Für die PWA-Benachrichtigung muss Web Push unter ⚙️-Werkzeuge → **Warnungen** auf **jedem** Gerät aktiviert sein. Das Öffnen der PWA allein reicht nicht. Die Desktop-Benachrichtigung des Testalarms erscheint nur auf dem auslösenden Gerät und ist kein Web Push.
 
 ### 📱 Karte vergrößern
 
 **Zweck:** Fullscreen-Kartenansicht für Monitore.
 
 **Verwendung:**
-1. Klappen Sie **Werkzeuge** auf und klicken Sie auf "📱 Karte vergrößern"
+1. Öffnen Sie das **⚙️**-Symbol und klicken Sie auf "📱 Karte vergrößern"
 2. Karte füllt den gesamten Bildschirm
 3. Drücken Sie ESC oder klicken Sie auf "🏠 Karte verkleinern"
 
@@ -130,7 +129,7 @@ Für die PWA-Benachrichtigung muss Web Push unter **Werkzeuge → ⚙️ Warnung
 
 **Verwendung:**
 1. Die Abschnittslinien sind beim Laden standardmäßig ausgeblendet.
-2. Klappen Sie **Werkzeuge** auf und klicken Sie auf **„🛣️ Abschnittslinien“**, um sie einzublenden.
+2. Öffnen Sie das **⚙️**-Symbol und klicken Sie auf **„🛣️ Abschnittslinien“**, um sie einzublenden.
 3. Ein erneuter Klick blendet sie wieder aus; die aktive Schaltfläche ist orange hinterlegt.
 
 ### 🌙 Dark Mode
@@ -138,7 +137,7 @@ Für die PWA-Benachrichtigung muss Web Push unter **Werkzeuge → ⚙️ Warnung
 **Zweck:** Augenfreundliches Design für Nacht-Einsätze.
 
 **Verwendung:**
-1. Klappen Sie **Werkzeuge** auf und klicken Sie auf "🌙 Dark Mode"
+1. Öffnen Sie das **⚙️**-Symbol und klicken Sie auf "🌙 Dark Mode"
 2. Theme wechselt zwischen Hell/Dunkel
 3. Einstellung wird gespeichert (localStorage)
 
@@ -156,7 +155,7 @@ Die Grundkarte wird im Dark Mode über einen CSS-Filter auf den OpenStreetMap-Ka
 - 300s - Minimal (Energie sparen)
 
 **Verwendung:**
-1. Klappen Sie **Werkzeuge** auf und wählen Sie unter **„Automatische Aktualisierung“** das gewünschte Intervall
+1. Tippen Sie auf das **⚙️**-Symbol und wählen Sie unter **„Automatische Aktualisierung“** das gewünschte Intervall
 2. Die Änderung wird gespeichert und sofort ohne Seitenreload angewendet
 
 Jede automatische Aktualisierung ersetzt die Daten an Ort und Stelle. Scrollposition,
@@ -164,7 +163,7 @@ aufgeklappte Listenabschnitte und Kartenmarker bleiben erhalten. Das Ladebanner 
 dabei nicht erneut.
 
 Bei einer langsamen Verbindung (`slow-2g`) wird automatisch auf mindestens 60 Sekunden gedrosselt.
-Das aktuell effektive Intervall ist nach dem Aufklappen von **Werkzeuge** im Countdown sichtbar.
+Das aktuell effektive Intervall ist nach dem Öffnen der ⚙️-Werkzeuge im Countdown sichtbar.
 Der Statuspunkt neben der Überschrift zeigt unabhängig davon, ob die automatische Aktualisierung gerade läuft.
 
 ### ⚙️ Warnungen
@@ -173,7 +172,7 @@ Der Statuspunkt neben der Überschrift zeigt unabhängig davon, ob die automatis
 für eine GitHub-Änderung bearbeiten und einstellen, **wie** das Dashboard Sie informiert.
 
 **Verwendung:**
-1. Klappen Sie **Werkzeuge** auf und klicken Sie auf **"⚙️ Warnungen"**
+1. Öffnen Sie das **⚙️**-Symbol und klicken Sie auf **"⚙️ Warnungen"**
 2. Die **Warnmatrix** zeigt die serverseitigen Regeln und lässt sich bearbeiten, damit Sie die
    Konfiguration kopieren und auf GitHub in `config/areas.json` einfügen können. Die Bearbeitung
    ändert den laufenden Betrieb nicht. Lokale Alarme, ntfy und Web Push bleiben bei der
@@ -208,7 +207,7 @@ Wetterwarnungen und Glatteis werden weiterhin nicht per ntfy verschickt. ntfy bl
 ### 📲 Web Push auf diesem Gerät
 
 Zusätzlich zu ntfy kann das Dashboard Web-Push-Nachrichten empfangen, ohne die ntfy-App.
-Die Anmeldung startet **nicht** automatisch: unter **Werkzeuge → ⚙️ Warnungen** auf
+Die Anmeldung startet **nicht** automatisch: unter ⚙️-Werkzeuge → **Warnungen** auf
 **„Web Push aktivieren“** tippen und die Browser-Berechtigung erteilen. Mit
 **„Web Push deaktivieren“** melden Sie das Gerät wieder ab.
 
@@ -328,7 +327,7 @@ Die linke Navigationsleiste für die Meldungen wurde kompakter gestaltet:
 
 Damit passen nun mehr Meldungen in den sichtbaren Bereich, besonders auf kleineren Bildschirmen.
 
-Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmäßig eingeklappt. So bleibt der obere Bereich der linken Navigation frei für Ereignisse; die Schaltflächen sowie der aktuelle Stand und der Countdown erscheinen erst nach dem Aufklappen. Der Statuspunkt neben der Überschrift bleibt dabei sichtbar.
+Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** (⚙️-Symbol) standardmäßig eingeklappt. So bleibt der obere Bereich der linken Navigation frei für Ereignisse; die Schaltflächen sowie der aktuelle Stand und der Countdown erscheinen erst nach dem Aufklappen. Der Statuspunkt neben der Überschrift bleibt dabei sichtbar.
 
 ### Marker-Interaktion
 
@@ -358,7 +357,7 @@ Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmä�
 
 - **Standard & Dark Mode:** direkte OpenStreetMap-Kacheln (`tile.openstreetmap.org`), im Dark Mode per CSS-Filter abgedunkelt
 - **Kein API-Key:** Die Karte verwendet keinen Schlüssel und keinen kostenpflichtigen Kartenanbieter; `tile.php` bleibt nur als optionaler Proxy für eigene Zwecke bestehen
-- **Abschnittslinien:** Standardmäßig ausgeblendet; nach dem Aufklappen von **Werkzeuge** blendet die Schaltfläche **„🛣️ Abschnittslinien“** sie ein oder aus
+- **Abschnittslinien:** Standardmäßig ausgeblendet; nach dem Öffnen der ⚙️-Werkzeuge blendet die Schaltfläche **„🛣️ Abschnittslinien“** sie ein oder aus
 
 ---
 
@@ -421,7 +420,7 @@ Aktuelle Quelle für `areas`: `config/areas.json` (Feld `warnings` pro Eintrag).
 
 ### Einstellungen ändern
 
-Am einfachsten über die Oberfläche: zuerst **Werkzeuge** aufklappen, dann **„⚙️ Warnungen“** bzw. das Refresh-Intervall-Dropdown.
+Am einfachsten über die Oberfläche: zuerst das **⚙️**-Symbol antippen, dann **„⚙️ Warnungen“** bzw. das Refresh-Intervall-Dropdown.
 Alternativ in der Browser-Konsole (F12):
 
 ```javascript
