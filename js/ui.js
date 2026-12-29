@@ -112,8 +112,8 @@ function buildAlertContent(d) {
   return `
     <div class="report-title">${iconHtml}${escapeHtml(typeText)}${thumbsUp}</div>
     <div class="report-grid">
-      <span>Ort & Ausrichtung:</span> <strong>${locationLine}</strong>
-      <span>Zeitstempel:</span> <strong>${formatDate(d.pubMillis)}</strong>
+      <span>Ort:</span> <strong>${locationLine}</strong>
+      <span>Zeit:</span> <strong>${formatDate(d.pubMillis)}</strong>
       <span>Info:</span> <strong>${infoLine}</strong>
     </div>
   `;
@@ -130,8 +130,8 @@ function buildJamContent(d) {
   return `
     <div class="report-title"><img src="${iconFile}" alt="${escapeHtml(titleText)}" style="height:1.2em; margin-right:6px;">${escapeHtml(titleText)}</div>
     <div class="report-grid">
-      <span>Ort & Ausrichtung:</span> <strong>${locationLine}</strong>
-      <span>Zeitstempel:</span> <strong>${formatDate(d.pubMillis)}</strong>
+      <span>Ort:</span> <strong>${locationLine}</strong>
+      <span>Zeit:</span> <strong>${formatDate(d.pubMillis)}</strong>
       <span>Info:</span> <strong>${infoLine}</strong>
     </div>
   `;
