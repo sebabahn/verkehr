@@ -13,7 +13,8 @@ test('alert.php ist CLI-only und bindet alle Module', () => {
   assert.match(alertPhp, /http_response_code\(403\)/);
   assert.match(alertPhp, /lib\/areas\.php/);
   assert.match(alertPhp, /lib\/state\.php/);
-  assert.match(alertPhp, /lib\/ntfy\.php/);
+  assert.match(alertPhp, /lib\/delivery\.php/);
+  assert.match(alertPhp, /deliverySend\(/);
   assert.match(alertPhp, /Waze-JSON-Proxy\/1\.3/);
 });
 
