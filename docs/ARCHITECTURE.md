@@ -236,11 +236,12 @@ function isValidRing(coords) {
 
 ### Warnparameter (UI)
 
-Die Warnparameter werden über den Button **„⚙️ Warnungen“** (`#warning-settings`) in der
-standardmäßig eingeklappten Leiste **Werkzeuge** (`details.header-tools`) im
-Modal `#settings-modal` als **Warnmatrix** (Tabelle mit Bereichszeilen und Auslöser-Spalten)
-eingestellt und in `localStorage` unter dem Key `warningSettings` gespeichert. Verwaltet werden sie
-in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
+Die **Warnregeln pro Bereich** liegen in `config/areas.json` (Feld `notifications` je Area) und sind
+die Source of Truth für Dashboard **und** server-seitigen Push (`alert.php`). Über **„⚙️ Warnungen“**
+zeigt der Dialog die Matrix nur noch als **Viewer**; Änderungen erfolgen per Git/PR in der JSON.
+Nur die **Benachrichtigungs-Methoden** (sound/visual/popup/desktop) bleiben lokal unter
+`warningNotificationMethods` in `localStorage`. Verwaltet wird das in `js/settings.js`, UI in
+`js/settings-ui.js`.
 
 ```javascript
 {
@@ -288,8 +289,8 @@ in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
   Reihenfolge in `rawCategories`. Gibt es nur eine Gegenrichtungs-Linie in Reichweite, wird sie als
   Fallback weiter verwendet, damit Bereiche ohne eigene Gegenrichtungs-Linie (z. B.
   Weibersbrunn–Rohrbrunn) weiter alarmieren.
-- `getWarningSettings()` / `saveWarningSettings()` / `resetWarningSettings()` kapseln den
-  `localStorage`-Zugriff fehlertolerant.
+- `getWarningSettings()` liest Bereichsregeln aus `config/areas.json` (via `loadAreasConfig()`);
+  `saveWarningSettings()` / `resetWarningSettings()` betreffen nur noch die Methoden.
 - `isWeatherAlert(item)` erkennt Wetterwarnungen: `type === 'HAZARD'` und `subtype` beginnt mit
   `HAZARD_WEATHER` oder ist `HAZARD_ON_ROAD_ICE`.
 - `serializeWarningSettings(settings)` liefert die normalisierten Warnparameter pro Bereich
@@ -300,6 +301,23 @@ in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
   `document.execCommand('copy')`. Die Export-Sektion im Dialog kopiert die aktuelle Formularauswahl
   und zeigt Erfolg/Fehler über `#settings-export-status`; es gibt keine Server-Speicherung und keine
   Anmeldung.
+
+### Push-Benachrichtigungen (ntfy)
+
+```
+config/areas.json
+    ├─► js/data.js (loadAreasConfig) → Dashboard
+    └─► lib/areas.php → alert.php (CLI, cron)
+            ├─► lib/geometry.php + lib/alert-assign.php (Zuordnung wie Client)
+            ├─► lib/state.php (gesehene IDs, flock + JSON in sys_get_temp_dir)
+            └─► lib/ntfy.php + lib/topics.php (Topic-Slug pro Bereich)
+                    └─► ntfy.sh / self-hosted → Smartphone (auch ohne offenen Tab)
+```
+
+- `alert.php` ist **nur per CLI** ausführbar; HTTP-Aufrufe erhalten **403**.
+- Topics: `lib/topics.php` leitet aus dem Bereichsnamen einen Slug `verkehr-…` ab (Umlaute
+  transliteriert). Fallback: `NTFY_FALLBACK_TOPIC` aus `.env`.
+- Waze-Feed: dieselbe `WAZE_API_URL` und derselbe `User-Agent` wie `proxy.php`.
 
 ### Alarm-Trigger
 
