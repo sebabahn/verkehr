@@ -649,7 +649,9 @@ php -r 'require "lib/webpush.php"; $k = webpushGenerateVapidKeys(); echo "VAPID_
    der Testalarm kein ntfy. Den Wert nicht committen und nicht in den Client schreiben.
    Beim ersten Testalarm fragt das Dashboard nach dem Schlüssel und speichert ihn nur lokal
    auf dem Gerät. Origin-Prüfung und Rate-Limit bleiben zusätzlich aktiv.
-   Der Testalarm sendet kein Web Push.
+   Ist Web Push mit `WEB_PUSH_ENABLED=true` und gültigen VAPID-Schlüsseln eingerichtet,
+   sendet derselbe erfolgreiche Testalarm zusätzlich an gespeicherte PWA-Subscriptions.
+   Fehlt diese Konfiguration, bleibt der ntfy-Testalarm erfolgreich.
 
 Web Push braucht HTTPS (localhost ausgenommen) und einen registrierten Service Worker.
 `push-subscribe.php` muss per HTTP erreichbar sein; `alert.php` bleibt CLI-only.

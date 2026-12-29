@@ -27,7 +27,7 @@ Dokumentation der API-Endpunkte und Integrationen für das Verkehrsdashboard.
 | `/proxy.php` | GET | Waze Traffic Data | kein |
 | `/tile.php` | GET | OpenStreetMap Tiles | kein |
 | `/push-subscribe.php` | GET, POST | Web-Push-Status und Subscriptions | kein |
-| `/test-alarm.php` | POST | Testalarm per ntfy | Origin plus `TEST_ALARM_SECRET` |
+| `/test-alarm.php` | POST | Testalarm per ntfy und optional Web Push | Origin plus `TEST_ALARM_SECRET` |
 | `/sw.js` | GET | Service Worker | kein |
 | `/manifest.json` | GET | PWA Manifest | kein |
 
@@ -282,6 +282,10 @@ POST /test-alarm.php
 
 Sendet eine ntfy-Nachricht an das gemeinsame Topic (`NTFY_TOPIC`, sonst `NTFY_FALLBACK_TOPIC`,
 sonst `feuerwehr-oberndorf-verkehr`) mit Priorität `high` und dem Titel `Verkehr: Testalarm`.
+Nach erfolgreichem ntfy-Versand sendet der Endpunkt denselben Testalarm zusätzlich per
+Web Push an gespeicherte Subscriptions, wenn `WEB_PUSH_ENABLED` aktiv ist und gültige
+VAPID-Schlüssel vorliegen. Fehlt die Web-Push-Konfiguration, bleibt der ntfy-Testalarm
+erfolgreich und die Antwort setzt `"webPush": false`.
 Der Aufruf muss vom Dashboard-Origin kommen und den Header `X-Test-Alarm-Secret` mit dem
 Wert aus `TEST_ALARM_SECRET` tragen. Alternativ gilt `Authorization: Bearer …`.
 Andere Methoden liefern 405, fremde Origins oder ein falsches Geheimnis 403.
@@ -290,8 +294,8 @@ und sendet kein ntfy. Pro Client gelten 5 erfolgreiche Aufrufe in 60 Sekunden, s
 Das Geheimnis steht nur in der Server-`.env`, nicht im Client-Code.
 Das Dashboard speichert den eingegebenen Schlüssel erst nach einer erfolgreichen Antwort.
 
-Der Testalarm sendet nur ntfy. Die Antwort enthält deshalb `"webPush": false`.
-Web Push für Verkehrswarnungen läuft über `alert.php` und `push-subscribe.php`.
+`"webPush": true` gilt nur, wenn mindestens eine gespeicherte Subscription den Push
+angenommen hat. Verkehrswarnungen laufen weiter über `alert.php`.
 
 ### Request Beispiel
 
@@ -308,9 +312,12 @@ curl -X POST "https://verkehr.example.com/test-alarm.php" \
 {
   "ok": true,
   "ntfy": true,
-  "webPush": false
+  "webPush": true
 }
 ```
+
+Ohne Web-Push-Konfiguration oder ohne erfolgreiche Zustellung an eine Subscription
+ist `"webPush"` `false`. Der ntfy-Testalarm bleibt davon unberührt.
 
 ---
 

@@ -105,6 +105,7 @@ Jeder Bereich beginnt mit dem Bereichsnamen. Liegen dort Meldungen außer Unfäl
    - Visuell (roter Bildschirm)
    - Desktop-Benachrichtigung
    - ntfy-Nachricht `Verkehr: Testalarm` an das gemeinsame Topic (`NTFY_TOPIC`, sonst `NTFY_FALLBACK_TOPIC`, sonst `feuerwehr-oberndorf-verkehr`)
+   - Web-Push-Nachricht an dieses Gerät, wenn Web Push serverseitig eingerichtet und auf dem Gerät aktiviert ist
 
 **Wichtig:** Browser-Berechtigung erforderlich! Die ntfy-App muss das gemeinsame Topic abonniert haben.
 Für die ntfy-Nachricht fragt das Dashboard beim ersten Mal nach dem Testalarm-Schlüssel.
@@ -112,7 +113,7 @@ Diesen Wert setzt der Betrieb auf dem Server; er steht nicht in der App.
 Der Schlüssel wird erst nach einem erfolgreichen Versand lokal gespeichert.
 Ein falscher oder nicht sendbarer Schlüssel wird verworfen und beim nächsten Klick erneut abgefragt.
 Während ein Testalarm läuft, bleibt der Button gesperrt, damit ein zweiter Klick den gespeicherten Schlüssel nicht überschreibt.
-Der Testalarm sendet Web Push noch nicht an die PWA.
+Für die PWA-Benachrichtigung muss Web Push unter **Werkzeuge → ⚙️ Warnungen** aktiviert sein.
 
 ### 📱 Karte vergrößern
 
@@ -197,7 +198,8 @@ gesetzt, lautet der Default `feuerwehr-oberndorf-verkehr`. Fragen Sie den genaue
 Person nach, die den Server betreibt. Bereichs-Topics `verkehr-…` erhalten keine Warnungen mehr.
 Der Bereich steht im Titel der Nachricht (`Verkehr: …`). Der Server pollt `alert.php` per Cron
 und sendet bei neuen, passenden Meldungen an dieses Topic. Der **Testalarm** sendet zusätzlich
-sofort eine ntfy-Nachricht an dasselbe Topic, wenn der Testalarm-Schlüssel eingegeben wurde.
+sofort eine ntfy-Nachricht an dasselbe Topic und, sofern eingerichtet, einen Web Push
+an angemeldete Geräte, wenn der Testalarm-Schlüssel eingegeben wurde.
 Wetterwarnungen und Glatteis werden weiterhin nicht per ntfy verschickt. ntfy bleibt der Standardkanal.
 
 ### 📲 Web Push auf diesem Gerät
@@ -215,7 +217,8 @@ Plattformhinweise:
   Home-Screen-PWA. Ohne Installation auf dem Home-Bildschirm kommt keine Web-Push-Nachricht an.
 - Ist Web Push auf dem Server nicht eingerichtet, bleibt ntfy unverändert nutzbar.
 - Wechselt der Betrieb den Serverschlüssel, zeigt der Dialog die erneute Aktivierung an.
-- Der Testalarm sendet Web Push noch nicht an die PWA.
+- Der Testalarm sendet denselben Hinweis zusätzlich per Web Push, wenn der Kanal
+  serverseitig eingerichtet und auf diesem Gerät aktiviert ist.
 
 ### 📋 Warnregeln exportieren
 
@@ -285,8 +288,8 @@ localStorage.removeItem('warningSettings');
 ```
 
 Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachrichtigungswege
-und sendet zusätzlich eine ntfy-Nachricht an das gemeinsame Topic, sofern der Testalarm-Schlüssel
-bekannt ist.
+und sendet zusätzlich eine ntfy-Nachricht an das gemeinsame Topic sowie, sofern eingerichtet,
+einen Web Push an die PWA, wenn der Testalarm-Schlüssel bekannt ist.
 
 ---
 

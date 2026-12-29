@@ -1,11 +1,13 @@
 <?php
-// test-alarm.php – sendet den Testalarm per ntfy an das gemeinsame Topic.
-// Web Push wird hier nicht gesendet. Verkehrswarnungen nutzen dafür alert.php.
+// test-alarm.php – sendet den Testalarm per ntfy an das gemeinsame Topic
+// und optional zusätzlich per Web Push an gespeicherte PWA-Subscriptions.
+// Verkehrswarnungen nutzen dafür alert.php.
 
 declare(strict_types=1);
 
 require_once __DIR__ . '/rate-limit.php';
 require_once __DIR__ . '/lib/ntfy.php';
+require_once __DIR__ . '/lib/delivery.php';
 
 const TEST_ALARM_RATE_LIMIT_MAX = 5;
 const TEST_ALARM_GLOBAL_RATE_LIMIT_MAX = 10;
@@ -187,8 +189,15 @@ if (!$sent) {
     ]);
 }
 
+// Web Push läuft über die bestehende Zustellschicht. Ist der Kanal aus oder
+// fehlen VAPID-Schlüssel, bleibt der ntfy-Testalarm erfolgreich.
+$webPushSent = deliverySendWebPush(
+    'Verkehr: Testalarm',
+    'TESTALARM - Feuerwehr Oberndorf'
+) > 0;
+
 testAlarmJson(200, [
     'ok' => true,
     'ntfy' => true,
-    'webPush' => false,
+    'webPush' => $webPushSent,
 ]);
