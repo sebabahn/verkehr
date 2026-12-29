@@ -609,8 +609,20 @@ AMweb bindet die Verkehrsansicht als iframe ein. `X-Frame-Options: DENY` oder `S
 
 1. In `.env` (siehe `.env.example`) setzen: `WAZE_API_URL`, optional `NTFY_SERVER`,
    `NTFY_FALLBACK_TOPIC`.
-2. CLI testen: `php alert.php` (beendet mit Exit-Code 0; ohne `WAZE_API_URL` Exit 1).
-3. Cron (typisch Shared Hosting, 1-Minuten-Takt):
+2. Optional Web Push: `WEB_PUSH_ENABLED=true` und ein VAPID-Schlüsselpaar setzen.
+   Schlüssel erzeugen (Ausgabe nur in die lokale `.env`, nicht committen):
+
+```bash
+php -r 'require "lib/webpush.php"; $k = webpushGenerateVapidKeys(); echo "VAPID_PUBLIC_KEY={$k["publicKey"]}\nVAPID_PRIVATE_KEY={$k["privateKey"]}\n";'
+```
+
+   `VAPID_SUBJECT` als `mailto:`- oder `https:`-Kontakt setzen. Fehlen die Schlüssel oder ist
+   `WEB_PUSH_ENABLED` aus, überspringt `alert.php` Web Push und sendet weiter per ntfy.
+   Subscriptions liegen standardmäßig unter
+   `sys_get_temp_dir()/verkehr_webpush_subscriptions.json`. Für einen persistenten Ort
+   `WEB_PUSH_SUBSCRIPTIONS_FILE` auf eine Datei **außerhalb** des Webroots setzen.
+3. CLI testen: `php alert.php` (beendet mit Exit-Code 0; ohne `WAZE_API_URL` Exit 1).
+4. Cron (typisch Shared Hosting, 1-Minuten-Takt):
 
 ```cron
 * * * * * cd /pfad/zum/verkehr && /usr/bin/php alert.php >> /var/log/verkehr-alert.log 2>&1
@@ -618,9 +630,12 @@ AMweb bindet die Verkehrsansicht als iframe ein. `X-Frame-Options: DENY` oder `S
 
 `alert.php` darf **nicht** öffentlich per HTTP erreichbar sein (liefert sonst 403).
 
-4. Bereits gemeldete Alarm-IDs werden unter
+5. Bereits gemeldete Alarm-IDs werden unter
    `sys_get_temp_dir()/verkehr_alert_seen_ids.json` gespeichert (analog zum Rate-Limiting),
    nicht im Webroot. Der Pfad liegt serverabhängig z. B. unter `/tmp/…`.
+
+Web Push braucht HTTPS (localhost ausgenommen) und einen registrierten Service Worker.
+`push-subscribe.php` muss per HTTP erreichbar sein; `alert.php` bleibt CLI-only.
 
 ---
 

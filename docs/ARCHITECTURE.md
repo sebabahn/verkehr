@@ -65,6 +65,7 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 | `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification`, zentraler `escapeHtml`-Helper (XSS-Schutz) | data, geometry, locale, settings |
 | `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage, Export | - |
 | `settings-ui.js` | `js/settings-ui.js` | Einstellungsdialog inkl. Zwischenablage-Export | settings, data, locale |
+| `push-manager.js` | `js/push-manager.js` | Web-Push-Anmeldung nach Permission-Prompt, Abmelden in den Einstellungen | Service Worker, Notification API |
 | `data.js` | `js/data.js` | WKT-Polygone, Übersetzungen | geometry |
 | `geometry.js` | `js/geometry.js` | Turf.js Helpers | Turf.js |
 | `locale.js` | `js/locale.js` | i18n, Date Formatting | Intl API |
@@ -302,7 +303,7 @@ Nur die **Benachrichtigungs-Methoden** (sound/visual/popup/desktop) bleiben loka
   und zeigt Erfolg/Fehler über `#settings-export-status`; es gibt keine Server-Speicherung und keine
   Anmeldung.
 
-### Push-Benachrichtigungen (ntfy)
+### Push-Benachrichtigungen (ntfy und Web Push)
 
 ```
 config/areas.json
@@ -310,14 +311,22 @@ config/areas.json
     └─► lib/areas.php → alert.php (CLI, cron)
             ├─► lib/geometry.php + lib/alert-assign.php (Zuordnung wie Client)
             ├─► lib/state.php (gesehene IDs, flock + JSON in sys_get_temp_dir)
-            └─► lib/ntfy.php + lib/topics.php (Topic-Slug pro Bereich)
-                    └─► ntfy.sh / self-hosted → Smartphone (auch ohne offenen Tab)
+            └─► lib/delivery.php
+                    ├─► lib/ntfy.php + lib/topics.php → ntfy.sh / self-hosted
+                    └─► lib/webpush.php (VAPID) → Browser-Push-Dienst → sw.js
 ```
 
 - `alert.php` ist **nur per CLI** ausführbar; HTTP-Aufrufe erhalten **403**.
 - Topics: `lib/topics.php` leitet aus dem Bereichsnamen einen Slug `verkehr-…` ab (Umlaute
   transliteriert). Fallback: `NTFY_FALLBACK_TOPIC` aus `.env`.
 - Waze-Feed: dieselbe `WAZE_API_URL` und derselbe `User-Agent` wie `proxy.php`.
+- ntfy bleibt der Standardkanal. Web Push ist zusätzlich über `WEB_PUSH_ENABLED` und ein
+  VAPID-Schlüsselpaar konfigurierbar. Fehlen die Schlüssel, wird Web Push übersprungen;
+  der ntfy-Versand läuft weiter.
+- Die Verschlüsselung (RFC 8291 / RFC 8188) und VAPID (RFC 8292) nutzen die vorhandene
+  PHP-OpenSSL-Erweiterung, ohne zusätzliche Composer-Bibliothek.
+- Clients melden sich über `push-subscribe.php` an, erst nach explizitem Permission-Prompt.
+  `sw.js` zeigt eingehende Pushes mit `showNotification` an, auch wenn kein Tab offen ist.
 
 ### Alarm-Trigger
 

@@ -185,6 +185,22 @@ Bereichsregeln kommen aus `config/areas.json`.
 Für Benachrichtigungen **ohne offenes Dashboard** abonnieren Sie in der ntfy-App das Topic Ihres
 Bereichs (Slug `verkehr-…`, abgeleitet aus dem Bereichsnamen, z. B. `verkehr-st2312-oberndorf`).
 Der Server pollt `alert.php` per Cron und sendet bei neuen, passenden Meldungen an dieses Topic.
+ntfy bleibt der Standardkanal.
+
+### 📲 Web Push auf diesem Gerät
+
+Zusätzlich zu ntfy kann das Dashboard Web-Push-Nachrichten empfangen, ohne die ntfy-App.
+Die Anmeldung startet **nicht** automatisch: unter **Werkzeuge → ⚙️ Warnungen** auf
+**„Web Push aktivieren“** tippen und die Browser-Berechtigung erteilen. Mit
+**„Web Push deaktivieren“** melden Sie das Gerät wieder ab.
+
+Plattformhinweise:
+
+- **Android:** Web Push funktioniert ohne Installation der PWA, sofern die
+  System-Benachrichtigungen für den Browser erlaubt sind.
+- **iOS:** Web Push ist erst ab iOS 16.4 möglich und nur für die installierte
+  Home-Screen-PWA. Ohne Installation auf dem Home-Bildschirm kommt keine Web-Push-Nachricht an.
+- Ist Web Push auf dem Server nicht eingerichtet, bleibt ntfy unverändert nutzbar.
 
 ### 📋 Warnregeln exportieren
 
