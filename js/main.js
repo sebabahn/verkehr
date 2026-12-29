@@ -734,6 +734,18 @@ function setupVisibilityAwareRefresh() {
 }
 
 // Button-Setup
+function setupToolsToggle() {
+  const toggleBtn = document.getElementById('tools-toggle');
+  const toolsPanel = document.getElementById('header-tools');
+  if (!toggleBtn || !toolsPanel) return;
+
+  toggleBtn.addEventListener('click', () => {
+    const isOpen = !toolsPanel.hidden;
+    toolsPanel.hidden = isOpen;
+    toggleBtn.setAttribute('aria-expanded', String(!isOpen));
+  });
+}
+
 function setupManualRefresh() {
   const btn = document.getElementById('manual-refresh');
   if (!btn) return;
@@ -900,6 +912,7 @@ async function initApp() {
   updateRefreshStatus();
   refreshData();
   startCountdown();
+  setupToolsToggle();
   setupManualRefresh();
   setupTestAlarmButton();
   setupRefreshIntervalControl();
