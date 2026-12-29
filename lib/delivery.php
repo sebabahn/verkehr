@@ -12,10 +12,15 @@ require_once __DIR__ . '/webpush.php';
  * Der Claim bleibt bestehen, sobald mindestens ein Kanal zugestellt hat. Sonst würde ein
  * ntfy-Fehler nach erfolgreichem Web Push dieselbe Nachricht beim nächsten Lauf erneut senden.
  */
-function deliverySend(string $topic, string $title, string $message, string $areaName = ''): bool
-{
+function deliverySend(
+    string $topic,
+    string $title,
+    string $message,
+    string $areaName = '',
+    bool $sendWebPush = true
+): bool {
     $ntfyOk = ntfySend($topic, $title, $message);
-    $webPushSent = deliverySendWebPush($title, $message, $areaName);
+    $webPushSent = $sendWebPush ? deliverySendWebPush($title, $message, $areaName) : 0;
 
     return $ntfyOk || $webPushSent > 0;
 }
