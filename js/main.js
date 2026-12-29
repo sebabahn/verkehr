@@ -5,7 +5,8 @@
 
 import {
   WAZE_URL,
-  rawCategories
+  rawCategories,
+  loadAreasConfig
 } from './data.js';
 
 import { renderUI, assignToCategory, getJamMapColor, buildAlertContent, buildJamContent, buildIrregularityContent, shouldTriggerNotification, escapeHtml } from './ui.js';
@@ -54,7 +55,7 @@ let appState = {
   isMapExpanded: false,
   lastZoom: null,
   zoomRefreshTimeout: null,
-  warningSettings: getWarningSettings()
+  warningSettings: null
 };
 
 // Web Audio Context für den Alarm
@@ -344,7 +345,7 @@ function hideBackButton() {
 }
 
 // Warte auf Map
-function waitForMap(callback, maxAttempts = 50) {
+function waitForMap(callback, maxAttempts = 150) {
   let attempts = 0;
   const check = setInterval(() => {
     attempts++;
@@ -356,6 +357,11 @@ function waitForMap(callback, maxAttempts = 50) {
     } else if (attempts >= maxAttempts) {
       clearInterval(check);
       console.error("❌ Leaflet Map konnte nicht gefunden werden.");
+      if (window.__areasConfigLoadError) {
+        showAreasConfigError(
+          window.__areasConfigLoadError?.message || 'areas-Konfiguration konnte nicht geladen werden'
+        );
+      }
     }
   }, 80);
 }
@@ -687,8 +693,39 @@ function setupConnectionAwareRefresh() {
   });
 }
 
+function showAreasConfigError(message) {
+  const banner = document.getElementById('areas-config-error');
+  if (banner) {
+    banner.textContent = message;
+    banner.hidden = false;
+    return;
+  }
+  const list = document.getElementById('list-container');
+  if (!list) return;
+  const notice = document.createElement('p');
+  notice.className = 'areas-config-error';
+  notice.textContent = message;
+  list.prepend(notice);
+}
+
 // Initialisierung
-function initApp() {
+async function initApp() {
+  if (window.__areasConfigLoadError) {
+    const message = window.__areasConfigLoadError?.message || 'areas-Konfiguration konnte nicht geladen werden';
+    showAreasConfigError(message);
+    return;
+  }
+
+  try {
+    await loadAreasConfig();
+  } catch (error) {
+    const message = error?.message || 'areas-Konfiguration konnte nicht geladen werden';
+    console.error(message, error);
+    showAreasConfigError(message);
+    return;
+  }
+
+  appState.warningSettings = getWarningSettings();
   injectAlarmStyles();
 
   // Separate layer for accident markers (no clustering)

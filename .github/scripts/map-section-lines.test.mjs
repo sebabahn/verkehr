@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+
+const areasConfig = JSON.parse(
+  await readFile(new URL('../../config/areas.json', import.meta.url), 'utf8')
+);
 
 test('Abschnittslinien sind standardmäßig ausgeblendet und lassen sich über die Navigations-Schaltfläche ein- und ausblenden', async () => {
   const createdElements = [];
@@ -134,11 +139,17 @@ test('Abschnittslinien sind standardmäßig ausgeblendet und lassen sich über d
     }
   };
 
+  const fetchMock = async () => ({
+    ok: true,
+    json: async () => areasConfig
+  });
+
   const previous = new Map();
   for (const [name, value] of Object.entries({
     document: documentMock,
     window: {},
-    L
+    L,
+    fetch: fetchMock
   })) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
@@ -148,7 +159,7 @@ test('Abschnittslinien sind standardmäßig ausgeblendet und lassen sich über d
     await import('../../js/map.js?test=section-lines');
     assert.equal(typeof domReadyHandler, 'function');
 
-    domReadyHandler();
+    await domReadyHandler();
 
     const sectionLinesGroup = globalThis.window.sectionLinesGroup;
     assert.ok(sectionLinesGroup);
