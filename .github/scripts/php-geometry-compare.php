@@ -18,7 +18,20 @@ foreach ($cases as $case) {
         $match = matchPointToLine($case['point'], parseWKT((string) ($case['wkt'] ?? '')));
         $out[] = $match === null ? null : ['distance' => $match['distance'], 'direction' => $match['direction']];
     } elseif ($kind === 'isPointInPolygon') {
-        $out[] = isPointInPolygon($case['point'], parseWKT((string) ($case['wkt'] ?? '')));
+        $coords = isset($case['coords']) && is_array($case['coords'])
+            ? $case['coords']
+            : parseWKT((string) ($case['wkt'] ?? ''));
+        $out[] = isPointInPolygon($case['point'], $coords);
+    } elseif ($kind === 'isLineInPolygon') {
+        $coords = isset($case['coords']) && is_array($case['coords'])
+            ? $case['coords']
+            : parseWKT((string) ($case['wkt'] ?? ''));
+        $out[] = geometryIsLineInPolygon($case['line'], $coords);
+    } elseif ($kind === 'lineCoverageInPolygon') {
+        $coords = isset($case['coords']) && is_array($case['coords'])
+            ? $case['coords']
+            : parseWKT((string) ($case['wkt'] ?? ''));
+        $out[] = lineCoverageInPolygon($case['line'], $coords);
     }
 }
 echo json_encode($out, JSON_UNESCAPED_SLASHES);

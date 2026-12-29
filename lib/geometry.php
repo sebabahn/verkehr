@@ -40,9 +40,9 @@ function parseWKT(string $wktString): array
             if (count($parts) !== 2) {
                 continue;
             }
-            $lng = (float) $parts[0];
-            $lat = (float) $parts[1];
-            if (geometryIsValidCoordinate($lng, $lat)) {
+            $lng = geometryParseFiniteToken($parts[0]);
+            $lat = geometryParseFiniteToken($parts[1]);
+            if ($lng !== null && $lat !== null && geometryIsValidCoordinate($lng, $lat)) {
                 $coords[] = [$lng, $lat];
             }
         }
@@ -126,6 +126,47 @@ function geometryIsFiniteNumber(float|int|string|null $value): bool
     return is_numeric($value) && is_finite((float) $value);
 }
 
+function geometryParseFiniteToken(string $token): ?float
+{
+    if (!is_numeric($token)) {
+        return null;
+    }
+    $value = (float) $token;
+
+    return is_finite($value) ? $value : null;
+}
+
+/**
+ * @param list<array{0: float, 1: float}> $coords
+ */
+function geometryRingIsExactlyClosed(array $coords): bool
+{
+    if (count($coords) < 2) {
+        return false;
+    }
+    $first = $coords[0];
+    $last = $coords[count($coords) - 1];
+
+    return $first[0] === $last[0] && $first[1] === $last[1];
+}
+
+/**
+ * Schließt den Ring wie js/geometry.js. Turf akzeptiert danach nur Ringe,
+ * deren erster und letzter Punkt exakt gleich sind.
+ *
+ * @param list<array{0: float, 1: float}> $coords
+ * @return list<array{0: float, 1: float}>|null
+ */
+function geometryClosedRingForChecks(array $coords): ?array
+{
+    $closed = geometryCloseRing($coords);
+    if (!geometryRingIsExactlyClosed($closed)) {
+        return null;
+    }
+
+    return $closed;
+}
+
 function geometryIsValidCoordinate(float $lng, float $lat): bool
 {
     return $lng >= -180 && $lng <= 180 && $lat >= -90 && $lat <= 90;
@@ -200,7 +241,10 @@ function isPointInPolygon(array $coords, array $polygonCoords): bool
         return false;
     }
 
-    $closed = geometryCloseRing($polygonCoords);
+    $closed = geometryClosedRingForChecks($polygonCoords);
+    if ($closed === null) {
+        return false;
+    }
     $lng = $coords[1];
     $lat = $coords[0];
 
@@ -242,7 +286,10 @@ function geometryIsLineInPolygon(array $line, array $polygonCoords): bool
         return false;
     }
 
-    $closed = geometryCloseRing($polygonCoords);
+    $closed = geometryClosedRingForChecks($polygonCoords);
+    if ($closed === null) {
+        return false;
+    }
 
     foreach ($lineCoords as $c) {
         if (geometryPointInRing($c[0], $c[1], $closed)) {
@@ -688,7 +735,10 @@ function lineCoverageInPolygon(array $line, array $polygonCoords): float
         return 0.0;
     }
 
-    $closed = geometryCloseRing($polygonCoords);
+    $closed = geometryClosedRingForChecks($polygonCoords);
+    if ($closed === null) {
+        return 0.0;
+    }
     $samples = [0.25, 0.5, 0.75];
     $totalLength = 0.0;
     $insideLength = 0.0;
