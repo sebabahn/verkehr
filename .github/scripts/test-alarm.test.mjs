@@ -494,6 +494,14 @@ test('aktiviertes Web Push versucht den Versand an gespeicherte Subscriptions', 
 
 test('alert.php behält den bisherigen Versand über deliverySend', async () => {
   const alertPhp = await readFile(new URL('alert.php', root), 'utf8');
-  assert.match(alertPhp, /deliverySend\(\$topic, \$title, \$message, \$areaName\)/);
+  assert.match(alertPhp, /deliverySend\(\$topic, \$title, \$message, \$areaName, \$sendWebPush\)/);
   assert.doesNotMatch(alertPhp, /test-alarm/);
+});
+
+test('Testalarm bleibt unabhängig von config/areas.json', async () => {
+  const php = await readFile(new URL('test-alarm.php', root), 'utf8');
+  assert.doesNotMatch(php, /config\/areas\.json/);
+  assert.doesNotMatch(php, /alertShouldSendWebPush/);
+  assert.match(php, /deliverySendWebPush\(/);
+  assert.doesNotMatch(php, /deliverySend\(/);
 });
