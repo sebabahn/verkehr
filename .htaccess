@@ -20,6 +20,12 @@
   Deny from all
 </Files>
 
+# alert.php ist CLI-only (Waze-Poller), kein HTTP-Zugriff.
+<Files "alert.php">
+  Order allow,deny
+  Deny from all
+</Files>
+
 # Cache-Konfiguration
 
 # Unversionierte JS-Dateien bei jedem Aufruf revalidieren.

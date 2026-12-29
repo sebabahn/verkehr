@@ -3,6 +3,11 @@
 
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit;
+}
+
 /**
  * Liefert das gemeinsame ntfy-Topic für alle Verkehrswarnungen.
  * NTFY_TOPIC gewinnt; sonst gilt der bisherige Name NTFY_FALLBACK_TOPIC.

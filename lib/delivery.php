@@ -3,6 +3,11 @@
 
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit;
+}
+
 require_once __DIR__ . '/ntfy.php';
 require_once __DIR__ . '/webpush.php';
 
