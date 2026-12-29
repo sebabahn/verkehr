@@ -175,11 +175,12 @@ und einstellen, **wie** das Dashboard Sie informiert.
 **Verwendung:**
 1. Klappen Sie **Werkzeuge** auf und klicken Sie auf **"⚙️ Warnungen"**
 2. Die **Warnmatrix** zeigt die serverseitigen Regeln (nur Lesen). Änderungen an Unfall-/Stau-Schwellen
-   erfolgen per Pull Request in `config/areas.json`, nicht im Browser.
+   und an den Web-Push-Schaltern erfolgen per Pull Request in `config/areas.json`, nicht im Browser.
 3. Früher ankreisbare Zellen sind deaktiviert; zur Kontrolle sehen Sie weiterhin:
    - **Zeilen (Bereiche):** jeder angelegte Bereich (z. B. Bettingen – Altfeld, St 2312, Bischbrunn) sowie **„Außerhalb der Bereiche“** für Meldungen, die keinem Bereich zugeordnet werden können
    - **Spalten (Meldungen):** Unfall, Sperrung, Stau (Meldung), Baustelle, Gefahr (sonstige) sowie **Schlechtes Wetter** (Wetterwarnungen wie Nebel, Starkregen, Schnee, Hagel oder Blitzeis)
    - **Spalten (Stau-Level):** Level 1 (Zähfließender Verkehr) bis Level 5 (Sperrung)
+   - **Spalten (Web Push):** Unfälle, Gefahren, Meldungen und Stau. Diese Schalter gelten nur für den zusätzlichen Web-Push-Kanal, nicht für ntfy und nicht für die lokalen Dashboard-Alarme.
 4. Unter **Benachrichtigungswege** wählen Sie global, wie informiert wird: Akustischer Alarm, visueller Alarm, Popup, Desktop-Benachrichtigung
 5. Klicken Sie auf **"Speichern"** (speichert nur die Benachrichtigungswege lokal)
 6. Mit **"Benachrichtigungs-Methoden zurücksetzen"** setzen Sie nur die Wege zurück
@@ -188,7 +189,7 @@ und einstellen, **wie** das Dashboard Sie informiert.
 Die Benachrichtigungswege (`methods`) werden lokal unter `warningNotificationMethods` gespeichert.
 Bereichsregeln kommen aus `config/areas.json`. Geometrie und Warnregeln pflegst du in dieser Datei
 per Pull Request. Der Karten-Editor exportiert über **„📋 areas.json“** dieselbe JSON-Struktur
-(`bigPolygonWKT` plus Bereiche mit `notifications`, inklusive `weather` falls vorhanden).
+(`bigPolygonWKT` plus Bereiche mit `notifications`, inklusive `weather` und `webPush` falls vorhanden).
 
 ### 📱 Push auf dem Smartphone (ntfy)
 
@@ -221,7 +222,11 @@ Plattformhinweise:
   Öffnen erneut am Server an. So bleiben weitere Geräte erreichbar, auch wenn die
   Serverliste zwischendurch fehlte.
 - Der Testalarm sendet denselben Hinweis per Web Push an alle gespeicherten Subscriptions,
-  nicht nur an das Gerät, das den Button gedrückt hat.
+  nicht nur an das Gerät, das den Button gedrückt hat. Die Bereichsschalter
+  `notifications.webPush` gelten für den Testalarm nicht.
+- Web Push schickt eine Warnung nur zusätzlich, wenn die bisherige Bereichsregel sie
+  schon für ntfy freigibt und der passende Schalter unter `notifications.webPush`
+  nicht auf `false` steht. Fehlende Schalter gelten als an.
 
 ### 📋 Warnregeln exportieren
 
@@ -251,6 +256,14 @@ Ein Alarm wird nur ausgelöst, wenn die Meldung den Kriterien ihres Bereichs ent
 **Push (ntfy):** Dieselben Regeln nutzt `alert.php` auf dem Server; Änderungen wirken nach Deploy
 und beim nächsten Cron-Lauf. Im Browser gelten zusätzlich Ihre gewählten **Benachrichtigungswege**
 (lokal gespeichert).
+
+**Web Push:** Zusätzlich zu einer aktiven ntfy-Regel kann derselbe Alarm an angemeldete
+Geräte gehen. Pro Bereich steuern `notifications.webPush.accidents`, `hazards`,
+`reports` und `jams` in `config/areas.json`, welche Gruppen das tun. Unfälle sind
+`ACCIDENT`. Gefahren sind `HAZARD` ohne Wetter und Glatteis. Meldungen sind `JAM`,
+`CONSTRUCTION`, `ROAD_CLOSED` und Irregularities. Stau sind die Jam-Level des Bereichs,
+einschließlich Level 5. Ist ein Schalter `false`, bleibt die ntfy-Nachricht bestehen
+und es geht kein Web Push für diese Gruppe raus.
 
 Meldungen auf Linien-Bereichen (`LINESTRING`) werden erkannt, wenn sie bis zu 100 m von der Linie
 entfernt liegen. Liegen mehrere Linien in Reichweite, wird die zur Fahrtrichtung passende Linie
@@ -355,7 +368,7 @@ Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmä�
 | `theme` | string | `light` | Dark Mode (`dark`/`light`) |
 | `warningNotificationMethods` | object (JSON) | alle Wege aktiv | Nur Benachrichtigungswege (Ton, visuell, Popup, Desktop) |
 
-Bereichsregeln (`alerts`, `weather`, `jams`) liegen in **`config/areas.json`**, nicht in `localStorage`.
+Bereichsregeln (`alerts`, `weather`, `jams`, `webPush`) liegen in **`config/areas.json`**, nicht in `localStorage`.
 Ältere Keys wie `warningSettings` werden beim Laden nicht mehr als Quelle verwendet.
 
 #### Beispiel `warningNotificationMethods` (JSON)

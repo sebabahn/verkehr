@@ -621,6 +621,10 @@ php -r 'require "lib/webpush.php"; $k = webpushGenerateVapidKeys(); echo "VAPID_
 
    `VAPID_SUBJECT` als `mailto:`- oder `https:`-Kontakt setzen. Fehlen die Schlüssel oder ist
    `WEB_PUSH_ENABLED` aus, überspringt `alert.php` Web Push und sendet weiter per ntfy.
+   Pro Bereich steuern `notifications.webPush` in `config/areas.json` (`accidents`,
+   `hazards`, `reports`, `jams`), ob ein bereits freigegebenes Ereignis zusätzlich per
+   Web Push geht. Pflege nur per Git. Nach Deploy und dem nächsten Cron-Lauf wirken
+   die Schalter. Fehlende Schalter gelten als an. ntfy bleibt davon unberührt.
    Subscriptions liegen standardmäßig unter
    `sys_get_temp_dir()/verkehr_webpush_subscriptions.json`. Für einen persistenten Ort
    `WEB_PUSH_SUBSCRIPTIONS_FILE` auf eine Datei **außerhalb** des Webroots setzen.
@@ -652,6 +656,7 @@ php -r 'require "lib/webpush.php"; $k = webpushGenerateVapidKeys(); echo "VAPID_
    Ist Web Push mit `WEB_PUSH_ENABLED=true` und gültigen VAPID-Schlüsseln eingerichtet,
    sendet derselbe erfolgreiche Testalarm zusätzlich an alle gespeicherten PWA-Subscriptions.
    Fehlt diese Konfiguration, bleibt der ntfy-Testalarm erfolgreich.
+   Der Testalarm bleibt unabhängig von den Bereichsschaltern `notifications.webPush`.
    Jedes Gerät muss Web Push einmal aktivieren. Danach meldet die PWA die vorhandene
    Subscription beim Öffnen erneut an. `WEB_PUSH_SUBSCRIPTIONS_FILE` sollte auf eine
    persistente Datei außerhalb des Webroots zeigen, damit die Liste einen Neustart überlebt.

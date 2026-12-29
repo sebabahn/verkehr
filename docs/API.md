@@ -297,6 +297,8 @@ Das Dashboard speichert den eingegebenen Schlüssel erst nach einer erfolgreiche
 
 `"webPush": true` gilt nur, wenn mindestens eine gespeicherte Subscription den Push
 angenommen hat. Verkehrswarnungen laufen weiter über `alert.php`.
+Die Bereichsschalter `notifications.webPush` gelten für den Testalarm nicht;
+er sendet weiter an alle gespeicherten Web-Push-Geräte.
 
 ### Request Beispiel
 
@@ -495,11 +497,26 @@ interface Category {
   wkt: string;
   notifications: {
     alerts: string[];
+    weather?: boolean;
     jams: number[];
     irregularities: string[];
+    webPush?: {
+      accidents: boolean;
+      hazards: boolean;
+      reports: boolean;
+      jams: boolean;
+    };
   };
 }
 ```
+
+`notifications.webPush` steuert je Bereich, ob ein bereits für ntfy freigegebenes
+Ereignis zusätzlich per Web Push geht. Unfälle sind `ACCIDENT`, Gefahren `HAZARD`
+ohne Wetter und Glatteis, Meldungen `JAM`, `CONSTRUCTION`, `ROAD_CLOSED` und
+Irregularities, Stau die Jam-Level des Bereichs einschließlich Level 5. Fehlt das
+Objekt oder ein einzelner Schalter, gilt der Schalter als an. Nur explizites
+`false` schaltet die Gruppe für Web Push aus. ntfy folgt weiter nur der bisherigen
+Bereichsregel.
 
 ---
 
