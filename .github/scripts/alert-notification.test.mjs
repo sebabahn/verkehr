@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -14,8 +17,17 @@ function topicWithEnv(extraEnv) {
   delete env.NTFY_TOPIC;
   delete env.NTFY_FALLBACK_TOPIC;
   Object.assign(env, extraEnv);
-  const code = "require 'lib/ntfy.php'; echo ntfyConfiguredTopic();";
-  return execFileSync('php', ['-r', code], { cwd: repoRoot, encoding: 'utf8', env });
+  // ntfyGetEnv liest <Projekt>/.env relativ zu lib/ntfy.php, nicht die Prozess-cwd.
+  // Eine Kopie ohne .env hält lokale Topic-Werte aus den Assertions heraus.
+  const dir = mkdtempSync(join(tmpdir(), 'verkehr-ntfy-topic-'));
+  try {
+    mkdirSync(join(dir, 'lib'));
+    copyFileSync(join(repoRoot, 'lib/ntfy.php'), join(dir, 'lib/ntfy.php'));
+    const code = "require 'lib/ntfy.php'; echo ntfyConfiguredTopic();";
+    return execFileSync('php', ['-r', code], { cwd: dir, encoding: 'utf8', env });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 test('alert.php ist CLI-only und bindet alle Module', () => {
