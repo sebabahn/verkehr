@@ -109,6 +109,8 @@ Jeder Bereich beginnt mit dem Bereichsnamen. Liegen dort Meldungen außer Unfäl
 **Wichtig:** Browser-Berechtigung erforderlich! Die ntfy-App muss das gemeinsame Topic abonniert haben.
 Für die ntfy-Nachricht fragt das Dashboard beim ersten Mal nach dem Testalarm-Schlüssel.
 Diesen Wert setzt der Betrieb auf dem Server; er steht nicht in der App.
+Der Schlüssel wird erst nach einem erfolgreichen Versand lokal gespeichert.
+Ein falscher oder nicht sendbarer Schlüssel wird verworfen und beim nächsten Klick erneut abgefragt.
 Web Push an die PWA ist auf diesem Stand noch nicht verfügbar.
 
 ### 📱 Karte vergrößern

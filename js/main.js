@@ -292,10 +292,26 @@ function getNotificationIcon(item, itemType) {
 
 const TEST_ALARM_SECRET_STORAGE_KEY = 'verkehrTestAlarmSecret';
 
+function isSendableTestAlarmSecret(secret) {
+  if (!secret) return false;
+  for (let index = 0; index < secret.length; index += 1) {
+    const code = secret.charCodeAt(index);
+    // fetch() accepts header values only as ISO-8859-1 and rejects CR, LF and NUL.
+    if (code > 255 || code === 0 || code === 10 || code === 13) return false;
+  }
+  return true;
+}
+
 function readStoredTestAlarmSecret() {
   try {
     const stored = globalThis.localStorage?.getItem(TEST_ALARM_SECRET_STORAGE_KEY);
-    return typeof stored === 'string' ? stored.trim() : '';
+    const secret = typeof stored === 'string' ? stored.trim() : '';
+    if (!secret) return '';
+    if (!isSendableTestAlarmSecret(secret)) {
+      clearStoredTestAlarmSecret();
+      return '';
+    }
+    return secret;
   } catch {
     return '';
   }
@@ -324,7 +340,11 @@ function resolveTestAlarmSecret() {
   if (typeof globalThis.prompt !== 'function') return '';
   const entered = globalThis.prompt('Testalarm-Schlüssel aus der Server-Konfiguration:');
   const secret = typeof entered === 'string' ? entered.trim() : '';
-  if (secret) storeTestAlarmSecret(secret);
+  if (!secret) return '';
+  if (!isSendableTestAlarmSecret(secret)) {
+    console.warn('ntfy-Testalarm übersprungen: Schlüssel lässt sich nicht als Header senden');
+    return '';
+  }
   return secret;
 }
 
@@ -353,6 +373,8 @@ async function sendTestAlarmPush() {
     }
     if (response.status === 403) {
       clearStoredTestAlarmSecret();
+    } else if (response.ok && data?.ok) {
+      storeTestAlarmSecret(secret);
     }
     if (!response.ok || !data?.ok) {
       console.warn('ntfy-Testalarm fehlgeschlagen', response.status, data);

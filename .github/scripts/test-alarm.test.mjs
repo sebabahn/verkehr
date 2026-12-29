@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { readdir, readFile, unlink } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
@@ -51,6 +52,17 @@ async function clearTestAlarmRateLimit() {
   );
 }
 
+function createIsolatedDocRoot() {
+  // ntfyGetEnv liest <DocRoot>/.env. Eine Kopie ohne .env hält lokale Secrets
+  // aus den HTTP-Assertions heraus.
+  const dir = mkdtempSync(join(tmpdir(), 'verkehr-test-alarm-'));
+  mkdirSync(join(dir, 'lib'));
+  copyFileSync(join(repoRoot, 'test-alarm.php'), join(dir, 'test-alarm.php'));
+  copyFileSync(join(repoRoot, 'rate-limit.php'), join(dir, 'rate-limit.php'));
+  copyFileSync(join(repoRoot, 'lib/ntfy.php'), join(dir, 'lib/ntfy.php'));
+  return dir;
+}
+
 function startNtfyMock() {
   const received = [];
   const server = createServer((req, res) => {
@@ -95,7 +107,13 @@ test('Testalarm-Button ruft den ntfy-Endpunkt einmal auf', async () => {
   assert.match(mainJs, /fetch\('test-alarm\.php'/);
   assert.match(mainJs, /method:\s*'POST'/);
   assert.match(mainJs, /X-Test-Alarm-Secret/);
+  assert.match(mainJs, /isSendableTestAlarmSecret/);
+  assert.match(mainJs, /storeTestAlarmSecret\(secret\)/);
+  assert.doesNotMatch(mainJs, /if \(secret\) storeTestAlarmSecret\(secret\)/);
   assert.doesNotMatch(mainJs, /TEST_ALARM_SECRET\s*=\s*['"][^'"]+['"]/);
+  const sendFn = mainJs.slice(mainJs.indexOf('async function sendTestAlarmPush'));
+  assert.ok(sendFn.indexOf("fetch('test-alarm.php'") < sendFn.indexOf('storeTestAlarmSecret(secret)'));
+  assert.throws(() => new Headers({ 'X-Test-Alarm-Secret': 'test-alarm-secret-€' }));
   assert.equal([...mainJs.matchAll(/addEventListener\('click', triggerTestAlarm\)/g)].length, 1);
 });
 
@@ -136,19 +154,20 @@ const TEST_ALARM_SECRET = 'test-alarm-secret-ok';
 test('ohne TEST_ALARM_SECRET sendet der Endpunkt kein ntfy', async () => {
   await clearTestAlarmRateLimit();
   const ntfy = await startNtfyMock();
+  const docRoot = createIsolatedDocRoot();
   const port = await reservePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   const env = { ...process.env };
   delete env.TEST_ALARM_SECRET;
   env.NTFY_SERVER = `http://127.0.0.1:${ntfy.port}`;
   env.NTFY_TOPIC = 'testalarm-topic';
-  const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', repoRoot], {
+  const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', docRoot], {
     stdio: 'ignore',
     env,
   });
 
   try {
-    await waitForServer(`${baseUrl}/index.html`, php);
+    await waitForServer(`${baseUrl}/test-alarm.php`, php);
     const response = await fetch(`${baseUrl}/test-alarm.php`, {
       method: 'POST',
       headers: {
@@ -163,6 +182,7 @@ test('ohne TEST_ALARM_SECRET sendet der Endpunkt kein ntfy', async () => {
   } finally {
     php.kill();
     await ntfy.close();
+    rmSync(docRoot, { recursive: true, force: true });
     await clearTestAlarmRateLimit();
   }
 });
@@ -170,9 +190,10 @@ test('ohne TEST_ALARM_SECRET sendet der Endpunkt kein ntfy', async () => {
 test('test-alarm.php sendet ntfy nur per POST vom gleichen Origin mit Secret', async () => {
   await clearTestAlarmRateLimit();
   const ntfy = await startNtfyMock();
+  const docRoot = createIsolatedDocRoot();
   const port = await reservePort();
   const baseUrl = `http://127.0.0.1:${port}`;
-  const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', repoRoot], {
+  const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', docRoot], {
     stdio: 'ignore',
     env: {
       ...process.env,
@@ -184,7 +205,7 @@ test('test-alarm.php sendet ntfy nur per POST vom gleichen Origin mit Secret', a
   });
 
   try {
-    await waitForServer(`${baseUrl}/index.html`, php);
+    await waitForServer(`${baseUrl}/test-alarm.php`, php);
 
     const getResponse = await fetch(`${baseUrl}/test-alarm.php`);
     assert.equal(getResponse.status, 405);
@@ -244,6 +265,7 @@ test('test-alarm.php sendet ntfy nur per POST vom gleichen Origin mit Secret', a
   } finally {
     php.kill();
     await ntfy.close();
+    rmSync(docRoot, { recursive: true, force: true });
     await clearTestAlarmRateLimit();
   }
 });
@@ -251,6 +273,7 @@ test('test-alarm.php sendet ntfy nur per POST vom gleichen Origin mit Secret', a
 test('ohne NTFY_TOPIC nutzt der Testalarm NTFY_FALLBACK_TOPIC', async () => {
   await clearTestAlarmRateLimit();
   const ntfy = await startNtfyMock();
+  const docRoot = createIsolatedDocRoot();
   const port = await reservePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   const env = { ...process.env };
@@ -258,13 +281,13 @@ test('ohne NTFY_TOPIC nutzt der Testalarm NTFY_FALLBACK_TOPIC', async () => {
   env.NTFY_SERVER = `http://127.0.0.1:${ntfy.port}`;
   env.NTFY_FALLBACK_TOPIC = 'fallback-topic';
   env.TEST_ALARM_SECRET = TEST_ALARM_SECRET;
-  const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', repoRoot], {
+  const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', docRoot], {
     stdio: 'ignore',
     env,
   });
 
   try {
-    await waitForServer(`${baseUrl}/index.html`, php);
+    await waitForServer(`${baseUrl}/test-alarm.php`, php);
     const ok = await fetch(`${baseUrl}/test-alarm.php`, {
       method: 'POST',
       headers: {
@@ -278,6 +301,7 @@ test('ohne NTFY_TOPIC nutzt der Testalarm NTFY_FALLBACK_TOPIC', async () => {
   } finally {
     php.kill();
     await ntfy.close();
+    rmSync(docRoot, { recursive: true, force: true });
     await clearTestAlarmRateLimit();
   }
 });

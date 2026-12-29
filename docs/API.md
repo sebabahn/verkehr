@@ -224,6 +224,7 @@ Andere Methoden liefern 405, fremde Origins oder ein falsches Geheimnis 403.
 Ist `TEST_ALARM_SECRET` leer oder kürzer als 16 Zeichen, antwortet der Endpunkt mit 503
 und sendet kein ntfy. Pro Client gelten 5 erfolgreiche Aufrufe in 60 Sekunden, serverweit 10.
 Das Geheimnis steht nur in der Server-`.env`, nicht im Client-Code.
+Das Dashboard speichert den eingegebenen Schlüssel erst nach einer erfolgreichen Antwort.
 
 Web Push ist auf diesem Stand nicht verfügbar. Die Antwort enthält deshalb `"webPush": false`.
 
