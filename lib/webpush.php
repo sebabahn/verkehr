@@ -3,11 +3,6 @@
 
 declare(strict_types=1);
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit;
-}
-
 const WEBPUSH_STORAGE_FILE = 'webpush_subscriptions.json';
 const WEBPUSH_MAX_SUBSCRIPTIONS = 200;
 const WEBPUSH_TTL_SECONDS = 86400;

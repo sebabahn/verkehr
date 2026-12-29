@@ -1,12 +1,7 @@
 <?php
-// ntfy.php – Push-Versand über ntfy (fail-safe für alert.php)
+// ntfy.php – Push-Versand über ntfy (fail-safe für alert.php und test-alarm.php)
 
 declare(strict_types=1);
-
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit;
-}
 
 /**
  * Liefert das gemeinsame ntfy-Topic für alle Verkehrswarnungen.

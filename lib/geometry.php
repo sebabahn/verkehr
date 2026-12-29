@@ -3,11 +3,6 @@
 
 declare(strict_types=1);
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit;
-}
-
 const GEOMETRY_LINE_MATCH_TOLERANCE_METERS = 100;
 const GEOMETRY_ZERO_LENGTH_EPSILON = 1e-6;
 const GEOMETRY_EARTH_RADIUS_METERS = 6371000;
