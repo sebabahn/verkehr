@@ -166,7 +166,8 @@ function alertProcessFeed(?array $feed, array $categories, array $bigPolygonCoor
             $topic = ntfyConfiguredTopic();
             $title = 'Verkehr: ' . $areaName;
             $message = alertBuildMessage($item, $type);
-            if (deliverySend($topic, $title, $message, $areaName)) {
+            $sendWebPush = alertShouldSendWebPush($item, $type, $notifications);
+            if (deliverySend($topic, $title, $message, $areaName, $sendWebPush)) {
                 $sent++;
             } else {
                 stateReleaseClaim($stateId);

@@ -24,3 +24,15 @@ test('jeder Bereich hat notifications mit Arrays', () => {
     assert.ok(Array.isArray(area.notifications.irregularities));
   }
 });
+
+test('jeder Bereich hat notifications.webPush mit vier Boolean-Schaltern', () => {
+  const keys = ['accidents', 'hazards', 'reports', 'jams'];
+  assert.equal(config.areas.length, 19);
+  for (const area of config.areas) {
+    assert.equal(typeof area.notifications.webPush, 'object');
+    assert.equal(Array.isArray(area.notifications.webPush), false);
+    for (const key of keys) {
+      assert.equal(typeof area.notifications.webPush[key], 'boolean', `${area.name}.${key}`);
+    }
+  }
+});

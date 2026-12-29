@@ -349,7 +349,7 @@ test('alert.php versendet das gemeinsame Topic über die Zustellschicht', async 
   const alertPhp = await readFile(new URL('alert.php', root), 'utf8');
   const deliveryPhp = await readFile(new URL('lib/delivery.php', root), 'utf8');
   assert.match(alertPhp, /ntfyConfiguredTopic\(\)/);
-  assert.match(alertPhp, /deliverySend\(\$topic, \$title, \$message, \$areaName\)/);
+  assert.match(alertPhp, /deliverySend\(\$topic, \$title, \$message, \$areaName, \$sendWebPush\)/);
   assert.doesNotMatch(alertPhp, /topicSlugFromAreaName/);
   assert.doesNotMatch(alertPhp, /lib\/topics\.php/);
   assert.match(deliveryPhp, /ntfySend\(\$topic, \$title, \$message\)/);
@@ -363,6 +363,75 @@ test('deliverySend gilt als Erfolg, wenn nur Web Push zugestellt hat', () => {
     encoding: 'utf8'
   });
   assert.match(source, /return \$ntfyOk \|\| \$webPushSent > 0;/);
+  assert.match(source, /bool \$sendWebPush = true/);
+});
+
+test('deliverySend kann Web Push unterdrücken, ohne ntfy zu überspringen', async () => {
+  const { createServer } = await import('node:http');
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const execFileAsync = promisify(execFile);
+  const received = [];
+  const server = createServer((req, res) => {
+    received.push({ method: req.method, url: req.url });
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end('{"id":"mock"}');
+  });
+  const port = await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(server.address().port));
+  });
+  const logPath = join(tmpdir(), `verkehr-delivery-webpush-${process.pid}.log`);
+  const run = async sendWebPush => {
+    const { stdout } = await execFileAsync('php', ['-r', `
+      require "lib/delivery.php";
+      ini_set("log_errors", "1");
+      ini_set("error_log", ${JSON.stringify(logPath)});
+      echo json_encode([
+        "ok" => deliverySend("webpush-gate", "T", "M", "Bischbrunn"${sendWebPush === undefined ? '' : `, ${sendWebPush ? 'true' : 'false'}`})
+      ]);
+    `], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        NTFY_SERVER: `http://127.0.0.1:${port}`,
+        NTFY_TOPIC: 'webpush-gate',
+        WEB_PUSH_ENABLED: 'true',
+        VAPID_PUBLIC_KEY: 'ungueltig',
+        VAPID_PRIVATE_KEY: 'ungueltig'
+      }
+    });
+    return JSON.parse(stdout);
+  };
+  try {
+    const skipped = await run(false);
+    assert.equal(skipped.ok, true);
+    assert.equal(received.length, 1);
+    const skippedLog = await readFile(logPath, 'utf8').catch(() => '');
+    assert.equal(skippedLog.includes('VAPID-Schlüssel fehlen'), false);
+
+    await writeFile(logPath, '');
+    const enabled = await run(true);
+    assert.equal(enabled.ok, true);
+    assert.equal(received.length, 2);
+    const enabledLog = await readFile(logPath, 'utf8');
+    assert.match(enabledLog, /VAPID-Schlüssel fehlen/);
+
+    await writeFile(logPath, '');
+    const defaults = await run(undefined);
+    assert.equal(defaults.ok, true);
+    assert.equal(received.length, 3);
+    const defaultLog = await readFile(logPath, 'utf8');
+    assert.match(defaultLog, /VAPID-Schlüssel fehlen/);
+
+    const testAlarm = await readFile(new URL('test-alarm.php', root), 'utf8');
+    assert.doesNotMatch(testAlarm, /deliverySend\(/);
+    assert.match(testAlarm, /deliverySendWebPush\(/);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    await rm(logPath, { force: true }).catch(() => {});
+  }
 });
 
 test('begrenzt die Zeit für den Web-Push-Versand', async () => {

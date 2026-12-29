@@ -250,12 +250,19 @@ Nur die **Benachrichtigungs-Methoden** (sound/visual/popup/desktop) bleiben loka
     'St 2312': {                         // Bereichsname aus rawCategories
       alerts: ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD'],
       weather: false,                    // HAZARD_WEATHER* und HAZARD_ON_ROAD_ICE
-      jams: [3, 4, 5]                    // Stau-Level 1-5
+      jams: [3, 4, 5],                   // Stau-Level 1-5
+      webPush: {                         // Zusatzkanal; fehlende Schalter gelten als an
+        accidents: true,                 // ACCIDENT
+        hazards: true,                   // HAZARD ohne Wetter und Glatteis
+        reports: true,                   // JAM, CONSTRUCTION, ROAD_CLOSED, Irregularities
+        jams: true                       // Jam-Level des Bereichs, einschließlich Level 5
+      }
     },
     'Andere': {                          // alles außerhalb der angelegten Bereiche
       alerts: ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD'],
       weather: false,
-      jams: [3, 4, 5]
+      jams: [3, 4, 5],
+      webPush: { accidents: true, hazards: true, reports: true, jams: true }
     }
     // ... weitere Bereiche aus WARNING_AREA_NAMES
   },
@@ -324,9 +331,17 @@ config/areas.json
 - Wetter: `alertShouldNotify()` in `lib/alert-assign.php` sendet keine Wetterwarnungen
   (`HAZARD_WEATHER…`) und kein Glatteis (`HAZARD_ON_ROAD_ICE`).
 - Waze-Feed: dieselbe `WAZE_API_URL` und derselbe `User-Agent` wie `proxy.php`.
-- ntfy bleibt der Standardkanal. Web Push ist zusätzlich über `WEB_PUSH_ENABLED` und ein
-  VAPID-Schlüsselpaar konfigurierbar. Fehlen die Schlüssel, wird Web Push übersprungen;
-  der ntfy-Versand läuft weiter.
+- ntfy bleibt der Standardkanal und folgt `alertShouldNotify()`. Web Push ist zusätzlich
+  über `WEB_PUSH_ENABLED` und ein VAPID-Schlüsselpaar konfigurierbar und hängt zusätzlich
+  an `alertShouldSendWebPush()`. Fehlen die Schlüssel, wird Web Push übersprungen;
+  der ntfy-Versand läuft weiter. `deliverySend()` kann Web Push mit dem fünften Argument
+  unterdrücken, ohne ntfy zu überspringen. Fehlende `notifications.webPush`-Schalter
+  gelten als an; nur explizites `false` schaltet eine Gruppe aus.
+- Unfälle sind `ACCIDENT`. Gefahren sind `HAZARD` ohne Wetter und Glatteis. Meldungen
+  sind `JAM`, `CONSTRUCTION`, `ROAD_CLOSED` und Irregularities. Stau sind die Jam-Level
+  des Bereichs, einschließlich Level 5.
+- Die lokalen Dashboard-Alarme (`shouldTriggerNotification()`) bleiben unverändert und
+  folgen den Web-Push-Schaltern nicht.
 - Die Verschlüsselung (RFC 8291 / RFC 8188) und VAPID (RFC 8292) nutzen die vorhandene
   PHP-OpenSSL-Erweiterung, ohne zusätzliche Composer-Bibliothek.
 - Clients melden sich über `push-subscribe.php` an, erst nach explizitem Permission-Prompt.
@@ -355,6 +370,7 @@ config/areas.json
   `lib/ntfy.php` an dasselbe Topic mit Priorität `high` und Titel `Verkehr: Testalarm`.
   Nach erfolgreichem ntfy-Versand ruft er `deliverySendWebPush()` aus `lib/delivery.php`
   auf und erreicht damit alle gespeicherten PWA-Subscriptions über `lib/webpush.php`.
+  Die Bereichsschalter `notifications.webPush` gelten für den Testalarm nicht.
   Die lokale Desktop-Benachrichtigung des Buttons erscheint nur auf dem auslösenden Gerät.
   Ist Web Push deaktiviert oder fehlen VAPID-Schlüssel, bleibt der ntfy-Testalarm
   erfolgreich und die Antwort setzt `"webPush": false`.

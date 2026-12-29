@@ -27,6 +27,7 @@ import { assignToCategory, shouldTriggerNotification } from '../../js/ui.js';
 
 const ALERT_TYPES = ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'CONSTRUCTION', 'HAZARD'];
 const JAM_LEVELS = [1, 2, 3, 4, 5];
+const WEB_PUSH_SWITCHES = ['accidents', 'hazards', 'reports', 'jams'];
 const METHODS = ['sound', 'visual', 'popup', 'desktop'];
 const WEIBERSBRUNN_AREA = 'A3 (F) AS Rohrbrunn -> AS Weibersbrunn';
 
@@ -38,7 +39,13 @@ function defaultAreaFor(areaName) {
     alerts: [...(notifications.alerts ?? [])],
     weather: notifications.weather === true,
     jams: [...(notifications.jams ?? [])],
-    irregularities: [...(notifications.irregularities ?? [])]
+    irregularities: [...(notifications.irregularities ?? [])],
+    webPush: {
+      accidents: notifications.webPush?.accidents !== false,
+      hazards: notifications.webPush?.hazards !== false,
+      reports: notifications.webPush?.reports !== false,
+      jams: notifications.webPush?.jams !== false
+    }
   };
 }
 
@@ -149,6 +156,9 @@ function addMatrixInputs(form) {
     form.add('', '', { area, field: 'weather', value: 'weather' });
     for (const level of JAM_LEVELS) {
       form.add('', '', { area, field: 'jams', value: String(level) });
+    }
+    for (const key of WEB_PUSH_SWITCHES) {
+      form.add('', '', { area, field: 'webPush', value: key });
     }
   }
   for (const method of METHODS) {
@@ -452,6 +462,9 @@ test('Formular-Mapping bildet Warnmatrix und Methoden verlustfrei auf Checkboxen
   assert.equal(form.inputs.find(input => input.name === 'method' && input.value === 'popup').checked, true);
 
   assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ACCIDENT').disabled, true);
+  assert.equal(findInput(form, 'St2312 Oberndorf', 'webPush', 'accidents').checked, true);
+  assert.equal(findInput(form, 'St2312 Oberndorf', 'webPush', 'accidents').disabled, true);
+  assert.equal(findInput(form, 'Bischbrunn', 'webPush', 'jams').checked, true);
 
   for (const input of form.inputs) input.checked = false;
   const emptyAreas = {};
@@ -472,6 +485,8 @@ test('erzeugt Warnmatrix-Markup mit allen Bereichen und Auslösern', () => {
   assert.deepEqual(options.alerts.map(option => option.value), ALERT_TYPES);
   assert.equal(options.weather.label, 'Schlechtes Wetter');
   assert.deepEqual(options.jams.map(option => option.value), JAM_LEVELS);
+  assert.deepEqual(options.webPush.map(option => option.value), WEB_PUSH_SWITCHES);
+  assert.deepEqual(options.webPush.map(option => option.label), ['Unfälle', 'Gefahren', 'Meldungen', 'Stau']);
   assert.deepEqual(options.methods.map(option => option.value), METHODS);
 
   const markup = buildWarningSettingsMarkup();
@@ -483,11 +498,41 @@ test('erzeugt Warnmatrix-Markup mit allen Bereichen und Auslösern', () => {
   assert.doesNotMatch(markup, /admin-password|settings-save-server/i);
 
   const cellCount = [...markup.matchAll(/data-area="/g)].length;
-  assert.equal(cellCount, options.areas.length * (options.alerts.length + 1 + options.jams.length));
+  assert.equal(cellCount, options.areas.length * (options.alerts.length + 1 + options.jams.length + 4));
   assert.match(markup, /data-area="St2312 Oberndorf" data-field="alerts" data-value="ACCIDENT"/);
   assert.match(markup, /data-area="A3 \(F\) AS Altfeld -&gt; Kohlsberg Nord"/);
   assert.match(markup, /data-area="Andere" data-field="jams" data-value="5"/);
   assert.match(markup, /data-area="Bischbrunn" data-field="weather" data-value="weather"/);
+  assert.match(markup, /data-field="webPush"/);
+  assert.match(markup, />Web Push</);
+  assert.match(markup, /data-area="Bischbrunn" data-field="webPush" data-value="accidents"/);
+  assert.match(markup, /Web-Push-Schalter|Web Push/);
+});
+
+test('fehlende Web-Push-Schalter in einer Fixture gelten als an', () => {
+  const category = rawCategories.find(item => item.name === 'Bischbrunn');
+  assert.ok(category);
+  const previous = category.notifications.webPush;
+  try {
+    delete category.notifications.webPush;
+    const missingObject = normalizeWarningSettings(null);
+    assert.deepEqual(missingObject.areas.Bischbrunn.webPush, {
+      accidents: true,
+      hazards: true,
+      reports: true,
+      jams: true
+    });
+
+    category.notifications.webPush = { accidents: false };
+    const partial = normalizeWarningSettings(null);
+    assert.equal(partial.areas.Bischbrunn.webPush.accidents, false);
+    assert.equal(partial.areas.Bischbrunn.webPush.hazards, true);
+    assert.equal(partial.areas.Bischbrunn.webPush.reports, true);
+    assert.equal(partial.areas.Bischbrunn.webPush.jams, true);
+  } finally {
+    if (previous === undefined) delete category.notifications.webPush;
+    else category.notifications.webPush = previous;
+  }
 });
 
 test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => {
@@ -513,6 +558,8 @@ test('initialisiert den Einstellungsdialog, speichert und setzt zurück', () => 
     assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'ROAD_CLOSED').checked, true);
     assert.equal(findInput(form, 'St2312 Oberndorf', 'alerts', 'JAM').checked, true);
     assert.equal(findInput(form, 'St2312 Oberndorf', 'weather', 'weather').checked, false);
+    assert.equal(findInput(form, 'St2312 Oberndorf', 'webPush', 'reports').checked, true);
+    assert.equal(findInput(form, 'St2312 Oberndorf', 'webPush', 'reports').disabled, true);
     assert.equal(findInput(form, 'Andere', 'alerts', 'ACCIDENT').checked, defaultAreaFor('Andere').alerts.includes('ACCIDENT'));
     assert.equal(findInput(form, 'Andere', 'jams', '1').checked, false);
     assert.equal(findInput(form, WEIBERSBRUNN_AREA, 'alerts', 'ACCIDENT').checked, true);
@@ -563,6 +610,8 @@ test('serialisiert Warnparameter als DEFAULT_WARNING_SETTINGS-Codeblock für js/
 
   const evaluated = evaluateExportedBlock(block);
   assert.deepEqual(evaluated.areas['Bischbrunn'], defaultAreaFor('Bischbrunn'));
+  assert.deepEqual(evaluated.areas['Bischbrunn'].webPush, defaultAreaFor('Bischbrunn').webPush);
+  assert.match(block, /webPush: Object\.freeze\(/);
   assert.deepEqual(evaluated.methods.sound, false);
 });
 

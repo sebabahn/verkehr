@@ -180,3 +180,65 @@ function alertShouldNotify(array $item, string $itemType, array $notifications):
 
     return false;
 }
+
+/**
+ * Ordnet ein bereits freigegebenes Ereignis einer Web-Push-Gruppe zu.
+ *
+ * @param array<string, mixed> $item
+ */
+function alertWebPushGroup(array $item, string $itemType): ?string
+{
+    if ($itemType === 'alerts') {
+        $type = (string) ($item['type'] ?? '');
+        if ($type === 'ACCIDENT') {
+            return 'accidents';
+        }
+        if ($type === 'HAZARD') {
+            return 'hazards';
+        }
+        if (in_array($type, ['JAM', 'CONSTRUCTION', 'ROAD_CLOSED'], true)) {
+            return 'reports';
+        }
+
+        return null;
+    }
+    if ($itemType === 'jams') {
+        return 'jams';
+    }
+    if ($itemType === 'irregularities') {
+        return 'reports';
+    }
+
+    return null;
+}
+
+/**
+ * Fehlende Schalter gelten als an. Nur explizites Boolean false schaltet aus.
+ *
+ * @param array<string, mixed> $notifications
+ */
+function alertWebPushEnabled(array $notifications, string $group): bool
+{
+    $webPush = $notifications['webPush'] ?? null;
+    if (!is_array($webPush) || !array_key_exists($group, $webPush)) {
+        return true;
+    }
+
+    return $webPush[$group] !== false;
+}
+
+/**
+ * Web Push nur zusätzlich zu einer bereits erfüllten Bereichsregel.
+ *
+ * @param array<string, mixed> $item
+ * @param array<string, mixed> $notifications
+ */
+function alertShouldSendWebPush(array $item, string $itemType, array $notifications): bool
+{
+    $group = alertWebPushGroup($item, $itemType);
+    if ($group === null) {
+        return true;
+    }
+
+    return alertWebPushEnabled($notifications, $group);
+}

@@ -36,7 +36,13 @@ function configArea(name) {
     alerts: [...(notifications.alerts ?? [])],
     weather: notifications.weather === true,
     jams: [...(notifications.jams ?? [])],
-    irregularities: [...(notifications.irregularities ?? [])]
+    irregularities: [...(notifications.irregularities ?? [])],
+    webPush: {
+      accidents: notifications.webPush?.accidents !== false,
+      hazards: notifications.webPush?.hazards !== false,
+      reports: notifications.webPush?.reports !== false,
+      jams: notifications.webPush?.jams !== false
+    }
   };
 }
 
@@ -71,8 +77,10 @@ test('gespeicherte Methoden bleiben erhalten, Bereiche bleiben aus der Config', 
     const saved = saveWarningSettings({ methods: { desktop: true } });
     assert.equal(saved.methods.desktop, true);
     assert.deepEqual(saved.areas['Bischbrunn'], configArea('Bischbrunn'));
+    assert.deepEqual(saved.areas['Bischbrunn'].webPush, configArea('Bischbrunn').webPush);
     const rawStored = JSON.parse(storage.get(WARNING_SETTINGS_STORAGE_KEY));
     assert.equal(rawStored.desktop, true);
+    assert.equal(rawStored.webPush, undefined);
   });
 });
 

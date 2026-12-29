@@ -23,12 +23,24 @@ const DEFAULT_NOTIFICATION_METHODS = Object.freeze({
   desktop: true
 });
 
+export const WEB_PUSH_SWITCHES = Object.freeze(['accidents', 'hazards', 'reports', 'jams']);
+
+function cloneWebPush(webPush) {
+  const source = webPush && typeof webPush === 'object' ? webPush : {};
+  const cloned = {};
+  for (const key of WEB_PUSH_SWITCHES) {
+    cloned[key] = source[key] !== false;
+  }
+  return cloned;
+}
+
 function cloneAreaSettings(area) {
   return {
     alerts: [...area.alerts],
     weather: area.weather,
     jams: [...area.jams],
-    irregularities: [...(area.irregularities || [])]
+    irregularities: [...(area.irregularities || [])],
+    webPush: cloneWebPush(area.webPush)
   };
 }
 
@@ -36,8 +48,24 @@ const FALLBACK_AREA_NOTIFICATIONS = Object.freeze({
   alerts: Object.freeze(['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD']),
   weather: false,
   jams: Object.freeze([3, 4, 5]),
-  irregularities: Object.freeze([])
+  irregularities: Object.freeze([]),
+  webPush: Object.freeze({
+    accidents: true,
+    hazards: true,
+    reports: true,
+    jams: true
+  })
 });
+
+function webPushFromNotifications(notifications) {
+  const source = notifications && typeof notifications === 'object' ? notifications.webPush : null;
+  const webPush = {};
+  for (const key of WEB_PUSH_SWITCHES) {
+    // Fehlende Schalter gelten als an. Nur explizites false schaltet aus.
+    webPush[key] = !(source && typeof source === 'object' && source[key] === false);
+  }
+  return webPush;
+}
 
 function areaSettingsFromNotifications(notifications) {
   const source = notifications && typeof notifications === 'object' ? notifications : {};
@@ -68,7 +96,8 @@ function areaSettingsFromNotifications(notifications) {
     alerts,
     weather,
     jams,
-    irregularities
+    irregularities,
+    webPush: webPushFromNotifications(source)
   };
 }
 
@@ -184,7 +213,13 @@ export function serializeWarningSettings(settings) {
     lines.push(`      alerts: Object.freeze([${alerts}]),`);
     lines.push(`      weather: ${area.weather},`);
     lines.push(`      jams: Object.freeze([${jams}]),`);
-    lines.push(`      irregularities: Object.freeze([${irregularities}])`);
+    lines.push(`      irregularities: Object.freeze([${irregularities}]),`);
+    lines.push(`      webPush: Object.freeze({`);
+    lines.push(`        accidents: ${area.webPush.accidents},`);
+    lines.push(`        hazards: ${area.webPush.hazards},`);
+    lines.push(`        reports: ${area.webPush.reports},`);
+    lines.push(`        jams: ${area.webPush.jams}`);
+    lines.push(`      })`);
     lines.push(`    })${suffix}`);
   });
 

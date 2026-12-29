@@ -232,7 +232,13 @@ test('serializeAreasConfig erzeugt config/areas.json mit übernommenen Warnregel
         alerts: ['ACCIDENT', 'ROAD_CLOSED'],
         jams: [5],
         irregularities: ['HUGE'],
-        weather: true
+        weather: true,
+        webPush: {
+          accidents: true,
+          hazards: false,
+          reports: true,
+          jams: true
+        }
       }
     },
     {
@@ -274,12 +280,14 @@ test('serializeAreasConfig erzeugt config/areas.json mit übernommenen Warnregel
   assert.equal(config.areas[0].name, 'Umbenannter Abschnitt "A"');
   assert.match(config.areas[0].wkt, /^POLYGON\(\(/);
   assert.deepEqual(config.areas[0].notifications, existing[0].notifications);
+  assert.equal(config.areas[0].notifications.webPush.hazards, false);
   assert.equal(config.areas[1].name, 'Neue Straßenlinie');
   assert.match(config.areas[1].wkt, /^LINESTRING\(/);
   assert.deepEqual(config.areas[1].notifications, {
     alerts: [...DEFAULT_NOTIFICATIONS.alerts],
     jams: [...DEFAULT_NOTIFICATIONS.jams],
-    irregularities: [...DEFAULT_NOTIFICATIONS.irregularities]
+    irregularities: [...DEFAULT_NOTIFICATIONS.irregularities],
+    webPush: { ...DEFAULT_NOTIFICATIONS.webPush }
   });
   assert.equal(config.areas[2].name, 'Andere');
   assert.deepEqual(config.areas[2].notifications, {
@@ -319,6 +327,57 @@ test('Bestandsdaten aus rawCategories laden Linien und Polygone', () => {
   assert.equal(features[1].type, 'polygon');
   assert.equal(features[1].id, 'bestand-2');
   assert.equal(features[1].points.length, 3);
+});
+
+test('serializeAreasConfig behält webPush einschließlich false und lässt ungültige Werte weg', () => {
+  const existing = [
+    {
+      name: 'Bestand A',
+      wkt: 'POLYGON((9.5 49.8,9.501 49.8,9.501 49.801,9.5 49.8))',
+      notifications: {
+        alerts: ['ACCIDENT'],
+        jams: [5],
+        irregularities: ['HUGE'],
+        webPush: {
+          accidents: false,
+          hazards: true,
+          reports: false,
+          jams: true,
+          extra: false
+        }
+      }
+    },
+    {
+      name: 'Andere',
+      wkt: 'POLYGON((8.0 49.0,8.0 51.0,11.0 51.0,11.0 49.0,8.0 49.0))',
+      notifications: { alerts: [], jams: [], irregularities: [], webPush: 'nein' }
+    }
+  ];
+  const features = [
+    {
+      id: 'bestand-1',
+      type: 'polygon',
+      name: 'Bestand A',
+      color: '#e6194b',
+      points: [
+        { lat: 49.8, lng: 9.5 },
+        { lat: 49.8, lng: 9.501 },
+        { lat: 49.801, lng: 9.501 }
+      ]
+    }
+  ];
+  const config = JSON.parse(serializeAreasConfig(
+    features,
+    existing,
+    'POLYGON((8.0 49.0,8.0 51.0,11.0 51.0,11.0 49.0,8.0 49.0))'
+  ));
+  assert.deepEqual(config.areas[0].notifications.webPush, {
+    accidents: false,
+    hazards: true,
+    reports: false,
+    jams: true
+  });
+  assert.equal(config.areas[1].notifications.webPush, undefined);
 });
 
 test('sortiert Elemente alphabetisch und stabil nach Bezeichnung', () => {

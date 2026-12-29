@@ -8,6 +8,7 @@ import {
   ALERT_TRIGGER_TYPES,
   JAM_LEVEL_OPTIONS,
   NOTIFICATION_METHODS,
+  WEB_PUSH_SWITCHES,
   getWarningAreaNames,
   copyWarningSettingsToClipboard,
   getWarningSettings,
@@ -37,6 +38,13 @@ const METHOD_LABELS = {
   desktop: 'Desktop-Benachrichtigung'
 };
 
+const WEB_PUSH_LABELS = {
+  accidents: 'Unfälle',
+  hazards: 'Gefahren',
+  reports: 'Meldungen',
+  jams: 'Stau'
+};
+
 export function getWarningSettingsOptions() {
   const sortedAreaNames = [...getWarningAreaNames()].sort((a, b) => {
     if (a === 'Andere') return 1;
@@ -58,6 +66,10 @@ export function getWarningSettingsOptions() {
       value,
       label: `Level ${value} – ${jamLevelsTrans[value] || value}`,
       shortLabel: `Level ${value}`
+    })),
+    webPush: WEB_PUSH_SWITCHES.map(value => ({
+      value,
+      label: WEB_PUSH_LABELS[value] || value
     })),
     methods: NOTIFICATION_METHODS.map(value => ({
       value,
@@ -84,6 +96,9 @@ export function buildWarningSettingsMarkup() {
   const jamHeaders = options.jams.map(option =>
     `<th scope="col" class="settings-matrix-col" title="${escapeHtml(option.label)}"><span class="settings-matrix-col-label">${escapeHtml(option.shortLabel)}</span></th>`
   ).join('');
+  const webPushHeaders = options.webPush.map(option =>
+    `<th scope="col" class="settings-matrix-col" title="${escapeHtml(option.label)}"><span class="settings-matrix-col-label">${escapeHtml(option.label)}</span></th>`
+  ).join('');
 
   const rows = options.areas.map(area => {
     const alertCells = options.alerts
@@ -93,13 +108,16 @@ export function buildWarningSettingsMarkup() {
     const jamCells = options.jams
       .map(option => matrixCell(area, 'jams', option, `${option.label} – ${area.label}`))
       .join('');
-    return `<tr><th scope="row" class="settings-matrix-area">${escapeHtml(area.label)}</th>${alertCells}${weatherCell}${jamCells}</tr>`;
+    const webPushCells = options.webPush
+      .map(option => matrixCell(area, 'webPush', option, `Web Push ${option.label} – ${area.label}`))
+      .join('');
+    return `<tr><th scope="row" class="settings-matrix-area">${escapeHtml(area.label)}</th>${alertCells}${weatherCell}${jamCells}${webPushCells}</tr>`;
   }).join('');
 
   return `
     <fieldset class="settings-group">
       <legend>Warnmatrix – was soll wo alarmieren?</legend>
-      <p class="settings-hint">Die Warnmatrix zeigt die serverseitigen Regeln aus <code>config/areas.json</code> (nur Lesen). Änderungen erfolgen per Git/PR, nicht im Browser. „Außerhalb der Bereiche“ gilt für alles ohne Bereichszuordnung.</p>
+      <p class="settings-hint">Die Warnmatrix zeigt die serverseitigen Regeln aus <code>config/areas.json</code> (nur Lesen). Änderungen erfolgen per Git/PR, nicht im Browser. Die Spalten unter „Web Push“ zeigen, ob Unfälle, Gefahren, Meldungen oder Stau zusätzlich per Web Push gehen. „Außerhalb der Bereiche“ gilt für alles ohne Bereichszuordnung.</p>
       <div class="settings-matrix-wrap">
         <table class="settings-matrix" aria-label="Warnmatrix pro Bereich">
           <thead>
@@ -107,11 +125,13 @@ export function buildWarningSettingsMarkup() {
               <th scope="col" rowspan="2" class="settings-matrix-area-head">Bereich</th>
               <th scope="colgroup" colspan="${options.alerts.length + 1}" class="settings-matrix-group">Meldungen</th>
               <th scope="colgroup" colspan="${options.jams.length}" class="settings-matrix-group">Stau-Level</th>
+              <th scope="colgroup" colspan="${options.webPush.length}" class="settings-matrix-group">Web Push</th>
             </tr>
             <tr>
               ${alertHeaders}
               ${weatherHeader}
               ${jamHeaders}
+              ${webPushHeaders}
             </tr>
           </thead>
           <tbody>
@@ -161,6 +181,8 @@ export function applyWarningSettingsToForm(form, settings) {
       input.checked = area.weather === true;
     } else if (field === 'jams') {
       input.checked = area.jams.includes(Number.parseInt(input.dataset.value, 10));
+    } else if (field === 'webPush') {
+      input.checked = area.webPush?.[input.dataset.value] !== false;
     } else {
       input.checked = false;
     }
