@@ -471,6 +471,7 @@ details.category-details[open] > summary.category-header::before {
   gap: 2px 8px;
   font-size: 0.94em;
   color: var(--text-secondary);
+  overflow-wrap: break-word;
 }
 
 .report-grid span:first-child {
@@ -1184,8 +1185,13 @@ body.is-resizing-settings {
     flex-direction: row;
   }
 
+  /* Die linke Navigation passt sich der Inhaltsbreite an (Issue #217):
+     schrumpft bei kurzen Meldungen, wächst aber höchstens bis 30% der
+     Fensterbreite. Eine Mindestbreite hält die Liste lesbar. */
   #list-container {
-    width: 35%;
+    width: fit-content;
+    min-width: 260px;
+    max-width: 30%;
     height: 100%;
     border-bottom: none;
     border-right: 2px solid var(--border);
