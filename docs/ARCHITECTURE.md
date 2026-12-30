@@ -61,7 +61,7 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 | `sw-register.js` | `js/sw-register.js` | Service-Worker-Registrierung (externe Datei wegen CSP) | - |
 | `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung, Statuspunkt der Aktualisierung | data, ui, geometry, locale, settings, settings-ui, utils, refresh, fetch-helper |
 | `fetch-helper.js` | `js/fetch-helper.js` | Fetch mit Status- und JSON-Prüfung | - |
-| `map.js` | `js/map.js` | Leaflet Map mit direkten OpenStreetMap-Kacheln (Dark Mode per CSS-Filter auf `.leaflet-tile`, kein API-Key), Markers, Abschnittslinien-Toggle (standardmäßig ausgeblendet, Schaltfläche in der eingeklappten Leiste Werkzeuge) | Leaflet, Turf |
+| `map.js` | `js/map.js` | Leaflet Map mit direkten OpenStreetMap-Kacheln (Dark Mode per CSS-Filter auf `.leaflet-tile`, kein API-Key), Markers, Abschnittslinien-Toggle (standardmäßig ausgeblendet, Schaltfläche im ⚙️-Werkzeuge-Menü) | Leaflet, Turf |
 | `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification`, zentraler `escapeHtml`-Helper (XSS-Schutz) | data, geometry, locale, settings |
 | `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage, Export | - |
 | `settings-ui.js` | `js/settings-ui.js` | Einstellungsdialog inkl. Zwischenablage-Export | settings, data, locale |
@@ -126,7 +126,7 @@ Die tatsächliche Laufzeit nutzt `refreshData()` in `js/main.js`. Der Abruf läu
 im Hintergrund: `#status` erscheint nur beim ersten Laden oder bei einem Fehler.
 Spätere Auto-, Manuell-, Zoom- und Sichtbarkeits-Refreshes lassen die aktuelle
 Liste und Karte stehen, bis die neuen Daten bereit sind. `#last-updated` und der
-Countdown liegen in der eingeklappten Leiste **Werkzeuge**. Dauerhaft sichtbar
+Countdown liegen im **⚙️-Werkzeuge-Menü**. Dauerhaft sichtbar
 bleibt der Statuspunkt `#refresh-status` neben der Überschrift: grün bei
 plangerecht laufender Aktualisierung, gelb während eines Abrufs, rot wenn die
 automatische Aktualisierung nicht funktioniert. Den Zustand berechnet

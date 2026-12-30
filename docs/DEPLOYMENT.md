@@ -666,6 +666,38 @@ Web Push braucht HTTPS (localhost ausgenommen) und einen registrierten Service W
 
 ---
 
+## Webserver-Konfiguration
+
+### Apache
+
+Die `.htaccess` blockiert HTTP-Zugriff auf `alert.php`:
+
+```apache
+<Files "alert.php">
+  Order allow,deny
+  Deny from all
+</Files>
+```
+
+Zusätzlich prüft jedes `lib/*.php` per SAPI-Guard, dass es nur per CLI aufgerufen wird.
+
+### Nginx
+
+```nginx
+location = /alert.php {
+  deny all;
+}
+
+location /lib/ {
+  deny all;
+}
+```
+
+Alternativ kann `lib/` in den Webroot verschoben werden oder via `root`-Direktive
+auf ein Verzeichnis außerhalb des Webroots gezeigt werden.
+
+---
+
 ## 📚 Referenzen
 
 - [Apache HTTPD Documentation](https://httpd.apache.org/docs/)

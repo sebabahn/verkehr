@@ -126,3 +126,10 @@ test('.htaccess erzwingt HTTPS und setzt HSTS (Issue #10)', async () => {
     'HSTS-Header fehlt'
   );
 });
+
+test('alert.php ist per .htaccess geschützt', async () => {
+  const content = await readFile(htaccessUrl, 'utf8');
+  assert.ok(content.includes('<Files "alert.php">'), 'alert.php nicht in .htaccess geschützt');
+  assert.ok(content.includes('Order allow,deny'), '.htaccess: Order allow,deny fehlt');
+  assert.ok(content.includes('Deny from all'), '.htaccess: Deny from all fehlt');
+});

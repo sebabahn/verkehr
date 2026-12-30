@@ -74,8 +74,8 @@ test('Meldungsdetail-Raster ist engmaschig', async () => {
   );
   assert.match(
     css,
-    /\.report-grid\s*\{[^}]*grid-template-columns:\s*130px 1fr[^}]*\}/s,
-    '.report-grid muss eine feste Label-Spalte (130px) verwenden'
+    /\.report-grid\s*\{[^}]*grid-template-columns:\s*min-content\s+1fr[^}]*\}/s,
+    '.report-grid muss die Label-Spalte inhaltsabhängig (min-content) bemessen'
   );
 });
 
@@ -110,17 +110,16 @@ test('Übersichts-Elemente sind kompakt', async () => {
 test('Meldungsliste bleibt auf sehr schmalen Bildschirmen lesbar', async () => {
   const css = await readCss();
 
-  // Auf sehr schmalen Bildschirmen (< 380px) muss die Label-Spalte des
-  // Meldungs-Rasters eine feste Pixelbreite behalten. Fiele sie auf auto/
-  // min-content zusammen, würden die längsten Labels ("Verzögerung gesamt:",
-  // "Geschwindigkeit:", "Fahrer / Alerts:") unkontrolliert umbrechen und die
-  // Zeilen – und damit die Liste – wieder höher machen.
+  // Auf sehr schmalen Bildschirmen (< 380px) misst die Label-Spalte des
+  // Meldungs-Rasters weiterhin mit min-content. Das hält die Spalte so
+  // schmal wie das längste Label und verhindert, dass die Werte in der
+  // restlichen Breite unkontrolliert umbrechen.
   const narrowBlocks = extractMediaBlocks(css, '(max-width: 380px)');
-  const hasFixedLabelColumn = narrowBlocks.some((block) =>
-    /\.report-grid\s*\{[^}]*grid-template-columns:\s*\d+px\s+1fr/.test(block)
+  const hasMinContentLabelColumn = narrowBlocks.some((block) =>
+    /\.report-grid\s*\{[^}]*grid-template-columns:\s*min-content\s+1fr/.test(block)
   );
   assert.ok(
-    hasFixedLabelColumn,
-    'Die 380px-Media-Query muss die Label-Spalte von .report-grid auf eine feste Pixelbreite setzen'
+    hasMinContentLabelColumn,
+    'Die 380px-Media-Query muss die Label-Spalte von .report-grid auf min-content setzen'
   );
 });

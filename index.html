@@ -31,9 +31,12 @@
         <span id="refresh-status" class="refresh-status" data-state="updating" role="status" aria-live="polite" title="Aktualisierung läuft">
           <span class="visually-hidden">Aktualisierung läuft</span>
         </span>
+        <button id="tools-toggle" class="tools-toggle" type="button" aria-controls="header-tools" aria-expanded="false" title="Werkzeuge ein-/ausblenden">
+          <span class="tools-toggle-icon" aria-hidden="true">⚙️</span>
+          <span class="visually-hidden">Werkzeuge ein-/ausblenden</span>
+        </button>
       </div>
-      <details class="header-tools">
-        <summary>Werkzeuge</summary>
+      <div id="header-tools" class="header-tools" hidden>
         <div id="last-updated" aria-live="polite">Lade Daten...</div>
         <div id="countdown-timer" aria-live="polite"></div>
         <div class="header-actions">
@@ -55,7 +58,7 @@
             </select>
           </label>
         </div>
-      </details>
+      </div>
     </div>
     <div id="status" class="loading" role="alert">Daten werden vom Proxy geladen...</div>
     <div id="categories-container"></div>

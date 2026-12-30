@@ -105,56 +105,50 @@ body {
   margin: 0;
 }
 
-.header-tools > summary {
-  display: flex;
+/* Zahnradsymbol-Button in der Title-Row, schaltet die Werkzeugleiste ein/aus. */
+.tools-toggle {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-list);
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
   color: var(--text-primary);
-  font-size: 0.95em;
-  font-weight: 600;
+  font-size: 1.1em;
+  line-height: 1;
   cursor: pointer;
-  list-style: none;
   user-select: none;
   box-sizing: border-box;
 }
 
-.header-tools > summary::-webkit-details-marker {
-  display: none;
-}
-
-.header-tools > summary::after {
-  content: "▸";
-  font-size: 0.9em;
-  transition: transform 0.15s ease;
-}
-
-.header-tools[open] > summary::after {
-  transform: rotate(90deg);
-}
-
-.header-tools > summary:hover {
+.tools-toggle:hover {
   background: var(--detailsHover);
   border-color: #4a90e2;
 }
 
-.header-tools > summary:focus-visible {
+.tools-toggle:focus-visible {
   outline: 3px solid rgba(52, 152, 219, 0.45);
   outline-offset: 2px;
 }
 
-.header-tools[open] .header-actions {
-  margin-top: 8px;
+.tools-toggle[aria-expanded="true"] {
+  background: var(--detailsHover);
+  border-color: #4a90e2;
 }
 
-.header-tools[open] #countdown-timer {
-  margin-bottom: 0;
+.tools-toggle[aria-expanded="true"] .tools-toggle-icon {
+  transform: rotate(90deg);
 }
+
+.tools-toggle-icon {
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+
 
 /* Mobile-first: Aktions-Buttons als kompaktes Grid statt hoher Stapelspalte,
    damit auf kleinen Bildschirmen mehr Platz für Karte und Inhalte bleibt. */
@@ -469,9 +463,11 @@ details.category-details[open] > summary.category-header::before {
   color: var(--text-primary);
 }
 
+/* Label-Spalte schrumpft mit dem Inhalt, damit kurze Labels wie "Ort:" keinen
+   unnötig großen Leerraum vor dem Wert erzeugen. */
 .report-grid {
   display: grid;
-  grid-template-columns: 130px 1fr;
+  grid-template-columns: min-content 1fr;
   gap: 2px 8px;
   font-size: 0.94em;
   color: var(--text-secondary);
@@ -1239,7 +1235,7 @@ body.is-resizing-settings {
   }
 
   .report-grid {
-    grid-template-columns: 110px 1fr;
+    grid-template-columns: min-content 1fr;
   }
   
   .header-actions button,
