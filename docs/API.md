@@ -9,6 +9,8 @@ Dokumentation der API-Endpunkte und Integrationen für das Verkehrsdashboard.
 - [Übersicht](#übersicht)
 - [Waze API Proxy](#waze-api-proxy)
 - [Tile Proxy](#tile-proxy)
+- [Web-Push-Subscriptions](#web-push-subscriptions)
+- [Testalarm](#testalarm)
 - [Frontend Integration](#frontend-integration)
 - [Event API](#event-api)
 - [Data Models](#data-models)
@@ -24,6 +26,8 @@ Dokumentation der API-Endpunkte und Integrationen für das Verkehrsdashboard.
 |----------|---------|--------------|------|
 | `/proxy.php` | GET | Waze Traffic Data | kein |
 | `/tile.php` | GET | OpenStreetMap Tiles | kein |
+| `/push-subscribe.php` | GET, POST | Web-Push-Status und Subscriptions | kein |
+| `/test-alarm.php` | POST | Testalarm per ntfy und optional Web Push | Origin plus `TEST_ALARM_SECRET` |
 | `/sw.js` | GET | Service Worker | kein |
 | `/manifest.json` | GET | PWA Manifest | kein |
 
@@ -206,6 +210,120 @@ curl -X GET "https://verkehr.example.com/tile.php?x=12345&y=67890&z=15"
 
 ---
 
+## Web-Push-Subscriptions
+
+Neuer, klar begrenzter Endpunkt. `proxy.php` bleibt unverändert.
+
+### Status
+
+```
+GET /push-subscribe.php
+```
+
+```json
+{
+  "enabled": true,
+  "publicKey": "BASE64URL_VAPID_PUBLIC_KEY",
+  "reason": null
+}
+```
+
+`enabled` ist nur `true`, wenn `WEB_PUSH_ENABLED` aktiv ist und gültige VAPID-Schlüssel
+vorliegen. Sonst ist `publicKey` `null` und `reason` ist `disabled` oder `vapid_missing`.
+Der private VAPID-Schlüssel wird nie ausgeliefert.
+
+### Anmelden
+
+```
+POST /push-subscribe.php
+Content-Type: application/json
+```
+
+```json
+{
+  "action": "subscribe",
+  "subscription": {
+    "endpoint": "https://fcm.googleapis.com/fcm/send/…",
+    "keys": {
+      "p256dh": "…",
+      "auth": "…"
+    }
+  }
+}
+```
+
+Nur HTTPS-Endpunkte der Push-Dienste FCM, Mozilla autopush, Apple Web Push und
+Windows Notification Service. Erfolg: `{ "ok": true }`. Dieselbe Subscription darf
+erneut gesendet werden; der Server aktualisiert den Eintrag und behält die übrigen Geräte.
+Ohne Server-Konfiguration: HTTP `503` und `webpush_unavailable`.
+Ist die Subscription-Grenze erreicht, antwortet der Endpunkt mit HTTP `409` und
+`subscription_limit`. Bestehende Geräte werden dabei nicht verdrängt.
+
+### Abmelden
+
+```json
+{
+  "action": "unsubscribe",
+  "endpoint": "https://fcm.googleapis.com/fcm/send/…"
+}
+```
+
+POST braucht einen passenden `Origin`- oder `Referer`-Host. Fehlt beides oder weicht der
+Host ab, antwortet der Endpunkt mit HTTP `403`. Der Endpunkt ist rate-limitiert.
+
+---
+
+## 🔔 Testalarm
+
+### Endpunkt
+
+```
+POST /test-alarm.php
+```
+
+Sendet eine ntfy-Nachricht an das gemeinsame Topic (`NTFY_TOPIC`, sonst `NTFY_FALLBACK_TOPIC`,
+sonst `feuerwehr-oberndorf-verkehr`) mit Priorität `high` und dem Titel `Verkehr: Testalarm`.
+Nach erfolgreichem ntfy-Versand sendet der Endpunkt denselben Testalarm zusätzlich per
+Web Push an gespeicherte Subscriptions, wenn `WEB_PUSH_ENABLED` aktiv ist und gültige
+VAPID-Schlüssel vorliegen. Fehlt die Web-Push-Konfiguration, bleibt der ntfy-Testalarm
+erfolgreich und die Antwort setzt `"webPush": false`.
+Der Aufruf muss vom Dashboard-Origin kommen und den Header `X-Test-Alarm-Secret` mit dem
+Wert aus `TEST_ALARM_SECRET` tragen. Alternativ gilt `Authorization: Bearer …`.
+Andere Methoden liefern 405, fremde Origins oder ein falsches Geheimnis 403.
+Ist `TEST_ALARM_SECRET` leer oder kürzer als 16 Zeichen, antwortet der Endpunkt mit 503
+und sendet kein ntfy. Pro Client gelten 5 erfolgreiche Aufrufe in 60 Sekunden, serverweit 10.
+Das Geheimnis steht nur in der Server-`.env`, nicht im Client-Code.
+Das Dashboard speichert den eingegebenen Schlüssel erst nach einer erfolgreichen Antwort.
+
+`"webPush": true` gilt nur, wenn mindestens eine gespeicherte Subscription den Push
+angenommen hat. Verkehrswarnungen laufen weiter über `alert.php`.
+Die Bereichsschalter `notifications.webPush` gelten für den Testalarm nicht;
+er sendet weiter an alle gespeicherten Web-Push-Geräte.
+
+### Request Beispiel
+
+```bash
+curl -X POST "https://verkehr.example.com/test-alarm.php" \
+  -H "Origin: https://verkehr.example.com" \
+  -H "Accept: application/json" \
+  -H "X-Test-Alarm-Secret: $TEST_ALARM_SECRET"
+```
+
+### Antwort bei Erfolg
+
+```json
+{
+  "ok": true,
+  "ntfy": true,
+  "webPush": true
+}
+```
+
+Ohne Web-Push-Konfiguration oder ohne erfolgreiche Zustellung an eine Subscription
+ist `"webPush"` `false`. Der ntfy-Testalarm bleibt davon unberührt.
+
+---
+
 ## 💻 Frontend Integration
 
 ### JavaScript Integration
@@ -379,11 +497,26 @@ interface Category {
   wkt: string;
   notifications: {
     alerts: string[];
+    weather?: boolean;
     jams: number[];
     irregularities: string[];
+    webPush?: {
+      accidents: boolean;
+      hazards: boolean;
+      reports: boolean;
+      jams: boolean;
+    };
   };
 }
 ```
+
+`notifications.webPush` steuert je Bereich, ob ein bereits für ntfy freigegebenes
+Ereignis zusätzlich per Web Push geht. Unfälle sind `ACCIDENT`, Gefahren `HAZARD`
+ohne Wetter und Glatteis, Meldungen `JAM`, `CONSTRUCTION`, `ROAD_CLOSED` und
+Irregularities, Stau die Jam-Level des Bereichs einschließlich Level 5. Fehlt das
+Objekt oder ein einzelner Schalter, gilt der Schalter als an. Nur explizites
+`false` schaltet die Gruppe für Web Push aus. ntfy folgt weiter nur der bisherigen
+Bereichsregel.
 
 ---
 
@@ -487,13 +620,24 @@ if (isset($_SERVER['HTTP_ORIGIN']) && in_array($_SERVER['HTTP_ORIGIN'], $allowed
 
 ### Rate Limiting
 
-```nginx
-# Nginx Rate Limiting
-limit_req_zone $binary_remote_addr zone=api:10m rate=10r/s;
+`proxy.php` begrenzt Anfragen pro Client über ein Zeitfenster in `rate-limit.php`
+(siehe `.env.example` für die Konfiguration):
 
-location /proxy.php {
-    limit_req zone=api burst=20 nodelay;
-    # ... rest
+| Variable | Bedeutung | Default |
+|---|---|---|
+| `RATE_LIMIT_MAX_REQUESTS` | Maximale Requests pro Zeitfenster | `120` |
+| `RATE_LIMIT_WINDOW_SECONDS` | Länge des Zeitfensters | `300` |
+| `RATE_LIMIT_SECRET_KEY` | Server-seitiger Secret für den Client-Key | (entfällt) |
+
+Der Client-Key ist ein HMAC aus IP-Endpunkt und Secret; die rohe IP wird nicht
+auf der Platte gespeichert. Bei Überschreitung antwortet `proxy.php` mit HTTP `429`
+und `Retry-After`-Header:
+
+```json
+{
+  "error": "rate_limit_exceeded",
+  "message": "Rate-Limit überschritten. Bitte später erneut versuchen.",
+  "retryAfter": 246
 }
 ```
 

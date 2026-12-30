@@ -61,10 +61,11 @@ Dieses Dokument enthält detaillierte technische Informationen zum Verkehrsdashb
 | `sw-register.js` | `js/sw-register.js` | Service-Worker-Registrierung (externe Datei wegen CSP) | - |
 | `main.js` | `js/main.js` | Core-Logik, Data-Fetching, Alarm-Ausführung, Statuspunkt der Aktualisierung | data, ui, geometry, locale, settings, settings-ui, utils, refresh, fetch-helper |
 | `fetch-helper.js` | `js/fetch-helper.js` | Fetch mit Status- und JSON-Prüfung | - |
-| `map.js` | `js/map.js` | Leaflet Map mit direkten OpenStreetMap-Kacheln (Dark Mode per CSS-Filter auf `.leaflet-tile`, kein API-Key), Markers, Abschnittslinien-Toggle (standardmäßig ausgeblendet, Schaltfläche in der eingeklappten Leiste Werkzeuge) | Leaflet, Turf |
+| `map.js` | `js/map.js` | Leaflet Map mit direkten OpenStreetMap-Kacheln (Dark Mode per CSS-Filter auf `.leaflet-tile`, kein API-Key), Markers, Abschnittslinien-Toggle (standardmäßig ausgeblendet, Schaltfläche im ⚙️-Werkzeuge-Menü) | Leaflet, Turf |
 | `ui.js` | `js/ui.js` | DOM-Manipulation, Rendering, `shouldTriggerNotification`, zentraler `escapeHtml`-Helper (XSS-Schutz) | data, geometry, locale, settings |
 | `settings.js` | `js/settings.js` | Warnparameter: Defaults, Validierung, localStorage, Export | - |
 | `settings-ui.js` | `js/settings-ui.js` | Einstellungsdialog inkl. Zwischenablage-Export | settings, data, locale |
+| `push-manager.js` | `js/push-manager.js` | Web-Push-Anmeldung nach Permission-Prompt, Abmelden in den Einstellungen | Service Worker, Notification API |
 | `data.js` | `js/data.js` | WKT-Polygone, Übersetzungen | geometry |
 | `geometry.js` | `js/geometry.js` | Turf.js Helpers | Turf.js |
 | `locale.js` | `js/locale.js` | i18n, Date Formatting | Intl API |
@@ -125,7 +126,7 @@ Die tatsächliche Laufzeit nutzt `refreshData()` in `js/main.js`. Der Abruf läu
 im Hintergrund: `#status` erscheint nur beim ersten Laden oder bei einem Fehler.
 Spätere Auto-, Manuell-, Zoom- und Sichtbarkeits-Refreshes lassen die aktuelle
 Liste und Karte stehen, bis die neuen Daten bereit sind. `#last-updated` und der
-Countdown liegen in der eingeklappten Leiste **Werkzeuge**. Dauerhaft sichtbar
+Countdown liegen im **⚙️-Werkzeuge-Menü**. Dauerhaft sichtbar
 bleibt der Statuspunkt `#refresh-status` neben der Überschrift: grün bei
 plangerecht laufender Aktualisierung, gelb während eines Abrufs, rot wenn die
 automatische Aktualisierung nicht funktioniert. Den Zustand berechnet
@@ -236,11 +237,14 @@ function isValidRing(coords) {
 
 ### Warnparameter (UI)
 
-Die Warnparameter werden über den Button **„⚙️ Warnungen“** (`#warning-settings`) in der
-standardmäßig eingeklappten Leiste **Werkzeuge** (`details.header-tools`) im
-Modal `#settings-modal` als **Warnmatrix** (Tabelle mit Bereichszeilen und Auslöser-Spalten)
-eingestellt und in `localStorage` unter dem Key `warningSettings` gespeichert. Verwaltet werden sie
-in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
+Die **Warnregeln pro Bereich** liegen in `config/areas.json` (Feld `notifications` je Area) und sind
+die Source of Truth für Dashboard **und** server-seitigen Push (`alert.php`). Über **„⚙️ Warnungen“**
+lässt sich die Matrix als Entwurf bearbeiten, damit die Konfiguration in die Zwischenablage und
+danach per Git/PR in die JSON kommt. Der Entwurf bleibt im offenen Dialog. Speichern, erneutes
+Öffnen und ein Reload stellen wieder die ausgelieferte Config her. Live-Alarme, ntfy und Web Push
+lesen weiter `config/areas.json`. Nur die **Benachrichtigungs-Methoden** (sound/visual/popup/desktop)
+bleiben lokal unter `warningNotificationMethods` in `localStorage`. Verwaltet wird das in
+`js/settings.js`, UI in `js/settings-ui.js`.
 
 ```javascript
 {
@@ -248,12 +252,19 @@ in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
     'St 2312': {                         // Bereichsname aus rawCategories
       alerts: ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD'],
       weather: false,                    // HAZARD_WEATHER* und HAZARD_ON_ROAD_ICE
-      jams: [3, 4, 5]                    // Stau-Level 1-5
+      jams: [3, 4, 5],                   // Stau-Level 1-5
+      webPush: {                         // Zusatzkanal; fehlende Schalter gelten als an
+        accidents: true,                 // ACCIDENT
+        hazards: true,                   // HAZARD ohne Wetter und Glatteis
+        reports: true,                   // JAM, CONSTRUCTION, ROAD_CLOSED, Irregularities
+        jams: true                       // Jam-Level des Bereichs, einschließlich Level 5
+      }
     },
     'Andere': {                          // alles außerhalb der angelegten Bereiche
       alerts: ['ACCIDENT', 'ROAD_CLOSED', 'JAM', 'HAZARD'],
       weather: false,
-      jams: [3, 4, 5]
+      jams: [3, 4, 5],
+      webPush: { accidents: true, hazards: true, reports: true, jams: true }
     }
     // ... weitere Bereiche aus WARNING_AREA_NAMES
   },
@@ -288,18 +299,92 @@ in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
   Reihenfolge in `rawCategories`. Gibt es nur eine Gegenrichtungs-Linie in Reichweite, wird sie als
   Fallback weiter verwendet, damit Bereiche ohne eigene Gegenrichtungs-Linie (z. B.
   Weibersbrunn–Rohrbrunn) weiter alarmieren.
-- `getWarningSettings()` / `saveWarningSettings()` / `resetWarningSettings()` kapseln den
-  `localStorage`-Zugriff fehlertolerant.
+- `getWarningSettings()` liest Bereichsregeln aus `config/areas.json` (via `loadAreasConfig()`);
+  `saveWarningSettings()` / `resetWarningSettings()` betreffen nur noch die Methoden.
 - `isWeatherAlert(item)` erkennt Wetterwarnungen: `type === 'HAZARD'` und `subtype` beginnt mit
   `HAZARD_WEATHER` oder ist `HAZARD_ON_ROAD_ICE`.
-- `serializeWarningSettings(settings)` liefert die normalisierten Warnparameter pro Bereich
-  (`areas`) und `methods` als direkt einfügbaren Codeblock
-  `export const DEFAULT_WARNING_SETTINGS = Object.freeze({...});` für `js/settings.js`.
-- `copyWarningSettingsToClipboard(settings)` kopiert diesen Codeblock über die Clipboard-API
+- `normalizeWarningSettings()` baut die Live-Bereiche weiter nur aus `config/areas.json`.
+  `readWarningSettingsFromForm()` liest den Matrix-Entwurf inklusive `webPush`; `irregularities`
+  bleiben aus der geladenen Config.
+- `serializeWarningSettings(settings)` schreibt die geladene `areas.json` als gültiges JSON
+  (2 Leerzeichen, abschließender Zeilenumbruch). Übernommen werden der Matrix-Entwurf für
+  `alerts`, `weather`, `jams` und `webPush`. `bigPolygonWKT`, Geometrie, Namen, `irregularities`
+  und unbekannte Felder bleiben aus der geladenen Datei. `methods` gehören nicht in den Export.
+- `copyWarningSettingsToClipboard(settings)` kopiert dieses JSON über die Clipboard-API
   (`navigator.clipboard.writeText`), mit Fallback über eine temporäre Textarea und
   `document.execCommand('copy')`. Die Export-Sektion im Dialog kopiert die aktuelle Formularauswahl
   und zeigt Erfolg/Fehler über `#settings-export-status`; es gibt keine Server-Speicherung und keine
   Anmeldung.
+
+### Push-Benachrichtigungen (ntfy und Web Push)
+
+```
+config/areas.json
+    ├─► js/data.js (loadAreasConfig) → Dashboard
+    └─► lib/areas.php → alert.php (CLI, cron)
+            ├─► lib/geometry.php + lib/alert-assign.php (Zuordnung wie Client)
+            ├─► lib/state.php (gesehene IDs, exklusive Lock-Datei + atomares JSON in sys_get_temp_dir)
+            └─► lib/delivery.php
+                    ├─► lib/ntfy.php (ein gemeinsames Topic) → ntfy.sh / self-hosted
+                    └─► lib/webpush.php (VAPID) → Browser-Push-Dienst → sw.js
+```
+
+- `alert.php` ist **nur per CLI** ausführbar; HTTP-Aufrufe erhalten **403**.
+- Topic: alle ntfy-Warnungen gehen an ein Topic. Der Name kommt aus `NTFY_TOPIC` in `.env`.
+  Ist die Variable leer, gilt noch `NTFY_FALLBACK_TOPIC`. Sind beide leer, ist der Default
+  `feuerwehr-oberndorf-verkehr`. Bereichs-Slugs `verkehr-…` sind kein Versandziel mehr.
+  Der Bereichsname steht weiter im Nachrichtentitel.
+- Wetter: `alertShouldNotify()` in `lib/alert-assign.php` sendet keine Wetterwarnungen
+  (`HAZARD_WEATHER…`) und kein Glatteis (`HAZARD_ON_ROAD_ICE`).
+- Waze-Feed: dieselbe `WAZE_API_URL` und derselbe `User-Agent` wie `proxy.php`.
+- ntfy bleibt der Standardkanal und folgt `alertShouldNotify()`. Web Push ist zusätzlich
+  über `WEB_PUSH_ENABLED` und ein VAPID-Schlüsselpaar konfigurierbar und hängt zusätzlich
+  an `alertShouldSendWebPush()`. Fehlen die Schlüssel, wird Web Push übersprungen;
+  der ntfy-Versand läuft weiter. `deliverySend()` kann Web Push mit dem fünften Argument
+  unterdrücken, ohne ntfy zu überspringen. Fehlende `notifications.webPush`-Schalter
+  gelten als an; nur explizites `false` schaltet eine Gruppe aus.
+- Unfälle sind `ACCIDENT`. Gefahren sind `HAZARD` ohne Wetter und Glatteis. Meldungen
+  sind `JAM`, `CONSTRUCTION`, `ROAD_CLOSED` und Irregularities. Stau sind die Jam-Level
+  des Bereichs, einschließlich Level 5.
+- Die lokalen Dashboard-Alarme (`shouldTriggerNotification()`) bleiben unverändert und
+  folgen den Web-Push-Schaltern nicht.
+- Die Verschlüsselung (RFC 8291 / RFC 8188) und VAPID (RFC 8292) nutzen die vorhandene
+  PHP-OpenSSL-Erweiterung, ohne zusätzliche Composer-Bibliothek.
+- Clients melden sich über `push-subscribe.php` an, erst nach explizitem Permission-Prompt.
+  VAPID-Status und Service-Worker-Registrierung werden vorher geladen, damit
+  `pushManager.subscribe` noch in der Nutzeraktivierung liegt.
+  Eine bereits vorhandene Subscription wird beim nächsten Öffnen ohne neuen Prompt
+  erneut an den Server geschickt.
+  `sw.js` zeigt eingehende Pushes mit `showNotification` an, auch wenn kein Tab offen ist.
+- Der Zustell-Claim bleibt bestehen, sobald ntfy oder mindestens ein Web-Push-Ziel
+  erfolgreich war. So wiederholt ein ntfy-Fehler keine bereits zugestellten Web-Push-Nachrichten.
+- Subscription-Endpunkte sind auf bekannte Push-Hosts begrenzt. Vor dem Versand wird die
+  aufgelöste öffentliche IP festgehalten und die Verbindung dorthin mit dem ursprünglichen
+  Hostnamen aufgebaut. Ein einzelner Versandversuch hat 5 Sekunden, der gesamte
+  Web-Push-Lauf höchstens 20 Sekunden.
+- Die Subscription-Datei wird unter einer eigenen Lock-Datei gelesen und per Temp-Datei
+  plus `rename` ersetzt. Ein abgebrochener Schreibvorgang lässt die vorherige Liste stehen.
+  Die Temp-Datei wird vor dem Schreiben auf `0660` gesetzt, damit Endpunkte und
+  `auth`-Geheimnisse nicht kurzzeitig weltlesbar sind. Fehlt die Lock-Datei oder ist das
+  Verzeichnis nur lesbar, bleibt eine vorhandene Liste trotzdem lesbar.
+  Nach einem Wechsel des VAPID-Schlüssels gilt eine bestehende Browser-Anmeldung als
+  veraltet. Beim erneuten Aktivieren wird der bisherige Endpunkt auf dem Server entfernt.
+  Beim Öffnen der PWA meldet `syncExistingWebPushSubscription()` eine vorhandene,
+  passende Browser-Subscription erneut per `POST push-subscribe.php` an. Der Abgleich
+  fragt keine neue Berechtigung an und legt keine neue Subscription an.
+- Testalarm: `js/main.js` ruft `POST test-alarm.php` auf. Der Endpunkt sendet über
+  `lib/ntfy.php` an dasselbe Topic mit Priorität `high` und Titel `Verkehr: Testalarm`.
+  Nach erfolgreichem ntfy-Versand ruft er `deliverySendWebPush()` aus `lib/delivery.php`
+  auf und erreicht damit alle gespeicherten PWA-Subscriptions über `lib/webpush.php`.
+  Die Bereichsschalter `notifications.webPush` gelten für den Testalarm nicht.
+  Die lokale Desktop-Benachrichtigung des Buttons erscheint nur auf dem auslösenden Gerät.
+  Ist Web Push deaktiviert oder fehlen VAPID-Schlüssel, bleibt der ntfy-Testalarm
+  erfolgreich und die Antwort setzt `"webPush": false`.
+  Er ist per HTTP erreichbar, nur POST, nur gleicher Origin, und verlangt
+  `TEST_ALARM_SECRET` aus der Server-`.env` im Header `X-Test-Alarm-Secret`.
+  Das Geheimnis ist kein Client-Default. Fehlt es auf dem Server, sendet der Endpunkt
+  kein ntfy. Zusätzlich gelten Rate-Limits pro Client und serverweit.
+  Der Versand echter Verkehrswarnungen bleibt in `alert.php`.
 
 ### Alarm-Trigger
 
@@ -325,7 +410,8 @@ in `js/settings.js`, der Dialog liegt in `js/settings-ui.js`.
 
 Ton und visueller Alarm laufen nur nach der ersten Nutzer-Interaktion (Autoplay-Regel) und
 werden über `appState.isAlarmPlaying` gegen Überlagerung geschützt. Der Testalarm verwendet
-ebenfalls die konfigurierten Benachrichtigungswege.
+ebenfalls die konfigurierten Benachrichtigungswege und sendet zusätzlich `POST test-alarm.php`
+für die ntfy-Nachricht und, sofern eingerichtet, den Web Push an die PWA.
 
 Die Notification API wird nur genutzt, wenn der Browser sie unterstützt: `isNotificationSupported()`
 prüft `window.Notification`, bevor eine Berechtigung angefragt oder eine Benachrichtigung erzeugt
@@ -366,6 +452,31 @@ Beispiel für den Wert in `.env`:
 
 ```
 WAZE_API_URL=https://www.waze.com/row-partnerhub-api/partners/{PARTNER_ID}/waze-feeds/{FEED_UUID}
+```
+
+### Rate Limiting
+
+`proxy.php` limitiert Anfragen pro Client, damit die Upstream-Waze-API nicht geflutet
+wird. Die Konfiguration erfolgt über Umgebungsvariablen (siehe `.env.example`):
+
+| Variable | Bedeutung | Default |
+|---|---|---|
+| `RATE_LIMIT_MAX_REQUESTS` | Maximale Requests pro Zeitfenster | `120` |
+| `RATE_LIMIT_WINDOW_SECONDS` | Länge des Zeitfensters | `300` |
+| `RATE_LIMIT_SECRET_KEY` | Server-seitiger Secret für den Client-Key | (entfällt) |
+
+Der Client-Key ist ein HMAC aus IP-Endpunkt und Secret – die rohe IP wird nicht
+auf der Platte gespeichert. Die Zählung lebt in einer JSON-Datei unter
+`sys_get_temp_dir()`, gesichert gegen parallele Zugriffe mit `flock()`.
+
+Bei Überschreitung antwortet `proxy.php` mit HTTP `429` und einem `Retry-After`-Header:
+
+```json
+{
+  "error": "rate_limit_exceeded",
+  "message": "Rate-Limit überschritten. Bitte später erneut versuchen.",
+  "retryAfter": 246
+}
 ```
 
 #### Antwort-Format
@@ -423,7 +534,7 @@ WAZE_API_URL=https://www.waze.com/row-partnerhub-api/partners/{PARTNER_ID}/waze-
 
 ### Security-Header und AMweb
 
-Apache setzt die Header in `.htaccess`. Die CSP erlaubt eigene Skripte, das Workbox-CDN des Service Workers, Waze/Overpass-Verbindungen und OpenStreetMap-Bilder. `frame-ancestors *` lässt die Einbettung in Alamos AMweb zu. `X-Frame-Options: DENY` darf nicht gesetzt werden, weil AMweb die Seite als iframe lädt.
+Apache setzt die Header in `.htaccess`. Die globale CSP erlaubt nur eigene Skripte (`script-src 'self'`), Waze/Overpass-Verbindungen und OpenStreetMap-Bilder. `sw.js` erhält eine eigene CSP, die in `script-src` zusätzlich das Workbox-CDN `https://storage.googleapis.com` erlaubt und sonst der globalen Policy entspricht; für einen Service Worker gilt die CSP seiner eigenen Skript-Antwort, nicht die der Seite. `frame-ancestors *` lässt die Einbettung in Alamos AMweb zu. `X-Frame-Options: DENY` darf nicht gesetzt werden, weil AMweb die Seite als iframe lädt.
 
 ### CORS-Handling
 

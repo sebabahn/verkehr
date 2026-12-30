@@ -22,8 +22,7 @@ Eine Anleitung zur Verwendung des Verkehrsdashboards für Feuerwehr Oberndorf.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ Verkehrsansicht ●                                                            │
-│ ▸ Werkzeuge  (standardmäßig eingeklappt)                                     │
+│ Verkehrsansicht ● ⚙️  (Werkzeuge; standardmäßig eingeklappt)               │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │  🔴 A3 RettZufahrt (3)  🟠 St 2312 (2)  🟡 Bischbrunn (1)                 │
 │  ─────────────────────────────────────────────────────────────────────────  │
@@ -35,7 +34,7 @@ Eine Anleitung zur Verwendung des Verkehrsdashboards für Feuerwehr Oberndorf.
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Die Aktionsleiste (Karten-Editor, Testalarm, Aktualisieren, Dark Mode, Warnungen, Karte vergrößern, Abschnittslinien, Auto-Refresh) sowie **Aktueller Stand** und **Nächste Aktualisierung** liegen unter **Werkzeuge**. Sie ist beim Laden geschlossen, damit mehr Ereignisse sichtbar sind. Ein Klick auf **Werkzeuge** klappt die Leiste auf, ein weiterer Klick wieder zu. Der Zustand wird nicht gespeichert.
+Die Aktionsleiste (Karten-Editor, Testalarm, Aktualisieren, Dark Mode, Warnungen, Karte vergrößern, Abschnittslinien, Auto-Refresh) sowie **Aktueller Stand** und **Nächste Aktualisierung** liegen im **Werkzeuge**-Menü, das über das ⚙️-Zahnradsymbol direkt neben dem Statuspunkt gesteuert wird. Es ist beim Laden geschlossen, damit mehr Ereignisse sichtbar sind. Ein Klick auf das **Zahnradsymbol** klappt die Leiste auf, ein weiterer Klick wieder zu. Der Zustand wird nicht gespeichert.
 
 Neben der Überschrift bleibt ein kleiner Statuspunkt dauerhaft sichtbar:
 - **Grün:** Die automatische Aktualisierung läuft plangerecht und die letzte Abfrage war erfolgreich.
@@ -72,7 +71,7 @@ Der Zeitstempel „Aktueller Stand“ und der Countdown zeigen die Aktualisierun
 Der Ladehinweis erscheint nur beim ersten Laden oder bei einem Fehler.
 
 **Manuell aktualisieren:**
-- Klappen Sie **Werkzeuge** auf und klicken Sie auf "↻ Aktualisieren"
+- Öffnen Sie das **⚙️**-Symbol und klicken Sie auf "↻ Aktualisieren"
 - Der Button zeigt kurz „Lädt...“; die Seite wird dabei nicht neu aufgebaut
 
 ### 3. Kategorie wählen
@@ -99,20 +98,28 @@ Jeder Bereich beginnt mit dem Bereichsnamen. Liegen dort Meldungen außer Unfäl
 **Zweck:** Alarm-System für Schulungen testen.
 
 **Verwendung:**
-1. Klappen Sie **Werkzeuge** auf und klicken Sie auf "🔔 Testalarm"
+1. Öffnen Sie das **⚙️**-Symbol und klicken Sie auf "🔔 Testalarm"
 2. Der Alarm wird ausgeführt:
    - Akustisch (3x Beep)
    - Visuell (roter Bildschirm)
-   - Desktop-Benachrichtigung
+   - Desktop-Benachrichtigung nur auf dem Gerät, das den Testalarm auslöst
+   - ntfy-Nachricht `Verkehr: Testalarm` an das gemeinsame Topic (`NTFY_TOPIC`, sonst `NTFY_FALLBACK_TOPIC`, sonst `feuerwehr-oberndorf-verkehr`)
+   - Web-Push-Nachricht an jedes Gerät, das Web Push aktiviert hat und dessen Subscription der Server gespeichert hat
 
-**Wichtig:** Browser-Berechtigung erforderlich!
+**Wichtig:** Browser-Berechtigung erforderlich! Die ntfy-App muss das gemeinsame Topic abonniert haben.
+Für die ntfy-Nachricht fragt das Dashboard beim ersten Mal nach dem Testalarm-Schlüssel.
+Diesen Wert setzt der Betrieb auf dem Server; er steht nicht in der App.
+Der Schlüssel wird erst nach einem erfolgreichen Versand lokal gespeichert.
+Ein falscher oder nicht sendbarer Schlüssel wird verworfen und beim nächsten Klick erneut abgefragt.
+Während ein Testalarm läuft, bleibt der Button gesperrt, damit ein zweiter Klick den gespeicherten Schlüssel nicht überschreibt.
+Für die PWA-Benachrichtigung muss Web Push unter ⚙️-Werkzeuge → **Warnungen** auf **jedem** Gerät aktiviert sein. Das Öffnen der PWA allein reicht nicht. Die Desktop-Benachrichtigung des Testalarms erscheint nur auf dem auslösenden Gerät und ist kein Web Push.
 
 ### 📱 Karte vergrößern
 
 **Zweck:** Fullscreen-Kartenansicht für Monitore.
 
 **Verwendung:**
-1. Klappen Sie **Werkzeuge** auf und klicken Sie auf "📱 Karte vergrößern"
+1. Öffnen Sie das **⚙️**-Symbol und klicken Sie auf "📱 Karte vergrößern"
 2. Karte füllt den gesamten Bildschirm
 3. Drücken Sie ESC oder klicken Sie auf "🏠 Karte verkleinern"
 
@@ -122,7 +129,7 @@ Jeder Bereich beginnt mit dem Bereichsnamen. Liegen dort Meldungen außer Unfäl
 
 **Verwendung:**
 1. Die Abschnittslinien sind beim Laden standardmäßig ausgeblendet.
-2. Klappen Sie **Werkzeuge** auf und klicken Sie auf **„🛣️ Abschnittslinien“**, um sie einzublenden.
+2. Öffnen Sie das **⚙️**-Symbol und klicken Sie auf **„🛣️ Abschnittslinien“**, um sie einzublenden.
 3. Ein erneuter Klick blendet sie wieder aus; die aktive Schaltfläche ist orange hinterlegt.
 
 ### 🌙 Dark Mode
@@ -130,7 +137,7 @@ Jeder Bereich beginnt mit dem Bereichsnamen. Liegen dort Meldungen außer Unfäl
 **Zweck:** Augenfreundliches Design für Nacht-Einsätze.
 
 **Verwendung:**
-1. Klappen Sie **Werkzeuge** auf und klicken Sie auf "🌙 Dark Mode"
+1. Öffnen Sie das **⚙️**-Symbol und klicken Sie auf "🌙 Dark Mode"
 2. Theme wechselt zwischen Hell/Dunkel
 3. Einstellung wird gespeichert (localStorage)
 
@@ -148,7 +155,7 @@ Die Grundkarte wird im Dark Mode über einen CSS-Filter auf den OpenStreetMap-Ka
 - 300s - Minimal (Energie sparen)
 
 **Verwendung:**
-1. Klappen Sie **Werkzeuge** auf und wählen Sie unter **„Automatische Aktualisierung“** das gewünschte Intervall
+1. Tippen Sie auf das **⚙️**-Symbol und wählen Sie unter **„Automatische Aktualisierung“** das gewünschte Intervall
 2. Die Änderung wird gespeichert und sofort ohne Seitenreload angewendet
 
 Jede automatische Aktualisierung ersetzt die Daten an Ort und Stelle. Scrollposition,
@@ -156,40 +163,81 @@ aufgeklappte Listenabschnitte und Kartenmarker bleiben erhalten. Das Ladebanner 
 dabei nicht erneut.
 
 Bei einer langsamen Verbindung (`slow-2g`) wird automatisch auf mindestens 60 Sekunden gedrosselt.
-Das aktuell effektive Intervall ist nach dem Aufklappen von **Werkzeuge** im Countdown sichtbar.
+Das aktuell effektive Intervall ist nach dem Öffnen der ⚙️-Werkzeuge im Countdown sichtbar.
 Der Statuspunkt neben der Überschrift zeigt unabhängig davon, ob die automatische Aktualisierung gerade läuft.
 
 ### ⚙️ Warnungen
 
-**Zweck:** Einstellen, wann und wie aktiv alarmiert wird.
+**Zweck:** Die ausgelieferten Regeln aus `config/areas.json` anzeigen, die Matrix nur als Entwurf
+für eine GitHub-Änderung bearbeiten und einstellen, **wie** das Dashboard Sie informiert.
 
 **Verwendung:**
-1. Klappen Sie **Werkzeuge** auf und klicken Sie auf **"⚙️ Warnungen"**
-2. In der **Warnmatrix** kreuzen Sie pro Bereich an, was dort einen Alarm auslösen soll:
+1. Öffnen Sie das **⚙️**-Symbol und klicken Sie auf **"⚙️ Warnungen"**
+2. Die **Warnmatrix** zeigt die serverseitigen Regeln und lässt sich bearbeiten, damit Sie die
+   Konfiguration kopieren und auf GitHub in `config/areas.json` einfügen können. Die Bearbeitung
+   ändert den laufenden Betrieb nicht. Lokale Alarme, ntfy und Web Push bleiben bei der
+   ausgelieferten Config, bis ein Pull Request gemerged ist.
+3. In der Matrix können Sie ankreuzen:
    - **Zeilen (Bereiche):** jeder angelegte Bereich (z. B. Bettingen – Altfeld, St 2312, Bischbrunn) sowie **„Außerhalb der Bereiche“** für Meldungen, die keinem Bereich zugeordnet werden können
    - **Spalten (Meldungen):** Unfall, Sperrung, Stau (Meldung), Baustelle, Gefahr (sonstige) sowie **Schlechtes Wetter** (Wetterwarnungen wie Nebel, Starkregen, Schnee, Hagel oder Blitzeis)
    - **Spalten (Stau-Level):** Level 1 (Zähfließender Verkehr) bis Level 5 (Sperrung)
-3. Unter **Benachrichtigungswege** wählen Sie global, wie informiert wird: Akustischer Alarm, visueller Alarm, Popup, Desktop-Benachrichtigung
-4. Klicken Sie auf **"Speichern"**
-5. Mit **"Standard wiederherstellen"** setzen Sie die Einstellungen zurück
-6. Schließen mit **"×"**, Klick außerhalb des Dialogs oder **ESC**
+   - **Spalten (Web Push):** Unfälle, Gefahren, Meldungen und Stau. Diese Schalter gelten nur für den zusätzlichen Web-Push-Kanal, nicht für ntfy und nicht für die lokalen Dashboard-Alarme.
+4. Unter **Benachrichtigungswege** wählen Sie global, wie informiert wird: Akustischer Alarm, visueller Alarm, Popup, Desktop-Benachrichtigung
+5. Klicken Sie auf **"Speichern"** (speichert nur die Benachrichtigungswege lokal, nicht die Matrix)
+6. Mit **"Benachrichtigungs-Methoden zurücksetzen"** setzen Sie die Wege zurück und zeigen die Matrix wieder aus `config/areas.json`
+7. Schließen mit **"×"**, Klick außerhalb des Dialogs oder **ESC**. Beim erneuten Öffnen oder nach einem Reload steht wieder die ausgelieferte Matrix.
 
-Die Auswahl wird in `localStorage` unter dem Key `warningSettings` gespeichert – pro Bereich mit den Einstellungen `alerts`, `weather` und `jams` sowie global `methods`.
+Die Benachrichtigungswege (`methods`) werden lokal unter `warningNotificationMethods` gespeichert.
+Bereichsregeln kommen aus `config/areas.json`. Geometrie und Warnregeln pflegst du in dieser Datei
+per Pull Request. Der Karten-Editor exportiert über **„📋 areas.json“** dieselbe JSON-Struktur
+(`bigPolygonWKT` plus Bereiche mit `notifications`, inklusive `weather` und `webPush` falls vorhanden).
 
-### 📋 Warnparameter exportieren
+### 📱 Push auf dem Smartphone (ntfy)
 
-Die aktuell im Dialog gewählten Warnparameter lassen sich als fertiger Block
-`export const DEFAULT_WARNING_SETTINGS = ...` in die Zwischenablage kopieren:
+Für Benachrichtigungen **ohne offenes Dashboard** abonnieren Sie in der ntfy-App das eine
+gemeinsame Topic, das der Betrieb in `.env` als `NTFY_TOPIC` setzt. Ist die Variable nicht
+gesetzt, lautet der Default `feuerwehr-oberndorf-verkehr`. Fragen Sie den genauen Namen bei der
+Person nach, die den Server betreibt. Bereichs-Topics `verkehr-…` erhalten keine Warnungen mehr.
+Der Bereich steht im Titel der Nachricht (`Verkehr: …`). Der Server pollt `alert.php` per Cron
+und sendet bei neuen, passenden Meldungen an dieses Topic. Der **Testalarm** sendet zusätzlich
+sofort eine ntfy-Nachricht an dasselbe Topic und, sofern eingerichtet, einen Web Push
+an angemeldete Geräte, wenn der Testalarm-Schlüssel eingegeben wurde.
+Wetterwarnungen und Glatteis werden weiterhin nicht per ntfy verschickt. ntfy bleibt der Standardkanal.
 
-1. Im Dialog **„⚙️ Warnungen“** die gewünschten Optionen wählen
-2. Im Abschnitt **„Export“** auf **„📋 DEFAULT_WARNING_SETTINGS kopieren“** klicken
-3. Bei Erfolg erscheint „DEFAULT_WARNING_SETTINGS in die Zwischenablage kopiert.“
-4. Den kopierten Block in `js/settings.js` einfügen und damit das bestehende
-   `DEFAULT_WARNING_SETTINGS`-Objekt ersetzen
+### 📲 Web Push auf diesem Gerät
 
-Der Export enthält die normalisierten Warnparameter pro Bereich (`areas` mit `alerts`, `weather`, `jams`)
-und die globalen `methods` als `Object.freeze`-Codeblock. Es werden keine Anmeldedaten benötigt und
-nichts an einen Server gesendet.
+Zusätzlich zu ntfy kann das Dashboard Web-Push-Nachrichten empfangen, ohne die ntfy-App.
+Die Anmeldung startet **nicht** automatisch: unter ⚙️-Werkzeuge → **Warnungen** auf
+**„Web Push aktivieren“** tippen und die Browser-Berechtigung erteilen. Mit
+**„Web Push deaktivieren“** melden Sie das Gerät wieder ab.
+
+Plattformhinweise:
+
+- **Android:** Web Push funktioniert ohne Installation der PWA, sofern die
+  System-Benachrichtigungen für den Browser erlaubt sind.
+- **iOS:** Web Push ist erst ab iOS 16.4 möglich und nur für die installierte
+  Home-Screen-PWA. Ohne Installation auf dem Home-Bildschirm kommt keine Web-Push-Nachricht an.
+- Ist Web Push auf dem Server nicht eingerichtet, bleibt ntfy unverändert nutzbar.
+- Wechselt der Betrieb den Serverschlüssel, zeigt der Dialog die erneute Aktivierung an.
+- Nach dem ersten Aktivieren meldet die PWA eine vorhandene Subscription beim nächsten
+  Öffnen erneut am Server an. So bleiben weitere Geräte erreichbar, auch wenn die
+  Serverliste zwischendurch fehlte.
+- Der Testalarm sendet denselben Hinweis per Web Push an alle gespeicherten Subscriptions,
+  nicht nur an das Gerät, das den Button gedrückt hat. Die Bereichsschalter
+  `notifications.webPush` gelten für den Testalarm nicht.
+- Web Push schickt eine Warnung nur zusätzlich, wenn die bisherige Bereichsregel sie
+  schon für ntfy freigibt und der passende Schalter unter `notifications.webPush`
+  nicht auf `false` steht. Fehlende Schalter gelten als an.
+
+### 📋 Warnregeln exportieren
+
+Im Dialog **„⚙️ Warnungen“** kopiert **„📋 Regeln exportieren“** den gerade in der Matrix
+angezeigten Entwurf als gültiges JSON für `config/areas.json` in die Zwischenablage.
+Enthalten sind `bigPolygonWKT`, Bereichsgeometrie und -namen, die angekreuzten Regeln
+inklusive `webPush` sowie die `irregularities` aus der geladenen Datei (diese Spalte gibt
+es in der Matrix nicht). Unbekannte Felder der Datei bleiben erhalten. Die lokalen
+Benachrichtigungswege gehören nicht in diese Datei. Fügen Sie den Text auf GitHub in
+`config/areas.json` ein und mergen Sie den Pull Request, bevor die neuen Regeln live gelten.
 
 ---
 
@@ -197,23 +245,29 @@ nichts an einen Server gesendet.
 
 ### Alarm-Auslöser
 
-Welche Meldungen einen Alarm auslösen, legen Sie pro Bereich über die **Warnmatrix** unter
-**"⚙️ Warnungen"** fest (siehe [Einstellungen](#einstellungen)). Eine Meldung wird dem Bereich
+Welche Meldungen einen Alarm auslösen, steht pro Bereich in **`config/areas.json`**
+(siehe Warnmatrix unter **"⚙️ Warnungen"**; dortige Entwürfe gelten erst nach Merge). Eine Meldung wird dem Bereich
 zugeordnet, in dessen Fläche sie liegt; alles andere fällt unter **„Außerhalb der Bereiche“**.
 Ein Alarm wird nur ausgelöst, wenn die Meldung den Kriterien ihres Bereichs entspricht:
 
 | Typ | Bedingung im Bereich |
 |-----|----------------------|
-| **Alerts (Unfall, Sperrung, Baustelle, Gefahr)** | Typ ist in der Zeile des Bereichs angekreuzt |
-| **Schlechtes Wetter** | HAZARD-Wetterwarnung (`HAZARD_WEATHER*`, `HAZARD_ON_ROAD_ICE`) und „Schlechtes Wetter“ ist in der Zeile des Bereichs angekreuzt |
-| **Stau-Meldung** | Alert-Typ `JAM` ist in der Zeile des Bereichs angekreuzt |
-| **Jams (Staus)** | Stau-Level ist in der Zeile des Bereichs angekreuzt |
+| **Alerts (Unfall, Sperrung, Baustelle, Gefahr)** | Alert-Typ steht unter `warnings.alerts` des Bereichs in `config/areas.json` |
+| **Schlechtes Wetter** | HAZARD-Wetterwarnung und `warnings.weather: true` für den Bereich |
+| **Stau-Meldung** | Alert-Typ `JAM` ist in `warnings.alerts` enthalten |
+| **Jams (Staus)** | Stau-Level in `warnings.jams` des Bereichs |
 
-**Standardwerte:** Allgemeine Bereiche (und neu hinzugekommene Bereiche) warnen standardmäßig bei
-Unfall, Sperrung, Stau-Meldung, Gefahr, schlechtem Wetter sowie Stau-Level 3, 4 und 5; die
-Benachrichtigungswege (Ton, visuell, Popup, Desktop) sind alle aktiv. „Außerhalb der Bereiche“
-(`Andere`) ist standardmäßig auf Unfall beschränkt. Die Werte pro Bereich stehen in
-`DEFAULT_WARNING_SETTINGS` in `js/settings.js` und lassen sich über die Matrix anpassen.
+**Push (ntfy):** Dieselben Regeln nutzt `alert.php` auf dem Server; Änderungen wirken nach Deploy
+und beim nächsten Cron-Lauf. Im Browser gelten zusätzlich Ihre gewählten **Benachrichtigungswege**
+(lokal gespeichert).
+
+**Web Push:** Zusätzlich zu einer aktiven ntfy-Regel kann derselbe Alarm an angemeldete
+Geräte gehen. Pro Bereich steuern `notifications.webPush.accidents`, `hazards`,
+`reports` und `jams` in `config/areas.json`, welche Gruppen das tun. Unfälle sind
+`ACCIDENT`. Gefahren sind `HAZARD` ohne Wetter und Glatteis. Meldungen sind `JAM`,
+`CONSTRUCTION`, `ROAD_CLOSED` und Irregularities. Stau sind die Jam-Level des Bereichs,
+einschließlich Level 5. Ist ein Schalter `false`, bleibt die ntfy-Nachricht bestehen
+und es geht kein Web Push für diese Gruppe raus.
 
 Meldungen auf Linien-Bereichen (`LINESTRING`) werden erkannt, wenn sie bis zu 100 m von der Linie
 entfernt liegen. Liegen mehrere Linien in Reichweite, wird die zur Fahrtrichtung passende Linie
@@ -253,7 +307,9 @@ können die Werte in `localStorage` zurückgesetzt werden:
 localStorage.removeItem('warningSettings');
 ```
 
-Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachrichtigungswege.
+Der Testalarm (**"🔔 Testalarm"**) verwendet die aktuell eingestellten Benachrichtigungswege
+und sendet zusätzlich eine ntfy-Nachricht an das gemeinsame Topic sowie, sofern eingerichtet,
+einen Web Push an die PWA, wenn der Testalarm-Schlüssel bekannt ist.
 
 ---
 
@@ -271,7 +327,7 @@ Die linke Navigationsleiste für die Meldungen wurde kompakter gestaltet:
 
 Damit passen nun mehr Meldungen in den sichtbaren Bereich, besonders auf kleineren Bildschirmen.
 
-Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmäßig eingeklappt. So bleibt der obere Bereich der linken Navigation frei für Ereignisse; die Schaltflächen sowie der aktuelle Stand und der Countdown erscheinen erst nach dem Aufklappen. Der Statuspunkt neben der Überschrift bleibt dabei sichtbar.
+Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** (⚙️-Symbol) standardmäßig eingeklappt. So bleibt der obere Bereich der linken Navigation frei für Ereignisse; die Schaltflächen sowie der aktuelle Stand und der Countdown erscheinen erst nach dem Aufklappen. Der Statuspunkt neben der Überschrift bleibt dabei sichtbar.
 
 ### Marker-Interaktion
 
@@ -301,7 +357,7 @@ Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmä�
 
 - **Standard & Dark Mode:** direkte OpenStreetMap-Kacheln (`tile.openstreetmap.org`), im Dark Mode per CSS-Filter abgedunkelt
 - **Kein API-Key:** Die Karte verwendet keinen Schlüssel und keinen kostenpflichtigen Kartenanbieter; `tile.php` bleibt nur als optionaler Proxy für eigene Zwecke bestehen
-- **Abschnittslinien:** Standardmäßig ausgeblendet; nach dem Aufklappen von **Werkzeuge** blendet die Schaltfläche **„🛣️ Abschnittslinien“** sie ein oder aus
+- **Abschnittslinien:** Standardmäßig ausgeblendet; nach dem Öffnen der ⚙️-Werkzeuge blendet die Schaltfläche **„🛣️ Abschnittslinien“** sie ein oder aus
 
 ---
 
@@ -314,9 +370,28 @@ Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmä�
 | `userLocale` | string | `de-DE` | Sprache |
 | `refreshInterval` | number | 30 | Auto-Refresh (Sekunden); effektiv mindestens 60 s bei `slow-2g` |
 | `theme` | string | `light` | Dark Mode (`dark`/`light`) |
-| `warningSettings` | object (JSON) | siehe unten | Warnparameter (UI: „⚙️ Warnungen“) |
+| `warningNotificationMethods` | object (JSON) | alle Wege aktiv | Nur Benachrichtigungswege (Ton, visuell, Popup, Desktop) |
 
-#### `warningSettings` (JSON)
+Bereichsregeln (`alerts`, `weather`, `jams`, `webPush`) liegen in **`config/areas.json`**, nicht in `localStorage`.
+Ältere Keys wie `warningSettings` werden beim Laden nicht mehr als Quelle verwendet.
+
+#### Beispiel `warningNotificationMethods` (JSON)
+
+```json
+{
+  "methods": {
+    "sound": true,
+    "visual": true,
+    "popup": true,
+    "desktop": true
+  }
+}
+```
+
+#### (Historisch) `warningSettings` — nicht mehr als Speicher
+
+Früher lagen Bereichsregeln unter `warningSettings`. Dieses Format dient nur noch der Migration/
+Dokumentation; Beispielstruktur:
 
 ```json
 {
@@ -341,19 +416,11 @@ Zusätzlich ist die Aktionsleiste unter dem Titel als **Werkzeuge** standardmä�
 }
 ```
 
-- `areas`: Objekt pro Bereich (alle Namen aus `rawCategories`, inkl. `Andere` für außerhalb der Bereiche)
-  - `alerts`: beliebige Teilmenge aus `ACCIDENT`, `ROAD_CLOSED`, `JAM`, `CONSTRUCTION`, `HAZARD`
-  - `weather`: `true` aktiviert Alarm bei HAZARD-Wetterwarnungen (`HAZARD_WEATHER*`, `HAZARD_ON_ROAD_ICE`)
-  - `jams`: beliebige Teilmenge aus `1`–`5`
-- `methods`: globale Benachrichtigungswege (`sound`, `visual`, `popup`, `desktop`)
-
-Ungültige oder fehlende Werte werden beim Laden automatisch durch sichere Standardwerte ersetzt.
-Ältere gespeicherte Einstellungen ohne `areas` (globales Format) werden automatisch auf alle Bereiche
-übernommen.
+Aktuelle Quelle für `areas`: `config/areas.json` (Feld `warnings` pro Eintrag).
 
 ### Einstellungen ändern
 
-Am einfachsten über die Oberfläche: zuerst **Werkzeuge** aufklappen, dann **„⚙️ Warnungen“** bzw. das Refresh-Intervall-Dropdown.
+Am einfachsten über die Oberfläche: zuerst das **⚙️**-Symbol antippen, dann **„⚙️ Warnungen“** bzw. das Refresh-Intervall-Dropdown.
 Alternativ in der Browser-Konsole (F12):
 
 ```javascript

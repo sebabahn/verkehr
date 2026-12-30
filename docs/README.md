@@ -114,9 +114,9 @@ verkehr/
 - Visueller Alarm (roter Blitz)
 - Popup mit automatischem Schließen
 - Desktop-Benachrichtigungen
-- Warnmatrix über UI einstellbar: pro Bereich (inkl. „Außerhalb der Bereiche“) individuelle Auswahl von Meldungstypen, schlechtem Wetter und Stau-Leveln; Benachrichtigungswege global
-- Warnparameter-Export als `DEFAULT_WARNING_SETTINGS`-Codeblock in die Zwischenablage (lokal, ohne Anmeldung)
-- Testalarm-Button (nutzt die eingestellten Benachrichtigungswege)
+- Warnmatrix im Dialog bearbeitbar, nur als Entwurf für eine GitHub-Änderung an `config/areas.json`; Live-Alarme bleiben bei der ausgelieferten Config
+- Warnparameter-Export als gültiges `config/areas.json` in die Zwischenablage (lokal, ohne Anmeldung)
+- Testalarm-Button (nutzt die eingestellten Benachrichtigungswege und sendet ntfy sowie optional Web Push nach Eingabe des Testalarm-Schlüssels)
 
 ### Responsive Design
 - Mobile-first

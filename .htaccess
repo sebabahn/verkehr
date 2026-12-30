@@ -1,3 +1,14 @@
+# HTTPS-Umleitung und HSTS (Issue #10)
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+</IfModule>
+
 # Protect sensitive files (.env, .env.*, .htaccess)
 <Files ~ "^\.env">
   Order allow,deny
@@ -5,6 +16,12 @@
 </Files>
 
 <Files ~ "^\.htaccess">
+  Order allow,deny
+  Deny from all
+</Files>
+
+# alert.php ist CLI-only (Waze-Poller), kein HTTP-Zugriff.
+<Files "alert.php">
   Order allow,deny
   Deny from all
 </Files>
@@ -52,7 +69,13 @@
 # Security Headers (added for hardening)
 # frame-ancestors * erlaubt die Einbettung in Alamos AMweb (iframe-Widget).
 # X-Frame-Options DENY/SAMEORIGIN würde diese Einbettung blockieren.
-Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://storage.googleapis.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://www.waze.com https://overpass.kumi.systems https://overpass-api.de https://overpass.private.coffee; frame-ancestors *;"
+Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://www.waze.com https://overpass.kumi.systems https://overpass-api.de https://overpass.private.coffee; frame-ancestors *;"
+# sw.js lädt Workbox per importScripts vom CDN. Für Service Worker gilt die CSP der eigenen
+# Skript-Antwort, daher ist das CDN nur hier erlaubt. Sonst identisch zur Policy oben halten.
+# "always" ist nötig: Nur so ersetzt der Wert die globale Policy, statt einen zweiten Header zu senden.
+<FilesMatch "^sw\.js$">
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://storage.googleapis.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://www.waze.com https://overpass.kumi.systems https://overpass-api.de https://overpass.private.coffee; frame-ancestors *;"
+</FilesMatch>
 Header always set X-Content-Type-Options "nosniff"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
 Header always set X-XSS-Protection "1; mode=block"

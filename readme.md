@@ -50,9 +50,9 @@ Ein modernes Echtzeit-Verkehrsdashboard zur Überwachung von Staus, Unfällen un
 - **Akustischer Alarm** (3x Piep-Signal)
 - **Visueller Alarm** (roter Bildschirm-Blitz + Popup-Puls)
 - **Desktop-Benachrichtigungen** (Browser-Berechtigung)
-- **Warnmatrix über UI einstellbar** (⚙️ Warnungen): pro Bereich (inkl. „Außerhalb der Bereiche“) individuell ankreuzen, welche Meldungen (Unfall, Sperrung, Stau-Meldung, Baustelle, Gefahr), schlechtes Wetter und Stau-Level 1–5 alarmieren; Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop) global
-- Einstellungen werden in `localStorage` (`warningSettings`) gespeichert
-- **Export:** Warnparameter als direkt einfügbaren `DEFAULT_WARNING_SETTINGS`-Codeblock in die Zwischenablage kopieren (ohne Server, ohne Anmeldung)
+- **Warnmatrix** (⚙️ Warnungen): zeigt die Regeln aus `config/areas.json` und lässt sich nur bearbeiten, um eine GitHub-Änderung vorzubereiten. Live-Alarme, ntfy und Web Push bleiben bei der ausgelieferten Config, bis ein Pull Request gemerged ist
+- Benachrichtigungswege werden lokal in `localStorage` (`warningNotificationMethods`) gespeichert; Matrix-Entwürfe nicht
+- **Export:** die angezeigte Matrix als gültiges JSON für `config/areas.json` in die Zwischenablage kopieren (ohne Server, ohne Anmeldung)
 
 ### 📱 Responsive Design
 - **Mobile-first** Ansatz
@@ -76,17 +76,17 @@ Präzise Zuordnung von Verkehrsmeldungen zu geometrischen Polygonen und Linien (
 
 - Aufruf über `editor.html` oder die Schaltfläche „✏️ Karten-Editor“ in der eingeklappten Leiste **Werkzeuge**; der frühere separate „Editieren“-Modus auf der Karte ist darin aufgegangen
 - Übersichtliche Sidebar: Breite zwischen Liste und Karte frei ziehbar (Doppelklick setzt zurück), Liste nach Name und Typ filterbar (Tastenkürzel `/`), Hilfe einklappbar
-- Die bestehenden Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind direkt im Editor bearbeitbar; die Verkehrskarte zeigt ausschließlich die Konfiguration aus `js/data.js`
+- Die bestehenden Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind direkt im Editor bearbeitbar; die Verkehrskarte zeigt ausschließlich die Konfiguration aus `config/areas.json`
 - Linien und Polygone im Browser anlegen, über ziehbare Knoten bearbeiten und löschen
 - **Straßen-Snap**: Punkte rasten auf OSM-Straßen ein; Linien folgen zwischen Klickpunkten dem Straßenverlauf
 - Jedes Element besitzt einen editierbaren Namen und eine eigene, gut unterscheidbare Farbe
 - **Alphabetische Sortierung & Duplikat-Warnung:** Die Elementliste ist alphabetisch sortiert (deutsche Sortierung, numerisch); Elemente mit doppelter Bezeichnung werden mit gelbem Rahmen/Hintergrund und dem Badge **„⚠️ Doppelt“** hervorgehoben
 - Automatische Speicherung in `localStorage`; Import und Export als JSON, GeoJSON oder WKT
-- **rawCategories-Export:** erzeugt direkt den Codeblock `export const rawCategories = [...]` (inkl. `Andere`) zum Ersetzen in `js/data.js`; bestehende Warnparameter bleiben erhalten
-- „Bestand laden“ setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `js/data.js` zurück
+- **areas.json-Export:** erzeugt JSON mit derselben Struktur wie `config/areas.json` (`bigPolygonWKT` plus Bereiche inkl. `Andere`); bestehende Warnregeln und `weather` bleiben erhalten
+- „Bestand laden“ setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `config/areas.json` zurück
 
 ### ⚙️ Erweiterte Funktionen
-- Testalarm-Button für Schulungszwecke
+- Testalarm-Button für Schulungszwecke (löst zusätzlich ntfy und optional Web Push aus)
 - Manuelle Aktualisierung
 - Konfigurierbares Refresh-Intervall
 - Speicherung von Einstellungen (localStorage)
@@ -227,7 +227,7 @@ Der Waze-JSON-Proxy (`proxy.php`) erfordert die Konfiguration der Waze API URL
 
 ### Polygon- und Linien-Koordinaten anpassen
 
-Koordinaten in `js/data.js` anpassen. Abschnitte können als Polygon oder als Linie
+Koordinaten in `config/areas.json` anpassen. Abschnitte können als Polygon oder als Linie
 (`LINESTRING(...)`) definiert werden; für die Zuordnung von Meldungen werden bei Linien
 Punkte/Strecken im Umkreis von 100 m berücksichtigt. Bei richtungsgebundenen Linien (Name enthält
 z. B. `(F)` oder `(Wü)`) entspricht die Punktreihenfolge in `LINESTRING(...)` der Fahrtrichtung; die
@@ -235,52 +235,58 @@ Zuordnung bevorzugt die zur Fahrtrichtung der Meldung passende Linie (Alerts: `m
 Richtung und Überdeckungsanteil der Waze-Linie) und wählt bei mehreren Treffern die nächste Linie
 bzw. den größten Überdeckungsanteil:
 
-```javascript
-export const rawCategories = [{
-    name: "A3 RettZufahrt -> RA Spessart Nord (F)",
-    wkt: "POLYGON((lng1 lat1, lng2 lat2, lng3 lat3, lng1 lat1))"
-}, {
-    name: "Neue Straßenlinie",
-    wkt: "LINESTRING(lng1 lat1, lng2 lat2, lng3 lat3)"
-}];
+```json
+{
+  "bigPolygonWKT": "POLYGON((8.0 49.0,8.0 51.0,11.0 51.0,11.0 49.0,8.0 49.0))",
+  "areas": [
+    {
+      "name": "A3 RettZufahrt -> RA Spessart Nord (F)",
+      "wkt": "POLYGON((lng1 lat1, lng2 lat2, lng3 lat3, lng1 lat1))",
+      "priority": 1,
+      "notifications": {
+        "alerts": ["ACCIDENT"],
+        "jams": [5],
+        "irregularities": ["HUGE"],
+        "weather": false
+      }
+    }
+  ]
+}
 ```
 
-Alternativ erzeugt der Karten-Editor über **„📋 rawCategories“** den passenden
-`export const rawCategories`-Block direkt aus den bearbeiteten Elementen.
+Alternativ erzeugt der Karten-Editor über **„📋 areas.json“** dieselbe JSON-Struktur
+direkt aus den bearbeiteten Elementen.
 
 ### Warnparameter anpassen (Warnmatrix)
 
 Die Warnparameter werden pro Bereich als **Matrix** (Tabelle mit Kästchen) über den Button
-**„⚙️ Warnungen“** im Dashboard eingestellt und in `localStorage` unter dem Key `warningSettings`
-gespeichert. Zeilen sind alle Bereiche aus `js/data.js` (`rawCategories`) plus **„Außerhalb der
-Bereiche“** (`Andere`); Spalten sind Unfall, Sperrung, Stau-Meldung, Baustelle, Gefahr (sonstige),
-Schlechtes Wetter sowie Stau-Level 1–5. Die Benachrichtigungswege (Ton, visueller Alarm, Popup,
-Desktop) gelten global. Die Logik liegt in `js/settings.js` (Defaults pro Bereich, Validierung,
-Migration alter globaler Einstellungen) und `js/settings-ui.js` (Dialog).
-
-Bereichsnamen werden dedupliziert; gespeicherte Warnparameter bleiben auch bei umbenannten Bereichen (Schreibweise/Reihenfolge) erhalten und werden bei Änderungen an `data.js` nicht durch Standardwerte überschrieben.
+**„⚙️ Warnungen“** angezeigt. Die Kästchen lassen sich bearbeiten, damit die Konfiguration in die
+Zwischenablage kopiert und auf GitHub in `config/areas.json` eingefügt werden kann. Speichern
+übernimmt nur die Benachrichtigungswege, nicht die Matrix. Zeilen sind alle Bereiche aus
+`config/areas.json` plus **„Außerhalb der Bereiche“** (`Andere`); Spalten sind Unfall, Sperrung,
+Stau-Meldung, Baustelle, Gefahr (sonstige), Schlechtes Wetter, Stau-Level 1–5 sowie die
+Web-Push-Schalter. Die Benachrichtigungswege (Ton, visueller Alarm, Popup, Desktop) gelten global.
+Die Logik liegt in `js/settings.js` und `js/settings-ui.js`.
 
 Der Warnmatrix-Dialog ist standardmäßig breit (bis 1400 px) und lässt sich über die Griffe am rechten Rand, unteren Rand oder der Ecke frei in Breite und Höhe ziehen. Ein Doppelklick auf die Ecke setzt die Größe zurück; die gewählte Größe wird im Browser gespeichert. Die Zeilen der Warnmatrix sind alphabetisch sortiert; „Außerhalb der Bereiche“ steht am Ende.
 
-Standardwerte sind pro Bereich in `DEFAULT_WARNING_SETTINGS` (`js/settings.js`) hinterlegt.
-Allgemeiner Standard (auch für neu hinzugekommene Bereiche, die noch nicht in
-`DEFAULT_WARNING_SETTINGS` stehen):
+Die Live-Regeln kommen aus `config/areas.json`. Fehlt dort eine Angabe, gelten:
 - Meldungen: Unfall (`ACCIDENT`), Sperrung (`ROAD_CLOSED`), Stau-Meldung (`JAM`), Gefahr (`HAZARD`)
-- Schlechtes Wetter: an (`HAZARD_WEATHER*` und `HAZARD_ON_ROAD_ICE`)
+- Schlechtes Wetter: aus, außer der Bereich setzt `weather: true`
 - Stau-Level: 3, 4 und 5
 - Benachrichtigungswege: Ton, visueller Alarm, Popup und Desktop-Benachrichtigung aktiv
 
-„Außerhalb der Bereiche“ (`Andere`) ist standardmäßig auf Unfall (`ACCIDENT`) beschränkt.
 Bereichsnamen werden beim Laden dedupliziert, sodass doppelte Einträge in `rawCategories` weder
 Matrix noch Export beeinflussen.
 
 ### Warnparameter exportieren
 
-Im Abschnitt **„Export“** des Dialogs kopiert **„📋 DEFAULT_WARNING_SETTINGS kopieren“** die aktuell
-gewählte Warnmatrix als fertigen Codeblock `export const DEFAULT_WARNING_SETTINGS = Object.freeze({...});`
-mit einem `areas`-Objekt pro Bereich in die Zwischenablage. Der Block kann direkt in `js/settings.js`
-anstelle des bestehenden `DEFAULT_WARNING_SETTINGS`-Objekts eingefügt werden. Das funktioniert lokal
-über die Clipboard-API (mit Textarea-Fallback) – ohne Server-Speicherung und ohne Anmeldung.
+Im Abschnitt **„Export“** des Dialogs kopiert **„📋 Regeln exportieren“** den gerade angezeigten
+Matrix-Entwurf als gültiges JSON für `config/areas.json` in die Zwischenablage. Geometrie, Namen,
+`irregularities` und unbekannte Felder bleiben aus der geladenen Datei. Der Text kann auf GitHub
+in `config/areas.json` eingefügt werden. Das funktioniert lokal über die Clipboard-API (mit
+Textarea-Fallback) – ohne Server-Speicherung und ohne Anmeldung. Die Live-Regeln ändern sich erst
+nach Merge des Pull Requests.
 
 ### Refresh-Intervall konfigurieren
 
@@ -382,7 +388,10 @@ Standardwerte zurücksetzen.
 ### Testalarm
 
 Klappen Sie **Werkzeuge** auf und klicken Sie auf **"🔔 Testalarm"**, um das Alarm-System zu testen. Der Testalarm
-verwendet die aktuell eingestellten Benachrichtigungswege. Die Leiste ist beim Laden geschlossen.
+verwendet die aktuell eingestellten Benachrichtigungswege und sendet zusätzlich eine ntfy-Nachricht
+an das gemeinsame Topic. Ist Web Push eingerichtet und auf dem Gerät aktiviert, erreicht derselbe
+Testalarm auch die PWA. Dafür wird der Testalarm-Schlüssel aus der Server-Konfiguration benötigt.
+Die Leiste ist beim Laden geschlossen.
 
 ### Kartenansicht maximieren
 
@@ -402,8 +411,8 @@ Navigation oder unter `editor.html`. Der frühere separate Schalter „Editieren
 Karte ist in diesem Editor aufgegangen. Die bestehenden
 Abschnittslinien aus dem Dashboard werden beim ersten Öffnen automatisch geladen und sind
 direkt bearbeitbar. Die Verkehrskarte zeigt ausschließlich die Konfiguration aus
-`js/data.js`; bearbeitete Elemente übernimmst du über **„📋 rawCategories“** in `data.js`
-und ein anschließendes Deployment. Dort
+`config/areas.json`; bearbeitete Elemente übernimmst du über **„📋 areas.json“** in die
+Datei `config/areas.json` per Pull Request und ein anschließendes Deployment. Dort
 können Sie Linien und Polygone zeichnen, über ziehbare Knoten bearbeiten, umbenennen,
 umfärben und löschen:
 
@@ -425,12 +434,13 @@ umfärben und löschen:
   Leerzeichen) werden visuell mit gelbem Rahmen und dem Badge **„⚠️ Doppelt“** markiert.
 - **Sichern/Export:** Die Elemente werden automatisch im Browser gespeichert. Über die
   Kopfzeile lassen sich JSON, GeoJSON und WKT exportieren und JSON/GeoJSON importieren.
-  **„📋 rawCategories“** kopiert direkt den Codeblock `export const rawCategories = [...]`
-  in die Zwischenablage, der den bestehenden Block in `js/data.js` ersetzen kann. Vorhandene
-  `notifications` werden anhand der Bestands-ID bzw. des Namens übernommen, neue Elemente
-  erhalten die Standard-Warnparameter; die Kategorie „Andere“ wird automatisch angehängt.
-  Linien werden dabei als `LINESTRING(...)` exportiert und vom Dashboard ausgewertet.
-  **„Bestand laden“** setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `js/data.js` zurück. Ändert sich `data.js` (Deployment), werden lokale Editor-Entwürfe verworfen und der Editor startet mit genau der Konfiguration – so entstehen keine zusätzlichen Linien oder Polygone.
+  **„📋 areas.json“** kopiert JSON mit derselben Struktur wie `config/areas.json`
+  (`bigPolygonWKT` plus `areas` mit `name`, `wkt`, `priority`, `notifications`) in die
+  Zwischenablage. Vorhandene Warnregeln und `weather` werden anhand der Bestands-ID bzw.
+  des Namens übernommen, neue Elemente erhalten die Standard-Warnparameter; die Kategorie
+  „Andere“ wird automatisch angehängt. Linien werden dabei als `LINESTRING(...)` exportiert
+  und vom Dashboard ausgewertet.
+  **„Bestand laden“** setzt den Editor auf den aktuellen Stand der Abschnittslinien und -polygone aus `config/areas.json` zurück. Ändert sich die Config (Deployment), werden lokale Editor-Entwürfe verworfen und der Editor startet mit genau der Konfiguration – so entstehen keine zusätzlichen Linien oder Polygone.
 
 Die Straßendaten für den Snap werden über `roads.php` aus OpenStreetMap geladen und
 serverseitig zwischengespeichert. Primär nutzt `roads.php` die offizielle OSM-API

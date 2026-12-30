@@ -592,7 +592,7 @@ if ('serviceWorker' in navigator) {
 - Alle URLs auf HTTPS umstellen
 - Relative Pfade verwenden
 - `Content-Security-Policy` prüfen: `connect-src` muss `'self'` sowie die Overpass-Spiegel des Editors enthalten (`https://overpass.kumi.systems`, `https://overpass-api.de`, `https://overpass.private.coffee`), sonst schlägt der Straßen-Snap-Fallback fehl, wenn `roads.php` keine Wege liefert
-- `script-src` muss `'self'` und `https://storage.googleapis.com` enthalten, sonst lädt der Service Worker Workbox nicht und die Registrierung aus `js/sw-register.js` bleibt wirkungslos
+- `script-src` ist für Seiten nur `'self'`. Allein die Antwort von `sw.js` muss zusätzlich `https://storage.googleapis.com` erlauben, sonst lädt der Service Worker Workbox nicht und die Registrierung aus `js/sw-register.js` schlägt fehl. `curl -sI https://<domain>/sw.js` muss genau einen `Content-Security-Policy`-Header zeigen
 
 ### Problem 5: Seite lädt nicht in Alamos AMweb
 
@@ -602,6 +602,99 @@ AMweb bindet die Verkehrsansicht als iframe ein. `X-Frame-Options: DENY` oder `S
 1. Response-Header der Live-Seite prüfen (`X-Frame-Options` darf nicht `DENY`/`SAMEORIGIN` sein)
 2. CSP muss `frame-ancestors *` enthalten
 3. Nach Header-Änderungen den AMweb-Browser-Cache leeren und das Widget neu laden
+
+---
+
+## Push-Benachrichtigungen (`alert.php`)
+
+1. In `.env` (siehe `.env.example`) setzen: `WAZE_API_URL`, optional `NTFY_SERVER` und
+   `NTFY_TOPIC`. `NTFY_TOPIC` ist das eine Topic für alle Verkehrswarnungen. Fehlt der Wert,
+   liest `alert.php` noch `NTFY_FALLBACK_TOPIC`; fehlt auch der, gilt
+   `feuerwehr-oberndorf-verkehr`. Abonnenten der bisherigen Bereichs-Topics `verkehr-…`
+   müssen auf dieses eine Topic wechseln.
+2. Optional Web Push: `WEB_PUSH_ENABLED=true` und ein VAPID-Schlüsselpaar setzen.
+   Schlüssel erzeugen (Ausgabe nur in die lokale `.env`, nicht committen):
+
+```bash
+php -r 'require "lib/webpush.php"; $k = webpushGenerateVapidKeys(); echo "VAPID_PUBLIC_KEY={$k["publicKey"]}\nVAPID_PRIVATE_KEY={$k["privateKey"]}\n";'
+```
+
+   `VAPID_SUBJECT` als `mailto:`- oder `https:`-Kontakt setzen. Fehlen die Schlüssel oder ist
+   `WEB_PUSH_ENABLED` aus, überspringt `alert.php` Web Push und sendet weiter per ntfy.
+   Pro Bereich steuern `notifications.webPush` in `config/areas.json` (`accidents`,
+   `hazards`, `reports`, `jams`), ob ein bereits freigegebenes Ereignis zusätzlich per
+   Web Push geht. Pflege nur per Git. Nach Deploy und dem nächsten Cron-Lauf wirken
+   die Schalter. Fehlende Schalter gelten als an. ntfy bleibt davon unberührt.
+   Subscriptions liegen standardmäßig unter
+   `sys_get_temp_dir()/verkehr_webpush_subscriptions.json`. Für einen persistenten Ort
+   `WEB_PUSH_SUBSCRIPTIONS_FILE` auf eine Datei **außerhalb** des Webroots setzen.
+   Die Datei wird mit Rechten `0660` geschrieben. Das Verzeichnis muss für PHP beschreibbar
+   sein, damit neue Anmeldungen gespeichert werden; Lesen einer vorhandenen Liste braucht
+   das nicht.
+   Nach einem Wechsel der VAPID-Schlüssel müssen angemeldete Geräte Web Push erneut aktivieren.
+   Es werden höchstens 200 Subscriptions gespeichert; weitere Anmeldungen werden abgelehnt.
+   POST an `push-subscribe.php` verlangt `Origin` oder `Referer` vom eigenen Host.
+3. CLI testen: `php alert.php` (beendet mit Exit-Code 0; ohne `WAZE_API_URL` Exit 1).
+4. Cron (typisch Shared Hosting, 1-Minuten-Takt):
+
+```cron
+* * * * * cd /pfad/zum/verkehr && /usr/bin/php alert.php >> /var/log/verkehr-alert.log 2>&1
+```
+
+`alert.php` darf **nicht** öffentlich per HTTP erreichbar sein (liefert sonst 403).
+
+5. Bereits gemeldete Alarm-IDs werden unter
+   `sys_get_temp_dir()/verkehr_alert_seen_ids.json` gespeichert (analog zum Rate-Limiting),
+   nicht im Webroot. Der Pfad liegt serverabhängig z. B. unter `/tmp/…`.
+6. `test-alarm.php` muss per HTTP erreichbar sein. Der Testalarm-Button sendet `POST` und
+   löst darüber die ntfy-Nachricht aus. Topic und Server kommen aus denselben Variablen wie
+   bei `alert.php`. Zusätzlich in `.env` setzen: `TEST_ALARM_SECRET` mit einem Zufallswert
+   von mindestens 16 Zeichen, zum Beispiel `openssl rand -hex 24`. Ohne diesen Wert sendet
+   der Testalarm kein ntfy. Den Wert nicht committen und nicht in den Client schreiben.
+   Beim ersten Testalarm fragt das Dashboard nach dem Schlüssel und speichert ihn nur lokal
+   auf dem Gerät. Origin-Prüfung und Rate-Limit bleiben zusätzlich aktiv.
+   Ist Web Push mit `WEB_PUSH_ENABLED=true` und gültigen VAPID-Schlüsseln eingerichtet,
+   sendet derselbe erfolgreiche Testalarm zusätzlich an alle gespeicherten PWA-Subscriptions.
+   Fehlt diese Konfiguration, bleibt der ntfy-Testalarm erfolgreich.
+   Der Testalarm bleibt unabhängig von den Bereichsschaltern `notifications.webPush`.
+   Jedes Gerät muss Web Push einmal aktivieren. Danach meldet die PWA die vorhandene
+   Subscription beim Öffnen erneut an. `WEB_PUSH_SUBSCRIPTIONS_FILE` sollte auf eine
+   persistente Datei außerhalb des Webroots zeigen, damit die Liste einen Neustart überlebt.
+
+Web Push braucht HTTPS (localhost ausgenommen) und einen registrierten Service Worker.
+`push-subscribe.php` muss per HTTP erreichbar sein; `alert.php` bleibt CLI-only.
+
+---
+
+## Webserver-Konfiguration
+
+### Apache
+
+Die `.htaccess` blockiert HTTP-Zugriff auf `alert.php`:
+
+```apache
+<Files "alert.php">
+  Order allow,deny
+  Deny from all
+</Files>
+```
+
+Zusätzlich prüft jedes `lib/*.php` per SAPI-Guard, dass es nur per CLI aufgerufen wird.
+
+### Nginx
+
+```nginx
+location = /alert.php {
+  deny all;
+}
+
+location /lib/ {
+  deny all;
+}
+```
+
+Alternativ kann `lib/` in den Webroot verschoben werden oder via `root`-Direktive
+auf ein Verzeichnis außerhalb des Webroots gezeigt werden.
 
 ---
 

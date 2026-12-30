@@ -8,13 +8,21 @@ import {
   ALERT_TRIGGER_TYPES,
   JAM_LEVEL_OPTIONS,
   NOTIFICATION_METHODS,
-  WARNING_AREA_NAMES,
+  WEB_PUSH_SWITCHES,
+  getWarningAreaNames,
   copyWarningSettingsToClipboard,
   getWarningSettings,
   normalizeWarningSettings,
+  resolveDraftWarningAreas,
   saveWarningSettings,
   resetWarningSettings
 } from './settings.js';
+import {
+  buildCoverageSettingsMarkup,
+  applyCoverageSettingsToForm,
+  readCoverageSettingsFromForm
+} from './coverage-ui.js';
+import { getCoverageSettings, saveCoverageSettings, resetCoverageSettings } from './coverage-settings.js';
 
 const ALERT_LABELS = {
   ACCIDENT: 'Unfall',
@@ -31,8 +39,15 @@ const METHOD_LABELS = {
   desktop: 'Desktop-Benachrichtigung'
 };
 
+const WEB_PUSH_LABELS = {
+  accidents: 'Unfälle',
+  hazards: 'Gefahren',
+  reports: 'Meldungen',
+  jams: 'Stau'
+};
+
 export function getWarningSettingsOptions() {
-  const sortedAreaNames = [...WARNING_AREA_NAMES].sort((a, b) => {
+  const sortedAreaNames = [...getWarningAreaNames()].sort((a, b) => {
     if (a === 'Andere') return 1;
     if (b === 'Andere') return -1;
     return a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true });
@@ -52,6 +67,10 @@ export function getWarningSettingsOptions() {
       value,
       label: `Level ${value} – ${jamLevelsTrans[value] || value}`,
       shortLabel: `Level ${value}`
+    })),
+    webPush: WEB_PUSH_SWITCHES.map(value => ({
+      value,
+      label: WEB_PUSH_LABELS[value] || value
     })),
     methods: NOTIFICATION_METHODS.map(value => ({
       value,
@@ -78,6 +97,9 @@ export function buildWarningSettingsMarkup() {
   const jamHeaders = options.jams.map(option =>
     `<th scope="col" class="settings-matrix-col" title="${escapeHtml(option.label)}"><span class="settings-matrix-col-label">${escapeHtml(option.shortLabel)}</span></th>`
   ).join('');
+  const webPushHeaders = options.webPush.map(option =>
+    `<th scope="col" class="settings-matrix-col" title="${escapeHtml(option.label)}"><span class="settings-matrix-col-label">${escapeHtml(option.label)}</span></th>`
+  ).join('');
 
   const rows = options.areas.map(area => {
     const alertCells = options.alerts
@@ -87,13 +109,16 @@ export function buildWarningSettingsMarkup() {
     const jamCells = options.jams
       .map(option => matrixCell(area, 'jams', option, `${option.label} – ${area.label}`))
       .join('');
-    return `<tr><th scope="row" class="settings-matrix-area">${escapeHtml(area.label)}</th>${alertCells}${weatherCell}${jamCells}</tr>`;
+    const webPushCells = options.webPush
+      .map(option => matrixCell(area, 'webPush', option, `Web Push ${option.label} – ${area.label}`))
+      .join('');
+    return `<tr><th scope="row" class="settings-matrix-area">${escapeHtml(area.label)}</th>${alertCells}${weatherCell}${jamCells}${webPushCells}</tr>`;
   }).join('');
 
   return `
     <fieldset class="settings-group">
       <legend>Warnmatrix – was soll wo alarmieren?</legend>
-      <p class="settings-hint">Pro Bereich ankreuzen, welche Ereignisse einen Alarm auslösen. „Außerhalb der Bereiche“ gilt für alles, was keinem angelegten Bereich zugeordnet wird.</p>
+      <p class="settings-hint">Die Warnmatrix zeigt die Regeln aus <code>config/areas.json</code>. Du kannst sie hier nur bearbeiten, um eine GitHub-Änderung vorzubereiten. Die Live-Regeln im Dashboard und beim Server-Push bleiben die ausgelieferte Config, bis ein Pull Request gemerged ist. Speichern übernimmt die Matrix nicht. Die Spalten unter „Web Push“ zeigen, ob Unfälle, Gefahren, Meldungen oder Stau zusätzlich per Web Push gehen. „Außerhalb der Bereiche“ gilt für alles ohne Bereichszuordnung.</p>
       <div class="settings-matrix-wrap">
         <table class="settings-matrix" aria-label="Warnmatrix pro Bereich">
           <thead>
@@ -101,11 +126,13 @@ export function buildWarningSettingsMarkup() {
               <th scope="col" rowspan="2" class="settings-matrix-area-head">Bereich</th>
               <th scope="colgroup" colspan="${options.alerts.length + 1}" class="settings-matrix-group">Meldungen</th>
               <th scope="colgroup" colspan="${options.jams.length}" class="settings-matrix-group">Stau-Level</th>
+              <th scope="colgroup" colspan="${options.webPush.length}" class="settings-matrix-group">Web Push</th>
             </tr>
             <tr>
               ${alertHeaders}
               ${weatherHeader}
               ${jamHeaders}
+              ${webPushHeaders}
             </tr>
           </thead>
           <tbody>
@@ -120,20 +147,34 @@ export function buildWarningSettingsMarkup() {
         ${options.methods.map(option => optionMarkup('method', option)).join('')}
       </div>
     </fieldset>
+    <fieldset class="settings-group settings-webpush-group">
+      <legend>Web Push auf diesem Gerät</legend>
+      <p class="settings-hint">Zusätzlicher Kanal neben ntfy. Die Anmeldung erfolgt erst nach Ihrer Zustimmung über den Browser-Dialog. ntfy bleibt unabhängig davon nutzbar.</p>
+      <p id="webpush-hint" class="settings-hint"></p>
+      <p id="webpush-status" class="settings-webpush-status" role="status" aria-live="polite">Status wird geladen …</p>
+      <div class="settings-webpush-actions">
+        <button type="button" id="webpush-subscribe" class="settings-export-btn" disabled>Web Push aktivieren</button>
+        <button type="button" id="webpush-unsubscribe" class="settings-export-btn" disabled>Web Push deaktivieren</button>
+      </div>
+    </fieldset>
     <fieldset class="settings-group settings-export-group">
       <legend>Export</legend>
-      <p class="settings-hint">Aktuelle Warnparameter als DEFAULT_WARNING_SETTINGS-Codeblock für js/settings.js in die Zwischenablage kopieren.</p>
-      <button type="button" id="settings-copy-clipboard" class="settings-export-btn">📋 DEFAULT_WARNING_SETTINGS kopieren</button>
+      <p class="settings-hint">Die gerade angezeigte Matrix als gültiges JSON für <code>config/areas.json</code> kopieren und auf GitHub einfügen. irregularities und Geometrie bleiben aus der geladenen Datei.</p>
+      <button type="button" id="settings-copy-clipboard" class="settings-export-btn">📋 Regeln exportieren</button>
       <p id="settings-export-status" class="settings-export-status" role="status" aria-live="polite"></p>
     </fieldset>
   `;
 }
 
 export function applyWarningSettingsToForm(form, settings) {
-  const normalized = normalizeWarningSettings(settings);
+  const areas = resolveDraftWarningAreas(settings?.areas);
+  const methods = settings?.methods && typeof settings.methods === 'object'
+    ? settings.methods
+    : normalizeWarningSettings(null).methods;
 
   form.querySelectorAll('input[data-area]').forEach(input => {
-    const area = normalized.areas[input.dataset.area];
+    input.disabled = false;
+    const area = areas[input.dataset.area];
     const field = input.dataset.field;
 
     if (!area) {
@@ -144,20 +185,34 @@ export function applyWarningSettingsToForm(form, settings) {
       input.checked = area.weather === true;
     } else if (field === 'jams') {
       input.checked = area.jams.includes(Number.parseInt(input.dataset.value, 10));
+    } else if (field === 'webPush') {
+      input.checked = area.webPush?.[input.dataset.value] !== false;
     } else {
       input.checked = false;
     }
   });
 
   form.querySelectorAll('input[name="method"]').forEach(input => {
-    input.checked = normalized.methods[input.value] === true;
+    input.checked = methods[input.value] === true;
   });
 }
 
 export function readWarningSettingsFromForm(form) {
+  const liveAreas = normalizeWarningSettings(null).areas;
   const areas = {};
-  for (const areaName of WARNING_AREA_NAMES) {
-    areas[areaName] = { alerts: [], weather: false, jams: [] };
+  for (const areaName of getWarningAreaNames()) {
+    areas[areaName] = {
+      alerts: [],
+      weather: false,
+      jams: [],
+      irregularities: [...(liveAreas[areaName]?.irregularities || [])],
+      webPush: {
+        accidents: false,
+        hazards: false,
+        reports: false,
+        jams: false
+      }
+    };
   }
 
   form.querySelectorAll('input[data-area]').forEach(input => {
@@ -171,6 +226,8 @@ export function readWarningSettingsFromForm(form) {
       area.alerts.push(input.dataset.value);
     } else if (input.checked && field === 'jams') {
       area.jams.push(Number.parseInt(input.dataset.value, 10));
+    } else if (field === 'webPush' && Object.prototype.hasOwnProperty.call(area.webPush, input.dataset.value)) {
+      area.webPush[input.dataset.value] = input.checked;
     }
   });
 
@@ -179,7 +236,7 @@ export function readWarningSettingsFromForm(form) {
     methods[input.value] = input.checked;
   });
 
-  return normalizeWarningSettings({ areas, methods });
+  return { areas: resolveDraftWarningAreas(areas), methods };
 }
 
 const DIALOG_SIZE_STORAGE_KEY = 'warningSettingsDialogSize';
@@ -298,6 +355,7 @@ export function initWarningSettingsUI({ onChange } = {}) {
   const modal = document.getElementById('settings-modal');
   const form = document.getElementById('settings-form');
   const optionsContainer = document.getElementById('settings-options');
+  const coverageContainer = document.getElementById('coverage-settings-section');
   const closeBtn = document.getElementById('settings-close');
   const resetBtn = document.getElementById('settings-reset');
 
@@ -307,6 +365,10 @@ export function initWarningSettingsUI({ onChange } = {}) {
 
   if (optionsContainer && optionsContainer.children.length === 0) {
     optionsContainer.innerHTML = buildWarningSettingsMarkup();
+  }
+
+  if (coverageContainer && coverageContainer.children.length === 0) {
+    coverageContainer.innerHTML = buildCoverageSettingsMarkup();
   }
 
   setupSettingsDialogResize(modal);
@@ -326,11 +388,12 @@ export function initWarningSettingsUI({ onChange } = {}) {
 
   const open = () => {
     applyWarningSettingsToForm(form, getWarningSettings());
+    applyCoverageSettingsToForm(form, getCoverageSettings());
     setExportStatus('');
     modal.hidden = false;
     openBtn.setAttribute('aria-expanded', 'true');
-    const firstInput = form.querySelector('input');
-    if (firstInput) firstInput.focus();
+    const firstMethod = form.querySelector('input[name="method"]:not([disabled])');
+    if (firstMethod) firstMethod.focus();
   };
 
   const close = () => {
@@ -352,7 +415,13 @@ export function initWarningSettingsUI({ onChange } = {}) {
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    notifyChange(saveWarningSettings(readWarningSettingsFromForm(form)));
+    const methods = {};
+    form.querySelectorAll('input[name="method"]').forEach(input => {
+      methods[input.value] = input.checked;
+    });
+    const settings = saveWarningSettings({ methods });
+    saveCoverageSettings(readCoverageSettingsFromForm(form));
+    notifyChange(settings);
     close();
   });
 
@@ -372,7 +441,7 @@ export function initWarningSettingsUI({ onChange } = {}) {
 
       try {
         await copyWarningSettingsToClipboard(readWarningSettingsFromForm(form));
-        setExportStatus('DEFAULT_WARNING_SETTINGS in die Zwischenablage kopiert.', 'success');
+        setExportStatus('config/areas.json in die Zwischenablage kopiert.', 'success');
       } catch (error) {
         setExportStatus(error?.message || 'Kopieren in die Zwischenablage fehlgeschlagen.', 'error');
       } finally {

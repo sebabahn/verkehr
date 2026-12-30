@@ -31,9 +31,12 @@
         <span id="refresh-status" class="refresh-status" data-state="updating" role="status" aria-live="polite" title="Aktualisierung läuft">
           <span class="visually-hidden">Aktualisierung läuft</span>
         </span>
+        <button id="tools-toggle" class="tools-toggle" type="button" aria-controls="header-tools" aria-expanded="false" title="Werkzeuge ein-/ausblenden">
+          <span class="tools-toggle-icon" aria-hidden="true">⚙️</span>
+          <span class="visually-hidden">Werkzeuge ein-/ausblenden</span>
+        </button>
       </div>
-      <details class="header-tools">
-        <summary>Werkzeuge</summary>
+      <div id="header-tools" class="header-tools" hidden>
         <div id="last-updated" aria-live="polite">Lade Daten...</div>
         <div id="countdown-timer" aria-live="polite"></div>
         <div class="header-actions">
@@ -55,7 +58,7 @@
             </select>
           </label>
         </div>
-      </details>
+      </div>
     </div>
     <div id="status" class="loading" role="alert">Daten werden vom Proxy geladen...</div>
     <div id="categories-container"></div>
@@ -69,11 +72,12 @@
         <button type="button" id="settings-close" class="settings-close" aria-label="Einstellungen schließen">×</button>
       </div>
       <form id="settings-form" class="settings-form">
-        <p class="settings-hint">Lege fest, wann und wie du bei wichtigen Verkehrsereignissen aktiv informiert wirst.</p>
+        <p class="settings-hint">Warnregeln pro Bereich kommen aus <code>config/areas.json</code>. Die Matrix kannst du hier nur bearbeiten, um eine GitHub-Änderung vorzubereiten. Live gelten die ausgelieferten Regeln, bis ein Pull Request gemerged ist. Hier wählst du außerdem, <em>wie</em> dich das Dashboard informiert.</p>
         <div id="settings-options"></div>
+        <div id="coverage-settings-section"></div>
         <div class="settings-actions">
           <button type="submit" class="settings-save-btn">Speichern</button>
-          <button type="button" id="settings-reset" class="settings-reset-btn">Standard wiederherstellen</button>
+          <button type="button" id="settings-reset" class="settings-reset-btn">Benachrichtigungs-Methoden zurücksetzen</button>
         </div>
       </form>
       <div class="settings-resize-handle settings-resize-handle--right" data-resize-handle="right" aria-hidden="true"></div>

@@ -7,7 +7,7 @@ import {
   normalizePriority,
   sortCategoriesByPriority,
   sortFeaturesByPriority,
-  serializeRawCategories,
+  serializeAreasConfig,
   buildBaseFeaturesFromCategories
 } from '../../js/editor-core.js';
 
@@ -43,15 +43,13 @@ test('sortFeaturesByPriority orders by priority then original index', () => {
   assert.equal(sorted[2].id, 'f1');
 });
 
-test('serializeRawCategories includes priority', () => {
+test('serializeAreasConfig includes priority', () => {
   const features = [
     { id: 'a', name: 'CatA', type: 'line', points: [{ lat: 0, lng: 0 }, { lat: 1, lng: 1 }], priority: 4 },
     { id: 'b', name: 'Andere', type: 'line', points: [{ lat: 2, lng: 2 }, { lat: 3, lng: 3 }], priority: 2 }
   ];
-  const codeStr = serializeRawCategories(features, []);
-  const raw = new Function(codeStr.replace(/^export const rawCategories = /, 'return '))();
-  // find entry for CatA
-  const catA = raw.find(c => c.name === 'CatA');
+  const config = JSON.parse(serializeAreasConfig(features, []));
+  const catA = config.areas.find(c => c.name === 'CatA');
   assert.ok(catA);
   assert.equal(catA.priority, 4);
 });
