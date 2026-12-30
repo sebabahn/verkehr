@@ -144,6 +144,37 @@ test('Unfälle werden vor anderen Meldungen gerendert', async () => {
   assert.doesNotMatch(container.textContent, /Meldungen \(/, 'keine Zwischenüberschrift Meldungen');
 });
 
+// Issue #215: "Andere" soll standardmäßig eingeklappt sein
+test('Andere-Bereich ist beim ersten Rendern eingeklappt', async () => {
+  installDom(`<!DOCTYPE html><html><body>
+    <div id="list-container">
+      <div id="categories-container"></div>
+    </div>
+  </body></html>`);
+
+  const { renderUI } = await import('../../js/ui.js');
+  const categories = [
+    {
+      name: 'Andere',
+      items: {
+        alerts: [
+          { type: 'HAZARD', street: 'L', city: 'M' }
+        ],
+        jams: [],
+        irregularities: []
+      }
+    }
+  ];
+
+  renderUI(categories);
+
+  const container = document.getElementById('categories-container');
+  const andereDetails = container.querySelector('details[data-category="Andere"][data-section="Meldungen"]');
+
+  assert.ok(andereDetails, 'Andere-Bereich gefunden');
+  assert.equal(andereDetails.open, false, 'Andere-Bereich ist standardmäßig eingeklappt');
+});
+
 function createLayerGroup() {
   const layers = [];
   return {
