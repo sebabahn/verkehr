@@ -379,7 +379,7 @@ function renderUI(categories) {
       const savedKey = detailsSectionKey(cat.name, 'Meldungen');
       const isOpen = previousDetailsState.has(savedKey)
         ? previousDetailsState.get(savedKey)
-        : Boolean(sectionConfig.Meldungen?.open);
+        : Boolean(sectionConfig.Meldungen?.open) && cat.name !== 'Andere';
       if (isOpen) categoryDetails.setAttribute('open', '');
 
       const summary = document.createElement('summary');
